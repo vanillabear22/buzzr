@@ -49,8 +49,9 @@ module.exports = {
     {
       name: 'shared-protocol-only-game-pack',
       severity: 'error',
+      comment: 'protocol знает про siq только схему отчёта об импорте (siq/report.ts)',
       from: { path: '^src/shared/protocol/' },
-      to: { path: '^src/shared/siq/' },
+      to: { path: '^src/shared/siq/', pathNot: '^src/shared/siq/report[.]ts$' },
     },
     {
       name: 'client-server-isolation',

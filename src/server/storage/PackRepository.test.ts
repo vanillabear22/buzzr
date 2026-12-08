@@ -1,0 +1,94 @@
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { PackSummary } from '../../shared/protocol/index.ts';
+import type { ImportReport } from '../../shared/siq/index.ts';
+import { PackRepository } from './PackRepository.ts';
+
+const report: ImportReport = { sourceVersion: 5, stats: { rounds: 1, themes: 1, questions: 1, media: 2 }, warnings: [] };
+const summaryOf = (id: string): PackSummary => ({
+  id,
+  name: 'П',
+  rounds: 1,
+  questions: 1,
+  mediaCount: 2,
+  sizeBytes: 10,
+  importedAt: '2025-01-01T00:00:00.000Z',
+  sourceVersion: 5,
+  warnings: 0,
+});
+
+let dir: string;
+let repo: PackRepository;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'buzzr-repo-'));
+  repo = new PackRepository(join(dir, 'packs'));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+async function saveSample(id = repo.newId()): Promise<string> {
+  await repo.save(id, {
+    pack: { name: 'П' },
+    summary: summaryOf(id),
+    report,
+    media: [
+      { path: 'Images/A.PNG', data: new Uint8Array([1]) },
+      { path: 'Images/a.png', data: new Uint8Array([2]) },
+      { path: 'Images/weird.<ext>', data: new Uint8Array([3]) },
+    ],
+  });
+  return id;
+}
+
+describe('PackRepository', () => {
+  it('newId подходит под PackId', () => {
+    expect(repo.newId()).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+  });
+
+  it('хранит медиа под сгенерированными именами; регистр-близнецы не сливаются', async () => {
+    const id = await saveSample();
+    const a = await repo.resolveMedia(id, 'Images/A.PNG');
+    const b = await repo.resolveMedia(id, 'Images/a.png');
+    const c = await repo.resolveMedia(id, 'Images/weird.<ext>');
+    expect([a?.filePath, b?.filePath, c?.filePath]).toEqual(['0001.png', '0002.png', '0003']);
+    expect([...(await readFile(join(a!.root, a!.filePath)))]).toEqual([1]);
+    expect([...(await readFile(join(b!.root, b!.filePath)))]).toEqual([2]);
+    expect(await repo.resolveMedia(id, 'Images/none.png')).toBeNull();
+    expect(await repo.resolveMedia(id, 'constructor')).toBeNull();
+    expect((await readdir(join(dir, 'packs', id))).sort()).toEqual([
+      'media',
+      'media.json',
+      'pack.json',
+      'report.json',
+      'summary.json',
+    ]);
+  });
+
+  it('list игнорирует .tmp-*, init их удаляет', async () => {
+    const id = await saveSample();
+    await mkdir(join(dir, 'packs', '.tmp-dead'), { recursive: true });
+    expect((await repo.list()).map((s) => s.id)).toEqual([id]);
+
+    const fresh = new PackRepository(join(dir, 'packs'));
+    await fresh.init();
+    expect(await readdir(join(dir, 'packs'))).toEqual([id]);
+  });
+
+  it('readSummary/readPack: чтение и null для отсутствующего или невалидного id', async () => {
+    const id = await saveSample();
+    expect((await repo.readSummary(id))?.id).toBe(id);
+    expect(await repo.readPack(id)).toEqual({ name: 'П' });
+    expect(await repo.readPack('nope')).toBeNull();
+    expect(await repo.readPack('../x')).toBeNull();
+  });
+
+  it('remove: true один раз, потом false; невалидный id — false', async () => {
+    const id = await saveSample();
+    expect(await repo.remove(id)).toBe(true);
+    expect(await repo.remove(id)).toBe(false);
+    expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
+    expect(await repo.remove('../packs')).toBe(false);
+  });
+});

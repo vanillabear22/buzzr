@@ -1,12 +1,147 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
+import type { RoomCode } from '../../shared/game/index.ts';
+import {
+  AppError,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
+} from '../../shared/protocol/index.ts';
+import type { Participant, RoomService } from '../services/RoomService.ts';
+import { isLocalMachine } from './loopback.ts';
+import { SocketBroadcaster, rooms as roomNames, type SocketData } from './broadcaster.ts';
+import { handle, type HandleLogger, type InterServerEvents, type TypedServer } from './handle.ts';
 
-export function registerSocket(httpServer: HttpServer): Server {
-  const io = new Server(httpServer);
+export type { SocketData } from './broadcaster.ts';
+
+export interface SocketDeps {
+  rooms: RoomService;
+  logger: HandleLogger;
+  /** Тот же экземпляр, что передан в RoomService. */
+  broadcaster: SocketBroadcaster;
+  /** `BUZZR_ALLOW_REMOTE_HOST=1`: пульт ведущего можно открывать не только на компьютере с сервером. */
+  allowRemoteHost: boolean;
+}
+
+export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedServer<SocketData> {
+  const { rooms, logger, broadcaster, allowRemoteHost } = deps;
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer);
+  broadcaster.attach(io);
 
   io.on('connection', (socket) => {
+    const on = <E extends Parameters<typeof handle>[1]>(event: E, fn: Parameters<typeof handle<E, SocketData>>[2]) =>
+      handle(socket, event, fn, logger);
+
+    /** Сокет покидает прежнюю роль (если была). Вызывается после успешного нового входа. */
+    function leave(): void {
+      const { code, role } = socket.data;
+      for (const name of socket.rooms) {
+        if (name !== socket.id) void socket.leave(name);
+      }
+      if (code && role) rooms.disconnect({ code, role, id: socket.data.id });
+      socket.data = {};
+    }
+
+    function enter(who: Participant & { code: RoomCode }, name: string): void {
+      leave();
+      socket.data = who.id === undefined ? { code: who.code, role: who.role } : { code: who.code, role: who.role, id: who.id };
+      void socket.join(name);
+    }
+
+    /** Ведущий работает только на компьютере, где запущен сервер (если не разрешено иное). */
+    function requireLocal(): void {
+      if (!allowRemoteHost && !isLocalMachine(socket.handshake.address)) {
+        throw new AppError('forbidden', 'Пульт ведущего открывается на компьютере, где запущена игра.');
+      }
+    }
+
+    function requireHost(): RoomCode {
+      requireLocal();
+      const { code, role } = socket.data;
+      if (role !== 'host' || !code) throw new AppError('forbidden', 'Действие доступно только ведущему.');
+      return code;
+    }
+
+    on('room:create', () => {
+      requireLocal();
+      const { code, hostToken } = rooms.createRoom();
+      enter({ code, role: 'host' }, roomNames.host(code));
+      socket.emit('view:host', rooms.hostView(code));
+      socket.emit('host:addresses', rooms.hostAddresses(code));
+      return { code, hostToken };
+    });
+
+    on('host:resume', ({ code, hostToken }) => {
+      requireLocal();
+      rooms.resumeHost(code, hostToken);
+      enter({ code, role: 'host' }, roomNames.host(code));
+      socket.emit('view:host', rooms.hostView(code));
+      socket.emit('host:addresses', rooms.hostAddresses(code));
+      return {};
+    });
+
+    on('screen:join', ({ code }) => {
+      rooms.joinScreen(code);
+      enter({ code, role: 'screen' }, roomNames.screen(code));
+      socket.emit('view:screen', rooms.screenView(code));
+      socket.emit('screen:joinUrl', { joinUrl: rooms.joinUrl(code) });
+      return {};
+    });
+
+    on('player:join', ({ code, name }) => {
+      // Двойной тап: сокет уже игрок этой комнаты — возвращаем его же, а не создаём второго.
+      const { role, code: current, id: currentId } = socket.data;
+      if (role === 'player' && current === code && currentId) {
+        return { playerId: currentId, token: rooms.playerToken(code, currentId) };
+      }
+      const joined = rooms.joinPlayer(code, name);
+      enter({ code, role: 'player', id: joined.playerId }, roomNames.player(code, joined.playerId));
+      socket.emit('view:player', rooms.playerView(code, joined.playerId));
+      return joined;
+    });
+
+    on('player:resume', ({ code, token }) => {
+      const resumed = rooms.resumePlayer(code, token);
+      enter({ code, role: 'player', id: resumed.playerId }, roomNames.player(code, resumed.playerId));
+      socket.emit('view:player', rooms.playerView(code, resumed.playerId));
+      return resumed;
+    });
+
+    on('spectator:join', ({ code, name }) => {
+      const joined = rooms.joinSpectator(code, name);
+      enter({ code, role: 'spectator', id: joined.spectatorId }, roomNames.spectators(code));
+      socket.emit('view:spectator', rooms.spectatorView(code));
+      return joined;
+    });
+
+    on('host:removePlayer', ({ playerId }) => {
+      rooms.removePlayer(requireHost(), playerId);
+      return {};
+    });
+
+    on('host:selectPack', async ({ packId }) => {
+      await rooms.selectPack(requireHost(), packId);
+      return {};
+    });
+
+    on('host:setAddress', ({ address }) => {
+      rooms.setAddress(requireHost(), address);
+      return {};
+    });
+
+    on('packs:list', async () => {
+      requireHost();
+      return { packs: await rooms.listPacks() };
+    });
+
+    on('packs:delete', async ({ packId }) => {
+      requireHost();
+      await rooms.deletePack(packId);
+      return {};
+    });
+
     socket.on('disconnect', () => {
-      // заглушка: обработчики событий появятся вместе с RoomService
+      const { code, role, id } = socket.data;
+      if (code && role) rooms.disconnect({ code, role, id });
     });
   });
 

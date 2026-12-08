@@ -9,6 +9,16 @@
   --color-stage: #221e3a;
   --color-haze: #8e89b3;
   --color-paper: #f3f1fa;
+
+  /* Временные цвета игроков, финальная палитра подбирается на этапе 5 */
+  --color-player-1: #ff5d73;
+  --color-player-2: #ff9f43;
+  --color-player-3: #ffd23f;
+  --color-player-4: #5ee07a;
+  --color-player-5: #2ed3c6;
+  --color-player-6: #4da3ff;
+  --color-player-7: #a78bfa;
+  --color-player-8: #ff7ad9;
 }
 
 /* Тёмная тема единственная: переменные shadcn заданы в :root и связаны с палитрой */
@@ -68,5 +78,14 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

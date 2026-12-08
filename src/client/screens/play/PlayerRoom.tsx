@@ -1,0 +1,107 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { PLAYER_NAME_MAX_LENGTH } from '../../../shared/game/index.ts';
+import { usePlayerSession } from '@/lib/hooks/use-player-session';
+import { useGameStore } from '@/lib/store';
+import { Button } from '@/ui/button';
+import { Input } from '@/ui/input';
+import { Label } from '@/ui/label';
+import { PlayerWaiting } from './PlayerWaiting';
+
+/** Телефон: форма имени → ожидание в цвете игрока. Всю игровую логику ведёт сервер. */
+export function PlayerRoom({ code }: { code: string }) {
+  const { state, submitting, join, joinAsSpectator } = usePlayerSession(code);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const player = useGameStore((s) => (s.player?.code === code ? s.player : null));
+  const spectator = useGameStore((s) => (s.spectator?.code === code ? s.spectator : null));
+  const [name, setName] = useState('');
+
+  const inRoom = state.status === 'player' || state.status === 'spectator';
+  useEffect(() => {
+    // После входа адрес меняется на /play/:code, чтобы перезагрузка вела туда же.
+    if (inRoom && location.pathname.startsWith('/join/')) void navigate(`/play/${code}`, { replace: true });
+  }, [inRoom, location.pathname, code, navigate]);
+
+  if (state.status === 'player') {
+    return player ? <PlayerWaiting me={player.me} players={player.players} /> : <Loading />;
+  }
+  if (state.status === 'spectator') {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-6">
+        <h1 className="text-2xl font-semibold">Вы зритель</h1>
+        <p className="text-haze">Следите за игрой на общем экране. Начало игры ждёт ведущий.</p>
+        {spectator && <p className="text-sm text-haze">В комнате игроков: {spectator.players.length}</p>}
+      </main>
+    );
+  }
+  if (state.status === 'connecting') return <Loading />;
+  if (state.status === 'error') {
+    return (
+      <main className="flex min-h-dvh items-center justify-center p-6">
+        <p role="alert" className="text-destructive">
+          {state.message}
+        </p>
+      </main>
+    );
+  }
+
+  const trimmed = name.trim();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (trimmed) void join(trimmed);
+  };
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
+      <header>
+        <p className="text-sm text-haze">Комната</p>
+        <p className="font-mono text-3xl font-semibold tracking-[0.3em]">{code}</p>
+      </header>
+
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="player-name">Ваше имя</Label>
+          <Input
+            id="player-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={PLAYER_NAME_MAX_LENGTH}
+            autoComplete="nickname"
+            autoFocus
+            className="h-12 text-lg md:text-lg"
+          />
+        </div>
+        {state.notice && (
+          <p role="alert" className="text-sm text-paper">
+            {state.notice}
+          </p>
+        )}
+        <Button type="submit" disabled={!trimmed || submitting} className="h-12 text-base">
+          Войти в игру
+        </Button>
+        {state.roomFull && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!trimmed || submitting}
+            onClick={() => void joinAsSpectator(trimmed)}
+            className="h-12 text-base"
+          >
+            Войти зрителем
+          </Button>
+        )}
+      </form>
+    </main>
+  );
+}
+
+function Loading() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center p-6">
+      <p className="text-haze" role="status">
+        Подключаемся…
+      </p>
+    </main>
+  );
+}

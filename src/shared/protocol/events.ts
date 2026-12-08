@@ -1,0 +1,114 @@
+import { z } from 'zod';
+import { HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
+import { AckError } from './errors.ts';
+import type { Ack } from './errors.ts';
+import { PackId, PackSummary } from './http.ts';
+
+/** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
+export const RoomCodeInput = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(RoomCode);
+
+const Id = z.string().min(1).max(64);
+const Token = z.string().min(1).max(128);
+const Empty = z.object({});
+
+export const Address = z.object({
+  /** IPv4. */
+  address: z.string(),
+  /** Имя сетевого интерфейса. */
+  interfaceName: z.string(),
+});
+export type Address = z.infer<typeof Address>;
+
+/** Адреса сервера для QR, шлёт сервер хосту (не часть State). */
+export const HostAddresses = z.object({
+  addresses: z.array(Address),
+  /** Выбранный адрес (`address`). */
+  selected: z.string(),
+  /** `http://<selected>:<PUBLIC_PORT>/join/<code>` */
+  joinUrl: z.string(),
+});
+export type HostAddresses = z.infer<typeof HostAddresses>;
+
+/**
+ * Реестр событий клиент → сервер: схема payload и схема данных ack (`data` в `{ ok: true, data }`).
+ * Единственный источник для ClientToServerEvents, `handle()` и клиента.
+ * Права: `host:*`, `packs:*` — только сокет, прошедший `room:create` или `host:resume`.
+ * После успешных join/resume сервер сам шлёт сокету его view.
+ */
+export const clientEvents = {
+  /** Сокет становится хостом новой комнаты; сервер шлёт `view:host` и `host:addresses`. */
+  'room:create': { payload: Empty, ack: z.object({ code: RoomCode, hostToken: Token }) },
+  /** Возврат хоста в комнату (после перезагрузки/обрыва). Неверный код или токен → `not_found`. */
+  'host:resume': { payload: z.object({ code: RoomCodeInput, hostToken: Token }), ack: Empty },
+  /** Общий экран подключается по коду; получает `view:screen`. */
+  'screen:join': { payload: z.object({ code: RoomCodeInput }), ack: Empty },
+  /** Вход игрока. Комната полна → ack-ошибка `room_full` (клиент предложит войти зрителем). */
+  'player:join': {
+    payload: z.object({ code: RoomCodeInput, name: PlayerName }),
+    ack: z.object({ playerId: Id, token: Token }),
+  },
+  /** Возврат игрока на своё место (тот же цвет и счёт). Неверный токен → `not_found`. */
+  'player:resume': {
+    payload: z.object({ code: RoomCodeInput, token: Token }),
+    ack: z.object({ playerId: Id }),
+  },
+  'spectator:join': {
+    payload: z.object({ code: RoomCodeInput, name: PlayerName }),
+    ack: z.object({ spectatorId: Id }),
+  },
+  'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
+  /** Пакет должен быть в библиотеке, иначе `not_found`. */
+  'host:selectPack': { payload: z.object({ packId: PackId }), ack: Empty },
+  /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
+  'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
+  /** Библиотека глобальная, не привязана к комнате; доступна любому хост-сокету. */
+  'packs:list': { payload: Empty, ack: z.object({ packs: z.array(PackSummary) }) },
+  /** Удаление пакета, выбранного в активной комнате → `pack_in_use`. */
+  'packs:delete': { payload: z.object({ packId: PackId }), ack: Empty },
+} as const;
+
+export type ClientEventName = keyof typeof clientEvents;
+type ClientEvents = typeof clientEvents;
+
+/** Тип payload на проводе (до разбора схемой). */
+export type ClientPayload<E extends ClientEventName> = z.input<ClientEvents[E]['payload']>;
+/** Payload после валидации — то, что получает обработчик. */
+export type ClientParsedPayload<E extends ClientEventName> = z.output<ClientEvents[E]['payload']>;
+/** Данные успешного ack. */
+export type AckData<E extends ClientEventName> = z.output<ClientEvents[E]['ack']>;
+
+export type ClientToServerEvents = {
+  [E in ClientEventName]: (payload: ClientPayload<E>, ack: (response: Ack<AckData<E>>) => void) => void;
+};
+
+/** Схема полного ответа ack для события (для клиента, парсящего ответ). */
+export function ackSchema<E extends ClientEventName>(event: E) {
+  return z.discriminatedUnion('ok', [
+    z.object({ ok: z.literal(true), data: clientEvents[event].ack }),
+    z.object({ ok: z.literal(false), error: AckError }),
+  ]);
+}
+
+export const ScreenJoinUrl = z.object({ joinUrl: z.string() });
+export type ScreenJoinUrl = z.infer<typeof ScreenJoinUrl>;
+
+/** События сервер → клиент. */
+export const serverEvents = {
+  'view:host': HostView,
+  'view:screen': ScreenView,
+  'view:player': PlayerView,
+  'view:spectator': SpectatorView,
+  'host:addresses': HostAddresses,
+  /** Хост удалил игрока: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
+  'player:removed': Empty,
+  /** Ссылка входа для QR на общем экране: после `screen:join` и при каждой смене адреса (`host:setAddress`). */
+  'screen:joinUrl': ScreenJoinUrl,
+} as const;
+
+export type ServerToClientEvents = {
+  [E in keyof typeof serverEvents]: (payload: z.output<(typeof serverEvents)[E]>) => void;
+};

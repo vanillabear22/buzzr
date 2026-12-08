@@ -1,0 +1,48 @@
+import type { Pack } from '../../shared/pack/index.ts';
+import type { HostAddresses, PackSummary } from '../../shared/protocol/index.ts';
+import type { HostView, PlayerView, RoomCode, ScreenView, SpectatorView } from '../../shared/game/index.ts';
+import type { RoomSave } from '../storage/SaveRepository.ts';
+import type { ImportReport } from '../../shared/siq/index.ts';
+
+/**
+ * Рассылка view. Реализация (transport) знает про сокеты и комнаты Socket.IO; RoomService — нет.
+ * Отправка адресату без подключённых сокетов — не ошибка (сообщение теряется, view придёт при подключении).
+ */
+export interface Broadcaster {
+  sendToHost(code: RoomCode, view: HostView): void;
+  /** Всем общим экранам комнаты. */
+  sendToScreens(code: RoomCode, view: ScreenView): void;
+  sendToPlayer(code: RoomCode, playerId: string, view: PlayerView): void;
+  /** Всем зрителям комнаты (одинаковый view). */
+  sendToSpectators(code: RoomCode, view: SpectatorView): void;
+  sendAddressesToHost(code: RoomCode, addresses: HostAddresses): void;
+  /** Уведомить игрока, что его удалили (`player:removed`). */
+  notifyPlayerRemoved(code: RoomCode, playerId: string): void;
+  /** Ссылка входа всем общим экранам комнаты (`screen:joinUrl`). */
+  sendJoinUrlToScreens(code: RoomCode, joinUrl: string): void;
+}
+
+export interface PackLibrary {
+  list(): Promise<PackSummary[]>;
+  get(id: string): Promise<{ summary: PackSummary; pack: Pack } | null>;
+  /** `true`, если пакет существовал. */
+  remove(id: string): Promise<boolean>;
+  /** Бросает `SiqImportError` при фатальной ошибке импорта. */
+  importSiq(bytes: Uint8Array): Promise<{ summary: PackSummary; report: ImportReport }>;
+}
+
+/** Автосохранения комнат (data/saves). */
+export interface SaveStore {
+  save(code: RoomCode, data: RoomSave): Promise<void>;
+  /** Невалидные и устаревшие файлы сохранений пропускаются. */
+  loadAll(): Promise<RoomSave[]>;
+  remove(code: RoomCode): Promise<void>;
+}
+
+/** Проверка прав ведущего для HTTP-маршрутов (реализует RoomService). */
+export interface HostAuth {
+  /** `true`, если токен принадлежит ведущему какой-либо активной комнаты. */
+  isHostToken(token: string): boolean;
+}
+
+export type { RoomSave };
