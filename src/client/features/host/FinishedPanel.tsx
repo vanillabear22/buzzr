@@ -1,5 +1,6 @@
 import type { PlayerPublic, PlayerStats } from '../../../shared/game/index.ts';
 import { playerText } from '@/lib/player-colors';
+import { sortStandings } from '@/lib/ranking';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { formatScore } from './format.ts';
@@ -7,7 +8,7 @@ import { PlayerDot } from './PlayerTag.tsx';
 
 /** Итоги: места по счёту и число верных и неверных ответов. */
 export function FinishedPanel({ players, stats }: { players: readonly PlayerPublic[]; stats: Record<string, PlayerStats> }) {
-  const ranked = [...players].sort((a, b) => b.score - a.score);
+  const ranked = sortStandings(players);
   return (
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
@@ -17,11 +18,11 @@ export function FinishedPanel({ players, stats }: { players: readonly PlayerPubl
       </CardHeader>
       <CardContent className="px-4">
         <ol className="divide-y divide-border">
-          {ranked.map((player, index) => {
+          {ranked.map(({ player, rank }) => {
             const own = stats[player.id];
             return (
               <li key={player.id} className="flex items-center gap-3 py-2">
-                <span className="w-5 text-right font-mono text-sm tabular-nums text-muted-foreground">{index + 1}</span>
+                <span className="w-5 text-right font-mono text-sm tabular-nums text-muted-foreground">{rank}</span>
                 <PlayerDot color={player.color} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{player.name}</span>
                 <span className="text-xs text-muted-foreground">

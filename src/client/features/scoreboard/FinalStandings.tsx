@@ -1,7 +1,8 @@
 import type { PlayerPublic, PlayerStats } from '../../../shared/game/index.ts';
 import { playerBg } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
-import { formatScore, sortStandings } from './standings.ts';
+import { sortStandings } from '@/lib/ranking';
+import { formatScore } from './standings.ts';
 
 /** Итоговая таблица по убыванию счёта. */
 export function FinalStandings({ players, stats }: { players: readonly PlayerPublic[]; stats: Record<string, PlayerStats> }) {

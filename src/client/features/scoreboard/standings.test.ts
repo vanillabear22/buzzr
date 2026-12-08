@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
-import { formatScore, sortStandings } from './standings.ts';
+import { sortStandings } from '../../lib/ranking.ts';
+import { formatScore } from './standings.ts';
 
 const p = (id: string, score: number): PlayerPublic => ({ id, name: id, color: 0, score, connected: true });
 
