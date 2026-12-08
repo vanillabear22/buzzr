@@ -20,7 +20,12 @@ test('ведущий и три игрока проходят игру до ит�
     const tv = await tvContext.newPage();
 
     const phones = await test.step('Загрузить пакет и подключить экран и игроков', async () => {
-      await host.goto('/host');
+      await host.goto('/');
+      await expect(host.getByRole('textbox')).toHaveCount(0);
+      await expect(host.getByRole('button', { name: 'Создать пакет' })).toBeDisabled();
+      await expect(host.getByRole('link', { name: 'Присоединиться по коду' })).toHaveAttribute('href', '/play');
+      await expect(host.getByRole('link', { name: 'Открыть общий экран' })).toHaveAttribute('href', '/screen');
+      await host.getByRole('link', { name: 'Создать игру' }).click();
       const screenLink = host.getByRole('link', { name: 'Открыть общий экран' });
       await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
       const screenPath = (await screenLink.getAttribute('href')) ?? '';
@@ -32,14 +37,30 @@ test('ведущий и три игрока проходят игру до ит�
       const firstPack = 'Разогрев';
       await upload.setInputFiles(makeTestPack(firstPack));
       await expect(host.getByText(firstPack, { exact: true })).toBeVisible();
+      await expect(tv.getByRole('heading', { name: firstPack })).toBeVisible();
+      await expect(tv.getByText('2 раунда · 3 темы · 5 вопросов')).toBeVisible();
+      await expect(tv.getByText('Наука · География')).toBeVisible();
+      await expect(tv.getByText('Сложность · 5')).toBeVisible();
+      const qrBox = await tv.getByRole('img', { name: /QR-код для входа/ }).boundingBox();
+      const packBox = await tv.getByRole('region', { name: 'Пакет' }).boundingBox();
+      if (!qrBox || !packBox) throw new Error('QR и карточка пакета должны быть видны');
+      expect(packBox.y).toBeCloseTo(qrBox.y, 0);
       await upload.setInputFiles({ name: 'broken.siq', mimeType: 'application/zip', buffer: Buffer.from('broken') });
       await expect(host.getByRole('alert')).toBeVisible();
       await expect(host.getByText(firstPack, { exact: true })).toBeVisible();
       await upload.setInputFiles(makeTestPack());
       await expect(host.getByText(packName, { exact: true })).toBeVisible();
+      await expect(tv.getByRole('heading', { name: packName })).toBeVisible();
+      await expect(tv.getByRole('heading', { name: firstPack })).toHaveCount(0);
       await expect(host.getByText(firstPack, { exact: true })).toHaveCount(0);
       await host.reload();
       await expect(host.getByText(packName, { exact: true })).toBeVisible();
+      const startButton = host.getByRole('button', { name: 'Начать игру' });
+      const beforeExpansion = await startButton.boundingBox();
+      await host.getByText('Сведения о пакете', { exact: true }).click();
+      await host.getByText('Раунды и темы', { exact: true }).click();
+      await expect(host.getByText(themeName, { exact: true })).toBeVisible();
+      expect(await startButton.boundingBox()).toEqual(beforeExpansion);
 
       const connected = [];
       for (const player of players) {

@@ -34,7 +34,8 @@ function theme(name: string, content: string): string {
 export function makeTestPack(name = packName): { name: string; mimeType: string; buffer: Buffer } {
   const regular = questions.map((item, index) => question(item.price, item.text, item.answer, index === 0 ? firstQuestionHint : undefined)).join('');
   const contentXml = `<?xml version="1.0" encoding="utf-8"?>
-  <package name="${name}" version="5" xmlns="https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd">
+  <package name="${name}" version="5" difficulty="5" xmlns="https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd">
+    <tags><tag>Наука</tag><tag>География</tag></tags>
     <rounds>
       <round name="Разминка"><themes>${theme(themeName, regular)}</themes></round>
       <round name="Финал" type="final"><themes>

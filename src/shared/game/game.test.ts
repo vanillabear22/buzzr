@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Action } from './actions.ts';
 import { BUZZ_TIMEOUT_MS, BUZZ_WINDOW_MS, FALSE_START_PENALTY_MS, UNDO_HISTORY_DEPTH } from './config.ts';
-import { reduce, resumeAfterRestart } from './reduce.ts';
+import { reduce } from './reduce.ts';
 import { createLobby, State } from './state.ts';
 import { nextDeadline } from './timers.ts';
 import { inQuestion, lobbyWith, must, opened, question, run, samplePack, started } from './testing.ts';
@@ -29,7 +29,7 @@ describe('вопрос без риска', () => {
   });
 });
 
-it('Сыграть ещё доступно только из итогов и сохраняет состав и пакет', () => {
+it('Сыграть ещё доступно только из итогов и сохраняет состав и сбрасывает пакет', () => {
   const lobby = lobbyWith(2);
   const reset = { type: 'resetToLobby' as const, at: 5 };
   expect(code(lobby, reset)).toBe('wrong_phase');
@@ -37,7 +37,7 @@ it('Сыграть ещё доступно только из итогов и с�
   expect(code(active, reset)).toBe('wrong_phase');
   const finished = run(active, { type: 'adjustScore', playerId: 'p1', score: 300, at: 1 },
     { type: 'skipRound', at: 2 }, { type: 'skipRound', at: 3 });
-  expect(run(finished, reset)).toEqual(lobby);
+  expect(run(finished, reset)).toEqual({ ...lobby, pack: null });
 });
 
 function code(state: State, action: Action): string {
@@ -468,17 +468,4 @@ describe('правки ревью', () => {
     expect(undone.phase).toMatchObject({ step: { kind: 'open', openedAt: 9000, falseStarts: {}, buzzes: [] } });
   });
 
-  it('resumeAfterRestart: open, answering, остальное — та же ссылка', () => {
-    const buzzed = run(opened(), { type: 'buzz', at: 1100, playerId: 'p1' });
-    expect(resumeAfterRestart(buzzed, 7000).phase).toMatchObject({
-      step: { kind: 'open', openedAt: 7000, buzzes: [], falseStarts: {} },
-    });
-    const answering = run(buzzed, { type: 'timeout', at: 1200, random: 0 });
-    expect(resumeAfterRestart(answering, 7000).phase).toMatchObject({
-      step: { kind: 'answering', playerId: 'p1', startedAt: 7000, buzzes: [{ playerId: 'p1', at: 1100 }] },
-    });
-    for (const state of [lobbyWith(1), started(), inQuestion(), run(inQuestion(), { type: 'reveal', at: 1 })]) {
-      expect(resumeAfterRestart(state, 7000)).toBe(state);
-    }
-  });
 });

@@ -6,7 +6,6 @@ import {
   createLobby,
   nextDeadline,
   reduce,
-  resumeAfterRestart,
   toHostView,
   toPlayerView,
   toScreenView,
@@ -21,7 +20,7 @@ import {
 } from '../../shared/game/index.ts';
 import { AppError, type Address, type HostAddresses, type HostIntent, type PackInfo, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
-import type { Broadcaster, HostPackUpload, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
+import type { Broadcaster, HostPackUpload, PackLibrary, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player' | 'spectator';
 
@@ -60,7 +59,6 @@ export interface RoomLogger {
 export interface RoomServiceDeps {
   broadcaster: Broadcaster;
   packs: PackLibrary;
-  saves: SaveStore;
   now: () => number;
   random: RoomRandom;
   scheduler: Scheduler;
@@ -80,10 +78,6 @@ interface Room {
   selected: string;
   /** Число открытых сокетов игрока/зрителя; `connected: false` при 0. */
   connections: Map<string, number>;
-  /** Идущая запись; пока она не закончилась, новые состояния копятся в `pendingSave` (остаётся самое свежее). */
-  writing: Promise<void> | null;
-  pendingSave: RoomSave | null;
-  savedPackId: string | null;
   importingPack: boolean;
   /** Таймер `nextDeadline` → действие `timeout`. */
   deadlineTimer: unknown;
@@ -95,42 +89,6 @@ export class RoomService implements HostPackUpload {
   private readonly rooms = new Map<RoomCode, Room>();
 
   constructor(private readonly deps: RoomServiceDeps) {}
-
-  /** Загружает сохранения; все участники считаются отключёнными, токены сохраняются. */
-  async restore(): Promise<void> {
-    const { active, expiredPackIds } = await this.deps.saves.loadAll();
-    for (const save of active) {
-      const { state } = save;
-      if (this.rooms.has(state.code)) continue;
-      const addresses = this.deps.addresses();
-      this.rooms.set(state.code, {
-        // таймеры открытых кнопок и ответа отсчитываются заново: пока сервер лежал, никто не мог нажать
-        state: resumeAfterRestart(
-          {
-            ...state,
-            players: state.players.map((player) => ({ ...player, connected: false })),
-            // у зрителей нет токена: после перезапуска они входят заново, старые записи не нужны
-            spectators: [],
-          },
-          this.deps.now(),
-        ),
-        hostToken: save.hostToken,
-        playerTokens: new Map(Object.entries(save.playerTokens)),
-        addresses,
-        selected: addresses[0]?.address ?? 'localhost',
-        connections: new Map(),
-        writing: null,
-        pendingSave: null,
-        savedPackId: state.pack?.id ?? null,
-        importingPack: false,
-        deadlineTimer: null,
-        penaltyTimer: null,
-      });
-      const room = this.rooms.get(state.code);
-      if (room) this.reschedule(room);
-    }
-    for (const packId of expiredPackIds) await this.removeUnusedPack(packId);
-  }
 
   isHostToken(token: string): boolean {
     return this.roomByHostToken(token) !== undefined;
@@ -146,15 +104,11 @@ export class RoomService implements HostPackUpload {
       addresses,
       selected: addresses[0]?.address ?? 'localhost',
       connections: new Map(),
-      writing: null,
-      pendingSave: null,
-      savedPackId: null,
       importingPack: false,
       deadlineTimer: null,
       penaltyTimer: null,
     };
     this.rooms.set(code, room);
-    this.persist(room);
     return { code, hostToken: room.hostToken };
   }
 
@@ -228,15 +182,30 @@ export class RoomService implements HostPackUpload {
   async replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse> {
     const room = this.roomByHostToken(token);
     if (!room) throw new AppError('forbidden', 'Загружать пакеты может только ведущий.');
+    return this.installPack(room, () => this.deps.packs.importSiq(bytes));
+  }
+
+  listPackHistory() { return this.deps.packs.history.list(); }
+  deleteHistoryPack(id: string) { return this.deps.packs.history.remove(id); }
+  clearPackHistory() { return this.deps.packs.history.clear(); }
+
+  async selectHistoryPack(code: RoomCode, id: string): Promise<void> {
+    await this.installPack(this.requireRoom(code), async () => {
+      const source = await this.deps.packs.history.read(id);
+      return this.deps.packs.importSiq(source);
+    });
+  }
+
+  private async installPack(room: Room, load: () => ReturnType<PackLibrary['importSiq']>): Promise<UploadPackResponse> {
     if (room.state.phase.kind !== 'lobby') throw new AppError('not_in_lobby', 'Пакет можно заменить только в лобби.');
     if (room.importingPack) throw new AppError('wrong_phase', 'Дождитесь окончания загрузки пакета.');
 
     room.importingPack = true;
     const previous = room.state.pack?.id;
     try {
-      const { summary, report } = await this.deps.packs.importSiq(bytes);
+      const { summary, report } = await load();
       try {
-        await this.savePackSelection(room, { id: summary.id, name: summary.name });
+        this.run(room, { type: 'selectPack', at: this.deps.now(), pack: { id: summary.id, name: summary.name } });
       } catch (error) {
         await this.removeUnusedPack(summary.id);
         throw error;
@@ -264,14 +233,23 @@ export class RoomService implements HostPackUpload {
           throw new AppError('wrong_phase', 'Пакет загружается или изменился, попробуйте начать игру ещё раз.');
         }
         this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, random: this.deps.random.fraction() });
+        try {
+          await this.deps.packs.recordPlayed(found.summary, at);
+        } catch (error) {
+          this.deps.logger.error({ err: error }, 'pack history write failed');
+          throw new AppError('internal', 'Игра началась, но сохранить пакет в историю не удалось.');
+        }
         return;
       }
       case 'pick':
         this.dispatch(room, { type: 'pick', at, themeIndex: intent.themeIndex, questionIndex: intent.questionIndex });
         return;
-      case 'playAgain':
+      case 'playAgain': {
+        const previous = room.state.pack;
         this.dispatch(room, { type: 'resetToLobby', at });
+        if (previous) await this.removeUnusedPack(previous.id);
         return;
+      }
       default:
         this.dispatch(room, { ...intent, at });
     }
@@ -315,7 +293,7 @@ export class RoomService implements HostPackUpload {
 
   private async removeUnusedPack(packId: string): Promise<void> {
     for (const room of this.rooms.values()) {
-      if (room.state.pack?.id === packId || room.savedPackId === packId) return;
+      if (room.state.pack?.id === packId) return;
     }
     try {
       await this.deps.packs.remove(packId);
@@ -409,23 +387,22 @@ export class RoomService implements HostPackUpload {
     }
   }
 
-  /** Применяет действие к состоянию; ошибка правил становится `AppError`. Сохранение и рассылка — в `publish`. */
+  /** Применяет действие к состоянию; ошибка правил становится `AppError`. Рассылка — в `publish`. */
   private run(room: Room, action: Action): void {
     const result = reduce(room.state, action);
     if (!result.ok) throw new AppError(result.error.code, result.error.message);
     room.state = result.state;
   }
 
-  /** Применяет действие игры; если состояние не изменилось (та же ссылка) — ни записи, ни рассылки. */
+  /** Применяет действие игры; если состояние не изменилось (та же ссылка) — без рассылки. */
   private dispatch(room: Room, action: Action): void {
     const before = room.state;
     this.run(room, action);
     if (room.state !== before) this.publish(room);
   }
 
-  /** Сохраняет комнату, рассылает каждой роли её view и перепланирует таймеры. */
+  /** Рассылает каждой роли её view и перепланирует таймеры. */
   private publish(room: Room): void {
-    this.persist(room);
     this.broadcast(room);
     this.reschedule(room);
   }
@@ -492,55 +469,6 @@ export class RoomService implements HostPackUpload {
     this.broadcast(room);
   }
 
-  private snapshot(room: Room, state = room.state): RoomSave {
-    return {
-      state,
-      hostToken: room.hostToken,
-      playerTokens: Object.fromEntries(room.playerTokens),
-    };
-  }
-
-  /** Запись «последнее побеждает»: пока идёт запись, промежуточные состояния пропускаются. Порядок сохраняется. */
-  private persist(room: Room): void {
-    room.pendingSave = this.snapshot(room);
-    room.writing ??= this.drain(room);
-  }
-
-  /** Подтверждает новый пакет на диске до изменения view и сохраняет пришедшие за это время действия. */
-  private async savePackSelection(room: Room, pack: NonNullable<State['pack']>): Promise<void> {
-    while (room.writing) await room.writing;
-    const result = reduce(room.state, { type: 'selectPack', at: this.deps.now(), pack });
-    if (!result.ok) throw new AppError(result.error.code, result.error.message);
-
-    const data = this.snapshot(room, result.state);
-    const saving = Promise.resolve().then(() => this.deps.saves.save(data.state.code, data));
-    room.writing = saving.catch(() => undefined);
-    try {
-      await saving;
-      room.savedPackId = pack.id;
-      room.state = { ...room.state, pack };
-    } finally {
-      room.writing = null;
-      // Действия в лобби могли прийти во время записи. В их снимках ещё был прежний пакет.
-      if (room.pendingSave) this.persist(room);
-    }
-  }
-
-  private async drain(room: Room): Promise<void> {
-    try {
-      for (let data = room.pendingSave; data; data = room.pendingSave) {
-        room.pendingSave = null;
-        try {
-          await this.deps.saves.save(data.state.code, data);
-          room.savedPackId = data.state.pack?.id ?? null;
-        } catch (error) {
-          this.deps.logger.error({ err: error, code: data.state.code }, 'room save failed');
-        }
-      }
-    } finally {
-      room.writing = null;
-    }
-  }
 }
 
 function notFound(): AppError {

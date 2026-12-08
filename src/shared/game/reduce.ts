@@ -185,6 +185,7 @@ export function reduce(state: State, action: Action): ReduceResult {
       return ok({
         ...state,
         phase: { kind: 'lobby' },
+        pack: null,
         game: null,
         players: state.players.map((player) => ({ ...player, score: 0 })),
       });
@@ -462,22 +463,8 @@ function isKnownId(state: State, id: string): boolean {
   return state.players.some((player) => player.id === id) || state.spectators.some((spectator) => spectator.id === id);
 }
 
-/**
- * После перезапуска сервера таймеры потеряны, а все игроки отключены: открытые кнопки и таймер ответа
- * отсчитываются заново от `at`, иначе тайм-аут сработал бы мгновенно. Иначе возвращает тот же state.
- */
 function restartTurn(phase: Phase, at: number): Phase {
   if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
   if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
   return phase;
-}
-
-export function resumeAfterRestart(state: State, at: number): State {
-  const phase = restartTurn(state.phase, at);
-  if (phase !== state.phase) return { ...state, phase };
-  if (phase.kind !== 'question') return state;
-  const { step } = phase;
-  if (step.kind === 'open') return { ...state, phase: { ...phase, step: { ...step, openedAt: at, buzzes: [], falseStarts: {} } } };
-  if (step.kind === 'answering') return { ...state, phase: { ...phase, step: { ...step, startedAt: at } } };
-  return state;
 }

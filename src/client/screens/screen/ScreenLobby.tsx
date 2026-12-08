@@ -1,10 +1,55 @@
+import { useEffect, useState } from 'react';
 import { QrCode } from '@/features/qr/QrCode';
-import { resolveJoinUrl } from '@/lib/format';
+import { plural, resolveJoinUrl } from '@/lib/format';
+import { call } from '@/lib/socket';
 import type { ScreenView } from '../../../shared/game/index.ts';
+import type { ScreenPackPreview } from '../../../shared/protocol/index.ts';
 import { playerBg } from '@/lib/player-colors';
 import { useGameStore } from '@/lib/store';
 import type { ScreenSessionState } from '@/lib/hooks/use-screen-session';
 import { cn } from '@/lib/utils';
+
+function PackPreview({ pack, session }: { pack: NonNullable<ScreenView['pack']>; session: ScreenSessionState }) {
+  const [preview, setPreview] = useState<ScreenPackPreview | null>(null);
+  useEffect(() => {
+    if (session.status !== 'ready') return;
+    let active = true;
+    call('screen:packPreview', {}).then(({ preview }) => {
+      if (active && preview?.id === pack.id) setPreview(preview);
+    }).catch(() => { /* Название доступно из view даже без дополнительных сведений. */ });
+    return () => { active = false; };
+  }, [pack.id, session]);
+
+  return (
+    <header className={cn(
+      'relative isolate space-y-4',
+      preview?.logoUrl && 'overflow-hidden rounded-3xl bg-stage px-6 pt-28 pb-6 lg:px-8 lg:pt-40 lg:pb-8',
+    )}>
+      {preview?.logoUrl && (
+        <div aria-hidden="true" className="absolute inset-0 -z-10 m-0">
+          <img src={preview.logoUrl} alt="" className="size-full object-cover" />
+          <div className="absolute inset-0 bg-linear-to-b from-transparent via-ink/90 via-[43%] to-ink" />
+        </div>
+      )}
+      <h1 className="line-clamp-2 font-title text-2xl font-semibold wrap-anywhere lg:text-4xl">{pack.name}</h1>
+      {preview && (
+        <>
+          <p className="text-lg text-paper/80 lg:text-2xl">
+            {preview.rounds} {plural(preview.rounds, ['раунд', 'раунда', 'раундов'])} ·{' '}
+            {preview.themes} {plural(preview.themes, ['тема', 'темы', 'тем'])} ·{' '}
+            {preview.questions} {plural(preview.questions, ['вопрос', 'вопроса', 'вопросов'])}
+          </p>
+          {preview.description && <p className="line-clamp-2 text-xl wrap-anywhere">{preview.description}</p>}
+          {preview.tags.length > 0 && <p className="line-clamp-2 text-lg wrap-anywhere">{preview.tags.join(' · ')}</p>}
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-lg text-paper/80">
+            {preview.authors.length > 0 && <p className="truncate">{preview.authors.length === 1 ? 'Автор' : 'Авторы'} · {preview.authors.join(', ')}</p>}
+            {preview.difficulty !== undefined && <p>Сложность · {preview.difficulty}</p>}
+          </div>
+        </>
+      )}
+    </header>
+  );
+}
 
 /**
  * Лобби на общем экране для просмотра с 3 метров.
@@ -26,53 +71,45 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-[108rem] grid-cols-1 content-center items-center gap-8 p-5 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16 lg:p-12">
-      <section className="flex flex-col items-center gap-4 rounded-3xl bg-stage p-5 lg:gap-6 lg:p-8">
-        {joinUrl ? (
-          <>
-            <QrCode value={joinUrl} label={`QR-код для входа в комнату ${code}`} className="w-full max-w-[28rem]" />
-          </>
-        ) : (
-          <p className="max-w-md text-center text-3xl text-haze">Откройте экран по адресу из пульта, чтобы появился QR-код</p>
-        )}
+    <main className="mx-auto grid min-h-dvh max-w-[100rem] content-center items-start gap-8 p-5 md:grid-cols-[min(46%,67dvh,43rem)_minmax(0,1fr)] md:gap-12 lg:gap-16 lg:p-10">
+      <section aria-label="Вход в комнату" className="mx-auto flex w-full max-w-[min(100%,60dvh)] flex-col gap-4 md:max-w-none">
+        {joinUrl && <QrCode value={joinUrl} label={`QR-код для входа в комнату ${code}`} />}
+        <p className="text-center font-mono text-[clamp(3rem,5.5vw,7rem)] leading-none font-bold tracking-wider">
+          <span className="sr-only">Код комнаты </span>{code}
+        </p>
       </section>
 
-      <section className="flex min-w-0 flex-col gap-8 lg:gap-12">
-        <div>
-          <p className="mb-2 text-xl text-haze lg:text-3xl">Код комнаты</p>
-          <p className="font-mono text-[clamp(3rem,7.3vw,9rem)] leading-none font-bold tracking-[0.12em]">{code}</p>
-          {joinUrl && (
-            <p className="mt-4 text-lg text-haze lg:text-2xl">
-              или откройте <span className="font-mono wrap-anywhere text-paper">{new URL(joinUrl).host}</span> и введите код
-            </p>
-          )}
-        </div>
-
-        <div>
-          <h2 className="mb-4 text-xl text-haze lg:text-3xl">
-            Игроки{view && view.players.length > 0 ? ` · ${view.players.length}` : ''}
-            {view && view.spectatorCount > 0 ? ` · зрителей ${view.spectatorCount}` : ''}
-          </h2>
-          {!view || view.players.length === 0 ? (
-            <p className="text-2xl font-semibold text-paper lg:text-4xl">Ждём игроков</p>
+      <div className="grid min-w-0 gap-6 lg:gap-9">
+        <section aria-label="Пакет">
+          {view?.pack ? (
+            <PackPreview key={view.pack.id} pack={view.pack} session={session} />
           ) : (
-            <ul className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <p className="text-xl text-paper/70 lg:text-2xl">Пакет не выбран</p>
+          )}
+        </section>
+
+        <section className="border-t border-white/15 pt-6 lg:pt-9">
+          <h2 className="flex items-baseline gap-3 text-2xl font-semibold lg:text-3xl">
+            Игроки <span className="font-mono text-paper/65">{view?.players.length ?? 0}</span>
+          </h2>
+          {view && view.players.length > 0 && (
+            <ul className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
               {view.players.map((player) => (
                 <li
                   key={player.id}
-                  className={cn(
-                    'flex min-w-0 flex-col rounded-xl px-3 py-2 text-lg font-semibold text-ink lg:px-4 lg:text-2xl',
-                    playerBg(player.color),
-                  )}
+                  className="min-w-0 text-lg font-semibold lg:text-2xl"
                 >
-                  <span className="min-w-0 truncate">{player.name}</span>
-                  {!player.connected && <span className="text-sm font-medium">нет связи</span>}
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className={cn('size-3 shrink-0 rounded-full', playerBg(player.color))} />
+                    <span className="truncate">{player.name}</span>
+                  </span>
+                  {!player.connected && <span className="pl-5 text-sm font-medium text-paper/70">нет связи</span>}
                 </li>
               ))}
             </ul>
           )}
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

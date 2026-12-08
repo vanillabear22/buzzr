@@ -3,10 +3,26 @@ import { Pack } from '../../shared/pack/index.ts';
 import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
 import { importSiq } from '../../shared/siq/index.ts';
 import { PackRepository } from '../storage/PackRepository.ts';
+import { PackHistoryRepository } from '../storage/PackHistoryRepository.ts';
 import type { PackLibrary } from './ports.ts';
 
 export class PackService implements PackLibrary {
-  constructor(private readonly repo: PackRepository) {}
+  private readonly archiving = new Map<string, Promise<void>>();
+
+  constructor(
+    private readonly repo: PackRepository,
+    readonly history = new PackHistoryRepository(join(repo.root, '..', 'history')),
+  ) {}
+
+  async recordPlayed(summary: PackSummary, at: number): Promise<void> {
+    const writing = this.history.record(summary, join(this.repo.root, PackId.parse(summary.id), 'source.siq'), at);
+    this.archiving.set(summary.id, writing);
+    try {
+      await writing;
+    } finally {
+      if (this.archiving.get(summary.id) === writing) this.archiving.delete(summary.id);
+    }
+  }
 
   /** Подготавливает хранилище (удаляет недописанные загрузки). Вызывать при старте. */
   init(): Promise<void> {
@@ -59,7 +75,7 @@ export class PackService implements PackLibrary {
 
   async remove(id: string): Promise<boolean> {
     if (!PackId.safeParse(id).success) return false;
-    // Удаляем только проверенный импорт Buzzr, даже если автосохранение ссылается на другую папку.
+    await this.archiving.get(id)?.catch(() => {});
     if ((await this.repo.readSummary(id))?.id !== id) return false;
     return this.repo.remove(id);
   }
@@ -79,7 +95,7 @@ export class PackService implements PackLibrary {
       sourceVersion: report.sourceVersion,
       warnings: report.warnings.length,
     };
-    await this.repo.save(id, { pack, summary, report, media });
+    await this.repo.save(id, { pack, summary, report, media, source: bytes });
     return { summary, report };
   }
 
@@ -94,3 +110,4 @@ export class PackService implements PackLibrary {
 export function createPackService(packsDir: string): PackService {
   return new PackService(new PackRepository(packsDir));
 }
+import { join } from 'node:path';

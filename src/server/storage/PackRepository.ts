@@ -15,6 +15,7 @@ export interface SavePackInput {
   summary: PackSummary;
   report: ImportReport;
   media: MediaFile[];
+  source?: Uint8Array;
 }
 
 /** Расширение для имени на диске: только безопасное, в нижнем регистре. */
@@ -57,6 +58,7 @@ export class PackRepository {
     await mkdir(dir);
     try {
       await writeFile(pending, JSON.stringify(input.summary));
+      if (input.source) await writeFile(join(dir, 'source.siq'), input.source);
       await mkdir(join(dir, 'media'));
       const index: Record<string, string> = {};
       let n = 0;

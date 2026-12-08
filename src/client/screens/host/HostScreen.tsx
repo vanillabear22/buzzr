@@ -32,24 +32,22 @@ export function HostScreen() {
     <div className="min-h-screen">
       <ConnectionBanner />
       <main className={cn('mx-auto flex flex-col gap-4 p-4 md:p-6', inGame ? 'max-w-7xl' : 'max-w-6xl')}>
-        <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-xl font-semibold">Пульт ведущего</h1>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <h1 className="text-2xl font-semibold">Пульт ведущего</h1>
           {session.status === 'ready' && view ? (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <span>{inGame ? view.pack?.name : 'Лобби'}</span>
+              {inGame && <span>{view.pack?.name}</span>}
               {inGame && (
-                <>
-                  <span className="font-mono" aria-label={`Код комнаты ${view.code.split('').join(' ')}`}>
-                    {view.code}
-                  </span>
-                  <Button asChild variant="ghost" size="sm">
-                    <a href={`/screen/${view.code}`} target="_blank" rel="noreferrer">
-                      <ExternalLink aria-hidden="true" />
-                      Общий экран
-                    </a>
-                  </Button>
-                </>
+                <span className="font-mono" aria-label={`Код комнаты ${view.code.split('').join(' ')}`}>
+                  {view.code}
+                </span>
               )}
+              <Button asChild variant="outline" size="sm">
+                <a href={`/screen/${view.code}`} target="_blank" rel="noreferrer">
+                  <ExternalLink aria-hidden="true" />
+                  Открыть общий экран
+                </a>
+              </Button>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Лобби</p>

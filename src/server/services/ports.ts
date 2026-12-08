@@ -1,7 +1,6 @@
 import type { Pack } from '../../shared/pack/index.ts';
-import type { HostAddresses, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
+import type { HostAddresses, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { HostView, PlayerView, RoomCode, ScreenView, SpectatorView } from '../../shared/game/index.ts';
-import type { RoomSave, SavedRooms } from '../storage/SaveRepository.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 
 /**
@@ -23,20 +22,19 @@ export interface Broadcaster {
 }
 
 export interface PackLibrary {
+  history: {
+    list(): Promise<PackHistoryEntry[]>;
+    read(id: string): Promise<Uint8Array>;
+    remove(id: string): Promise<void>;
+    clear(): Promise<void>;
+  };
+  recordPlayed(summary: PackSummary, at: number): Promise<void>;
   info(id: string): Promise<PackInfo | null>;
   get(id: string): Promise<{ summary: PackSummary; pack: Pack } | null>;
   /** `true`, если пакет существовал. */
   remove(id: string): Promise<boolean>;
   /** Бросает `SiqImportError` при фатальной ошибке импорта. */
   importSiq(bytes: Uint8Array): Promise<{ summary: PackSummary; report: ImportReport }>;
-}
-
-/** Автосохранения комнат (data/saves). */
-export interface SaveStore {
-  save(code: RoomCode, data: RoomSave): Promise<void>;
-  /** Для истёкших валидных комнат возвращаются только id пакетов. */
-  loadAll(): Promise<SavedRooms>;
-  remove(code: RoomCode): Promise<void>;
 }
 
 /** Планировщик таймеров (в тестах подменяется фейком). */
@@ -51,5 +49,3 @@ export interface HostPackUpload {
   isHostToken(token: string): boolean;
   replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse>;
 }
-
-export type { RoomSave };

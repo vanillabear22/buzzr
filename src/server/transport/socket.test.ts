@@ -4,7 +4,7 @@ import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from '../../shared/protocol/index.ts';
 import { samplePack } from '../../shared/game/testing.ts';
-import type { PackLibrary, SaveStore } from '../services/ports.ts';
+import type { PackLibrary } from '../services/ports.ts';
 import { RoomService, cryptoRandom, realScheduler } from '../services/RoomService.ts';
 import { SocketBroadcaster } from './broadcaster.ts';
 import { registerSocket, type SocketData } from './socket.ts';
@@ -19,11 +19,6 @@ let fakeAddress: string | null = null;
 let url: string;
 const clients: ClientSocket[] = [];
 
-const saves: SaveStore = {
-  save: () => Promise.resolve(),
-  loadAll: () => Promise.resolve({ active: [], expiredPackIds: [] }),
-  remove: () => Promise.resolve(),
-};
 const packSummary = { id: 'p1', name: 'Пакет', rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5 as const, warnings: 0 };
 const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
 const packs: PackLibrary = {
@@ -39,6 +34,13 @@ const packs: PackLibrary = {
     ),
   remove: () => Promise.resolve(false),
   importSiq: () => Promise.resolve({ summary: packSummary, report }),
+  history: {
+    list: () => Promise.resolve([]),
+    read: () => Promise.reject(new Error('not in history')),
+    remove: () => Promise.resolve(),
+    clear: () => Promise.resolve(),
+  },
+  recordPlayed: () => Promise.resolve(),
 };
 
 beforeEach(async () => {
@@ -47,7 +49,6 @@ beforeEach(async () => {
   rooms = new RoomService({
     broadcaster,
     packs,
-    saves,
     now: Date.now,
     random: cryptoRandom,
     scheduler: realScheduler,
@@ -223,6 +224,7 @@ describe('socket transport', () => {
     for (const [event, payload] of [
       ['host:setAddress', { address: '192.168.1.5' }],
       ['host:packInfo', {}],
+      ['screen:packPreview', {}],
       ['host:removePlayer', { playerId: 'x' }],
     ] as const) {
       expect(await call(phone, event, payload)).toMatchObject({ ok: false, error: { code: 'forbidden' } });

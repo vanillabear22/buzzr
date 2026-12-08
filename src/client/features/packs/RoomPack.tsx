@@ -69,9 +69,9 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
   const pack = info?.summary.id === id ? info : null;
   const selectedError = infoError?.id === id ? infoError : null;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
       {selected && (
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 items-center gap-4">
           {pack?.logoUrl && <img src={pack.logoUrl} alt="" className="size-14 shrink-0 rounded-md bg-muted object-contain" />}
           <div className="min-w-0">
             <h3 className="font-semibold wrap-anywhere">{selected.name}</h3>
@@ -80,7 +80,6 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
           </div>
         </div>
       )}
-      {pack && <PackDetails pack={pack} />}
       {selectedError && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="alert" className="text-destructive">{selectedError.message}</p>
@@ -111,15 +110,16 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         type="button"
         variant="outline"
         size="sm"
-        className="self-start"
+        className={selected ? 'justify-self-start sm:col-start-2 sm:row-start-1 sm:self-center' : 'justify-self-start'}
         disabled={uploading || starting || !hostReady}
         onClick={() => input.current?.click()}
       >
         <Upload aria-hidden="true" />
         {selected ? 'Заменить пакет' : 'Загрузить .siq'}
       </Button>
-      {uploading && <p role="status" className="text-sm text-muted-foreground">Загружаем пакет…</p>}
-      {uploadError && <p role="alert" className="text-sm text-destructive">{uploadError}</p>}
+      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">Загружаем пакет…</p>}
+      {uploadError && <p role="alert" className="col-span-full text-sm text-destructive">{uploadError}</p>}
+      {pack && <PackDetails pack={pack} />}
     </div>
   );
 }
@@ -149,28 +149,31 @@ function PackDetails({ pack }: { pack: PackInfo }) {
   ].filter(([, value]) => value);
 
   return (
-    <>
+    <div className="col-span-full min-w-0 space-y-3">
       {pack.comment && <p className="text-sm whitespace-pre-wrap wrap-anywhere">{pack.comment}</p>}
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+      <details className="border-t border-border pt-3 text-sm">
+        <summary className="cursor-pointer font-medium">Сведения о пакете</summary>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
         {metadata.map(([label, value]) => (
-          <div key={label} className="contents">
+          <div key={label} className="min-w-0">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="wrap-anywhere">{value}</dd>
           </div>
         ))}
-      </dl>
+        </dl>
+      </details>
       {pack.rounds.length > 0 && (
-        <details className="text-sm">
+        <details className="border-t border-border pt-3 text-sm">
           <summary className="w-fit cursor-pointer font-medium focus-visible:outline-ring">Раунды и темы</summary>
-          <ol className="mt-2 space-y-3">
+          <ol className="mt-4 grid items-start gap-4 md:grid-cols-2">
             {pack.rounds.map((round, index) => (
-              <li key={index}>
+              <li key={index} className="min-w-0 rounded-lg border border-border p-4">
                 <h4 className="font-medium wrap-anywhere">{round.name || (round.kind === 'final' ? 'Финал' : `Раунд ${index + 1}`)}</h4>
                 {round.comment && <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{round.comment}</p>}
-                <ul className="mt-1 space-y-1 pl-3 text-muted-foreground">
+                <ul className="mt-2 divide-y divide-border text-muted-foreground">
                   {round.themes.map((theme, themeIndex) => (
-                    <li key={themeIndex}>
-                      <div className="flex flex-wrap justify-between gap-x-2">
+                    <li key={themeIndex} className="py-1.5">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                         <span className="wrap-anywhere">{theme.name}</span>
                         <span className="tabular-nums">{theme.questions} {plural(theme.questions, ['вопрос', 'вопроса', 'вопросов'])}</span>
                       </div>
@@ -184,7 +187,7 @@ function PackDetails({ pack }: { pack: PackInfo }) {
         </details>
       )}
       {pack.report.warnings.length > 0 && <ImportWarnings warnings={pack.report.warnings} />}
-    </>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Question } from '../pack/index.ts';
 import { FINAL_ANSWER_MS, FINAL_REMOVE_MS, FINAL_STAKE_MS, STAKE_TURN_MS } from './config.ts';
-import { reduce, resumeAfterRestart } from './reduce.ts';
+import { reduce } from './reduce.ts';
 import { lobbyWith, question, run, samplePack } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { HostView, PlayerView, ScreenView, SpectatorView, toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
@@ -71,15 +71,13 @@ describe('аукцион', () => {
     expect(points(s)).toEqual([250, 400, 1600]);
     expect(s.game?.chooserId).toBe('p3');
   });
-  it('таймер, номинал при отрицательном счёте, автоматический пас, undo и рестарт', () => {
+  it('таймер, номинал при отрицательном счёте, автоматический пас, undo', () => {
     let s = playing({ type: 'stake' }, [-100, 0, 400]);
     const at = 2 + STAKE_TURN_MS;
     expect(run(s, clock(at - 1))).toBe(s);
     reject(s, stake('p1', { kind: 'raise', amount: 100 }, at), 'wrong_phase');
     s = run(s, clock(at));
     expect(s.phase).toMatchObject({ step: { turnId: 'p3', passed: ['p2'] } });
-    const restored = resumeAfterRestart(s, at + 50);
-    expect(nextDeadline(restored)?.at).toBe(at + 50 + STAKE_TURN_MS);
     const answered = run(s, stake('p3', { kind: 'pass' }, at + 1));
     expect(nextDeadline(run(answered, { type: 'undo', at: 90000 }))).toEqual({ at: 90000 + STAKE_TURN_MS });
     expect(run(s, clock(at + STAKE_TURN_MS)).phase).toMatchObject({ solo: { playerId: 'p1', win: 100 } });
@@ -99,11 +97,9 @@ describe('финал', () => {
     const second = run(s, clock(due));
     expect(second.phase).toMatchObject({ removed: [2], step: { turnId: 'p3' } });
     reject(second, { type: 'removeTheme', themeIndex: 2, at: due }, 'wrong_phase');
-    const restarted = resumeAfterRestart(second, 56);
-    expect(nextDeadline(restarted)).toEqual({ at: 56 + FINAL_REMOVE_MS });
-    const bidding = run(restarted, clock(56 + FINAL_REMOVE_MS));
+    const bidding = run(second, clock(due + FINAL_REMOVE_MS));
     const deadline = nextDeadline(bidding)?.at ?? 0;
-    expect(deadline).toBe(56 + FINAL_REMOVE_MS + FINAL_STAKE_MS);
+    expect(deadline).toBe(due + FINAL_REMOVE_MS + FINAL_STAKE_MS);
     reject(bidding, { type: 'finalStake', at: deadline, playerId: 'p2', amount: 50 }, 'wrong_phase');
     const judging = run(bidding, clock(deadline), clock(deadline + FINAL_ANSWER_MS));
     expect(judging.phase).toMatchObject({ stakes: { p2: 1, p3: 1 }, answers: { p2: '', p3: '' }, step: { kind: 'judge' } });

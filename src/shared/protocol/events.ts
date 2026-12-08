@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { FINAL_ANSWER_MAX_LENGTH, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
-import { PackInfo } from './http.ts';
+import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
 
 /** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
 export const RoomCodeInput = z
@@ -14,6 +14,18 @@ export const RoomCodeInput = z
 const Id = z.string().min(1).max(64);
 const Token = z.string().min(1).max(128);
 const Empty = z.object({});
+const ScreenPackPreview = z.object({
+  id: PackId,
+  authors: z.array(z.string()),
+  tags: z.array(z.string()).default([]),
+  difficulty: z.int().nonnegative().optional(),
+  description: z.string().optional(),
+  logoUrl: z.string().optional(),
+  rounds: z.int().nonnegative(),
+  themes: z.int().nonnegative(),
+  questions: z.int().nonnegative(),
+});
+export type ScreenPackPreview = z.infer<typeof ScreenPackPreview>;
 const Index = z.int().nonnegative().max(999);
 /** Счёт, который ведущий может выставить вручную. */
 const ScoreValue = z.int().min(-10_000_000).max(10_000_000);
@@ -91,6 +103,7 @@ export const clientEvents = {
   'host:resume': { payload: z.object({ code: RoomCodeInput, hostToken: Token }), ack: Empty },
   /** Общий экран подключается по коду; получает `view:screen`. */
   'screen:join': { payload: z.object({ code: RoomCodeInput }), ack: Empty },
+  'screen:packPreview': { payload: Empty, ack: z.object({ preview: ScreenPackPreview.nullable() }) },
   /** Вход игрока. Комната полна → ack-ошибка `room_full` (клиент предложит войти зрителем). */
   'player:join': {
     payload: z.object({ code: RoomCodeInput, name: PlayerName }),
@@ -107,6 +120,10 @@ export const clientEvents = {
   },
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
+  'host:packHistory': { payload: Empty, ack: z.object({ entries: z.array(PackHistoryEntry) }) },
+  'host:selectHistoryPack': { payload: z.object({ id: HistoryId }), ack: Empty },
+  'host:deleteHistoryPack': { payload: z.object({ id: HistoryId }), ack: Empty },
+  'host:clearPackHistory': { payload: Empty, ack: Empty },
   /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
   'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
   /** Действие ведущего в игре (только хост). */

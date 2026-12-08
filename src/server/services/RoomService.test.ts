@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BUZZ_TIMEOUT_MS, createLobby, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
+import { MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type PackSummary } from '../../shared/protocol/index.ts';
-import type { Broadcaster, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
+import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
 import { RoomService, type RoomRandom } from './RoomService.ts';
 
@@ -28,22 +28,6 @@ class FakeBroadcaster implements Broadcaster {
   }
 }
 
-class FakeSaves implements SaveStore {
-  data = new Map<string, RoomSave>();
-  expiredPackIds: string[] = [];
-  fail = false;
-  save = (code: RoomCode, data: RoomSave) => {
-    if (this.fail) return Promise.reject(new Error('disk'));
-    this.data.set(code, structuredClone(data));
-    return Promise.resolve();
-  };
-  loadAll = () => Promise.resolve({ active: [...this.data.values()], expiredPackIds: this.expiredPackIds });
-  remove = (code: RoomCode) => {
-    this.data.delete(code);
-    return Promise.resolve();
-  };
-}
-
 function summary(id: string): PackSummary {
   return { id, name: `Пакет ${id}`, rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5, warnings: 0 };
 }
@@ -53,6 +37,13 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
   const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
   return {
     removed,
+    history: {
+      list: () => Promise.resolve([]),
+      read: () => Promise.reject(new Error('not in history')),
+      remove: () => Promise.resolve(),
+      clear: () => Promise.resolve(),
+    },
+    recordPlayed: () => Promise.resolve(),
     info: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), report, authors: [], tags: [], rounds: [] } : null),
     get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack() } : null),
     remove: (id) => {
@@ -104,7 +95,8 @@ class FakeClock implements Scheduler {
   }
 }
 
-function setup(saves = new FakeSaves(), clock = new FakeClock()) {
+function setup() {
+  const clock = new FakeClock();
   const broadcaster = new FakeBroadcaster();
   const packs = fakePacks(['p1', 'p2']);
   let n = 0;
@@ -114,7 +106,6 @@ function setup(saves = new FakeSaves(), clock = new FakeClock()) {
     new RoomService({
       broadcaster,
       packs,
-      saves,
       now: clock.now,
       random,
       scheduler: clock,
@@ -125,10 +116,8 @@ function setup(saves = new FakeSaves(), clock = new FakeClock()) {
       publicPort: 3000,
       logger,
     });
-  return { rooms: build(), build, broadcaster, packs, saves, logger, clock };
+  return { rooms: build(), build, broadcaster, packs, logger, clock };
 }
-
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function codeOf(error: unknown): string | undefined {
   return error instanceof AppError ? error.code : undefined;
@@ -256,25 +245,6 @@ describe('RoomService', () => {
     expect(packs.removed).toEqual(['p1']);
   });
 
-  it('замена не удаляет пакет другой сохранённой комнаты', async () => {
-    const { rooms, packs, saves } = setup();
-    saves.data.set('ABCD', { state: { ...createLobby('ABCD'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h1', playerTokens: {} });
-    saves.data.set('BCDE', { state: { ...createLobby('BCDE'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h2', playerTokens: {} });
-    await rooms.restore();
-    await rooms.replacePack('h1', Uint8Array.of(2));
-    expect(await rooms.packInfo('BCDE')).toMatchObject({ summary: { id: 'p1' } });
-    expect(packs.removed).toEqual([]);
-  });
-
-  it('restore очищает пакеты истёкших комнат, кроме пакетов в живых комнатах', async () => {
-    const { rooms, packs, saves } = setup();
-    saves.data.set('ABCD', { state: { ...createLobby('ABCD'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h1', playerTokens: {} });
-    saves.expiredPackIds = ['p1', 'p2'];
-    await rooms.restore();
-    expect(await rooms.packInfo('ABCD')).toMatchObject({ summary: { id: 'p1' } });
-    expect(packs.removed).toEqual(['p2']);
-  });
-
   it('playerToken возвращает токен игрока', () => {
     const { rooms } = setup();
     const { code } = rooms.createRoom();
@@ -282,82 +252,10 @@ describe('RoomService', () => {
     expect(rooms.playerToken(code, playerId)).toBe(token);
   });
 
-  it.each([null, 'p1'])('ошибка записи сохраняет %s после перезапуска и не публикует новый пакет', async (previous) => {
-    const { rooms, packs, saves, broadcaster, build } = setup();
+  it('новый сервер начинает без комнат предыдущего запуска', () => {
+    const { rooms, build } = setup();
     const { code, hostToken } = rooms.createRoom();
-    if (previous) await rooms.replacePack(hostToken, Uint8Array.of(1));
-    await flush();
-    broadcaster.clear();
-    saves.fail = true;
-    await expect(rooms.replacePack(hostToken, Uint8Array.of(2))).rejects.toThrow('disk');
-    expect(rooms.hostView(code).pack?.id ?? null).toBe(previous);
-    expect(broadcaster.host).toEqual([]);
-    expect(packs.removed).toEqual(['p2']);
-
-    const restored = build();
-    await restored.restore();
-    expect(restored.hostView(code).pack?.id ?? null).toBe(previous);
-  });
-
-  it('действия во время записи смены пакета применяются и записываются с новым пакетом', async () => {
-    const { rooms, saves, broadcaster } = setup();
-    const { code, hostToken } = rooms.createRoom();
-    await rooms.replacePack(hostToken, Uint8Array.of(1));
-    const leaving = rooms.joinPlayer(code, 'Боря');
-    const save = saves.save;
-    saves.save = async (target, data) => {
-      if (data.state.pack?.id === 'p2') {
-        saves.save = save;
-        rooms.joinPlayer(code, 'Аня');
-        rooms.disconnect({ code, role: 'player', id: leaving.playerId });
-        expect(broadcaster.host.at(-1)?.pack?.id).toBe('p1');
-      }
-      await save(target, data);
-    };
-    await rooms.replacePack(hostToken, Uint8Array.of(2));
-    await flush();
-    const players = [{ name: 'Боря', connected: false }, { name: 'Аня', connected: true }];
-    expect(rooms.hostView(code)).toMatchObject({ pack: { id: 'p2' }, players });
-    expect(saves.data.get(code)?.state).toMatchObject({ pack: { id: 'p2' }, players });
-  });
-
-  it('сохраняет состояние с токенами и переживает ошибку записи', async () => {
-    const saves = new FakeSaves();
-    const { rooms, logger } = setup(saves);
-    const { code, hostToken } = rooms.createRoom();
-    const { token, playerId } = rooms.joinPlayer(code, 'Аня');
-    await flush();
-    expect(saves.data.get(code)).toMatchObject({ hostToken, playerTokens: { [token]: playerId } });
-    saves.fail = true;
-    expect(() => rooms.joinPlayer(code, 'Боря')).not.toThrow();
-    await flush();
-    expect(logger.error).toHaveBeenCalled();
-  });
-
-  it('restore: комнаты возвращаются, участники отключены, токены работают', async () => {
-    const saves = new FakeSaves();
-    const first = setup(saves);
-    const { code, hostToken } = first.rooms.createRoom();
-    const { token, playerId } = first.rooms.joinPlayer(code, 'Аня');
-    first.rooms.joinSpectator(code, 'Зритель');
-    await flush();
-
-    const second = setup(saves);
-    await second.rooms.restore();
-    expect(second.rooms.isHostToken(hostToken)).toBe(true);
-    expect(second.rooms.hostView(code).players[0]?.connected).toBe(false);
-    expect(second.rooms.hostView(code).spectators).toEqual([]);
-    expect(() => second.rooms.resumeHost(code, hostToken)).not.toThrow();
-    expect(second.rooms.resumePlayer(code, token)).toEqual({ playerId });
-    expect(second.rooms.playerView(code, playerId).me).toMatchObject({ name: 'Аня', connected: true });
-  });
-
-  it('createLobby-состояние из сохранения не ломает restore пустой комнаты', async () => {
-    const saves = new FakeSaves();
-    saves.data.set('ABCD', { state: createLobby('ABCD'), hostToken: 'h', playerTokens: {} });
-    const { rooms } = setup(saves);
-    await rooms.restore();
-    expect(rooms.isHostToken('h')).toBe(true);
+    expect(() => build().resumeHost(code, hostToken)).toThrow();
   });
 
   describe('игра', () => {
@@ -445,17 +343,13 @@ describe('RoomService', () => {
       expect(buttonOf()).toBe('open');
     });
 
-    it('тот же state → ни рассылки, ни записи', async () => {
+    it('тот же state → нет рассылки', async () => {
       const env = await inGame();
       await openQuestion(env);
-      await flush();
       env.broadcaster.clear();
-      const saved = vi.spyOn(env.saves, 'save');
       env.clock.fireAll(); // таймер сработал раньше срока: reducer вернул тот же state
-      await flush();
       expect(stepOf(env.rooms, env.code)).toBe('open');
       expect(env.broadcaster.host).toEqual([]);
-      expect(saved).not.toHaveBeenCalled();
       expect(env.clock.pending).toBe(1);
       env.clock.advance(7000);
       expect(stepOf(env.rooms, env.code)).toBe('reveal');
@@ -499,19 +393,19 @@ describe('RoomService', () => {
       expect(env.rooms.hostView(code).phase.kind).toBe('lobby');
     });
 
-    it('playAgain возвращает устройства в лобби и запускает тот же пакет повторно', async () => {
-      const { rooms, code, ids } = await inGame();
+    it('playAgain очищает пакет и возвращает участников в лобби', async () => {
+      const { rooms, code, ids, packs } = await inGame();
       const previous = rooms.hostView(code);
       await rooms.hostAction(code, { type: 'skipRound' });
       await rooms.hostAction(code, { type: 'skipRound' });
       await rooms.hostAction(code, { type: 'playAgain' });
       expect(rooms.hostView(code)).toMatchObject({
-        phase: { kind: 'lobby' }, pack: previous.pack, players: previous.players, canUndo: false,
+        phase: { kind: 'lobby' }, pack: null, players: previous.players, canUndo: false,
       });
       expect(rooms.screenView(code).phase.kind).toBe('lobby');
       for (const id of ids) expect(rooms.playerView(code, id).phase.kind).toBe('lobby');
-      await rooms.hostAction(code, { type: 'start' });
-      expect(rooms.hostView(code).phase.kind).toBe('roundIntro');
+      expect(packs.removed).toEqual(['p1']);
+      await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy(e => codeOf(e) === 'no_pack');
     });
 
     it('во время замены блокируются повторная загрузка и запуск игры', async () => {
@@ -531,40 +425,5 @@ describe('RoomService', () => {
       expect(packs.removed).toEqual(['p1']);
     });
 
-    it('restore: открытые кнопки отсчитываются заново от момента перезапуска', async () => {
-      const saves = new FakeSaves();
-      const first = await inGame(setup(saves));
-      await openQuestion(first);
-      await flush();
-      const second = setup(saves);
-      second.clock.time = first.clock.time + 60_000;
-      await second.rooms.restore();
-      expect(second.clock.pending).toBe(1);
-      second.clock.advance(BUZZ_TIMEOUT_MS - 1);
-      expect(stepOf(second.rooms, first.code)).toBe('open');
-      second.clock.advance(1);
-      expect(stepOf(second.rooms, first.code)).toBe('reveal');
-    });
-
-    it('сохранения: пока идёт запись, промежуточные состояния пропускаются, остаётся последнее', async () => {
-      const writes: RoomSave[] = [];
-      const gates: (() => void)[] = [];
-      const saves = new FakeSaves();
-      saves.save = (_code, data) => {
-        writes.push(data);
-        return new Promise<void>((resolve) => gates.push(resolve));
-      };
-      const { rooms } = setup(saves);
-      const { code } = rooms.createRoom(); // запись 1 стартует
-      for (let i = 0; i < 5; i++) rooms.joinPlayer(code, `И${i}`); // копятся
-      expect(writes).toHaveLength(1);
-      gates[0]?.();
-      await flush();
-      expect(writes).toHaveLength(2);
-      expect(writes[1]?.state.players).toHaveLength(5);
-      gates[1]?.();
-      await flush();
-      expect(writes).toHaveLength(2);
-    });
   });
 });

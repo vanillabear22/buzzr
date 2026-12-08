@@ -87,6 +87,23 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
+    on('screen:packPreview', async () => {
+      const { role, code } = socket.data;
+      if (role !== 'screen' || !code) throw new AppError('forbidden', 'Предпросмотр доступен на общем экране.');
+      const pack = await rooms.packInfo(code);
+      if (!pack) return { preview: null };
+      const { rounds, themes, questions } = pack.report.stats;
+      return { preview: {
+        id: pack.summary.id,
+        authors: pack.authors,
+        tags: pack.tags,
+        difficulty: pack.difficulty,
+        description: pack.comment,
+        logoUrl: pack.logoUrl,
+        rounds, themes, questions,
+      } };
+    });
+
     on('player:join', ({ code, name }) => {
       // Двойной тап: сокет уже игрок этой комнаты — возвращаем его же, а не создаём второго.
       const { role, code: current, id: currentId } = socket.data;
@@ -150,6 +167,25 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
 
     on('host:packInfo', async () => {
       return { pack: await rooms.packInfo(requireHost()) };
+    });
+
+    on('host:packHistory', async () => {
+      requireHost();
+      return { entries: await rooms.listPackHistory() };
+    });
+    on('host:selectHistoryPack', async ({ id }) => {
+      await rooms.selectHistoryPack(requireHost(), id);
+      return {};
+    });
+    on('host:deleteHistoryPack', async ({ id }) => {
+      requireHost();
+      await rooms.deleteHistoryPack(id);
+      return {};
+    });
+    on('host:clearPackHistory', async () => {
+      requireHost();
+      await rooms.clearPackHistory();
+      return {};
     });
 
     on('host:setAddress', ({ address }) => {
