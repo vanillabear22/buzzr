@@ -24,7 +24,11 @@ export const PLAYER_TEXT = [
   'text-player-8',
 ] as const;
 
-export const PLAYER_COLOR_NAMES = ['коралловый', 'оранжевый', 'жёлтый', 'салатовый', 'бирюзовый', 'голубой', 'фиолетовый', 'розовый'] as const;
+/** Подписи сверены с оттенками из PLAYER_HEX. */
+export const PLAYER_COLOR_NAMES = ['алый', 'янтарный', 'лимонный', 'зелёный', 'мятный', 'индиго', 'сиреневый', 'розовый'] as const;
+
+/** Те же цвета, что --color-player-1…8 в index.css (синхронность проверяет player-colors.test.ts). */
+export const PLAYER_HEX = ['#f24d2e', '#f4a826', '#f0f150', '#58d2a5', '#8bfed4', '#8176f5', '#b6a1fa', '#be6da1'] as const;
 
 function at<T>(list: readonly T[], color: number): T {
   return list[((color % list.length) + list.length) % list.length] as T;

@@ -1,4 +1,6 @@
 import type { HostView } from '../../../shared/game/index.ts';
+import { roundOverline, roundTitle } from '@/lib/format';
+import { useGameStore } from '@/lib/store';
 import { Card, CardContent } from '@/ui/card';
 import { ActionBar } from './ActionBar.tsx';
 import { FinishedPanel } from './FinishedPanel.tsx';
@@ -13,7 +15,11 @@ import { useHostIntent } from './use-host-intent.ts';
 export function HostGame({ view, renderControls }: { view: HostView; renderControls: (
   view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean
 ) => React.ReactNode }) {
-  const { run, busy, error } = useHostIntent();
+  const { run, busy: pending, error } = useHostIntent();
+  // hostReady: связь есть и сервер уже признал сокет ведущим (после resume), иначе действие получит forbidden
+  const online = useGameStore((s) => s.connected && s.hostReady);
+  // без связи действия ведущего не уходят: блокируем кнопки так же, как на время ожидания ack
+  const busy = pending || !online;
   useHostHotkeys(view, run);
   const { phase } = view;
   if (phase.kind === 'lobby') return null;
@@ -32,12 +38,28 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
           {phase.kind === 'roundIntro' && (
-            <Card className="gap-2 py-6">
-              <CardContent className="flex flex-col gap-1 px-4">
-                <p className="text-sm text-muted-foreground">Раунд {phase.round.index + 1}</p>
-                <h2 role="status" className="text-2xl font-semibold">
-                  {phase.round.name}
-                </h2>
+            <Card className="gap-3 py-6">
+              <CardContent className="flex flex-col gap-3 px-4">
+                <div className="flex flex-col gap-1">
+                  {roundOverline(phase.round.name, phase.round.index) && (
+                    <p className="text-sm text-muted-foreground">{roundOverline(phase.round.name, phase.round.index)}</p>
+                  )}
+                  <h2 role="status" className="text-2xl font-semibold">
+                    {roundTitle(phase.round.name, phase.round.index)}
+                  </h2>
+                </div>
+                {phase.board.themes.length > 0 && (
+                  <section aria-label="Темы раунда" className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium text-muted-foreground">Темы раунда</h3>
+                    <ul className="flex flex-wrap gap-2">
+                      {phase.board.themes.map((theme, index) => (
+                        <li key={index} className="rounded-md border border-border px-3 py-1 text-sm wrap-anywhere">
+                          {theme.name}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </CardContent>
             </Card>
           )}
@@ -52,7 +74,7 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
           {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
           {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
           {renderControls(view, run, busy)}
-          <ActionBar phase={phase} busy={busy} run={run} />
+          <ActionBar phase={phase} busy={busy} offline={!online} run={run} />
         </div>
         <ScorePanel players={view.players} chooserId={chooserId} answeringId={answeringId} busy={busy} run={run} />
       </div>

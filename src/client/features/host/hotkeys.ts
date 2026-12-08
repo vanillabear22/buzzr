@@ -1,4 +1,4 @@
-import type { HostPhaseView, StepKind } from '../../../shared/game/index.ts';
+import type { FinalStepKind, HostPhaseView, StepKind } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 
 /** Подсказки для kbd: единый источник, чтобы кнопки и обработчик не расходились. */
@@ -36,6 +36,50 @@ export interface HotkeyContext {
   /** Шаг вопроса, `null` вне вопроса. */
   step: StepKind | null;
   canUndo: boolean;
+  /** Нет связи с сервером: действия не уходят, клавиши молчат. */
+  online: boolean;
+  /** Состояние финала; без него клавиши финала молчат. */
+  final?: FinalHotkeyState;
+}
+
+/** Что нужно клавишам финала: шаг, кого проверять следующим и можно ли раскрывать дальше. */
+export interface FinalHotkeyState {
+  step: FinalStepKind;
+  judgeId: string | null;
+  canNext: boolean;
+}
+
+type FinalHostPhase = Pick<Extract<HostPhaseView, { kind: 'final' }>, 'step' | 'entries' | 'revealed' | 'participants'>;
+
+export interface FinalNextState {
+  /** Кнопка нужна на шагах проверки и раскрытия. */
+  visible: boolean;
+  enabled: boolean;
+  label: string;
+  /** Почему кнопка неактивна; `null`, если активна. */
+  reason: string | null;
+}
+
+/** Первый игрок без вердикта: Y/N относятся к нему. */
+export function firstUnjudged(entries: readonly { playerId: string; verdict: boolean | null }[]): string | null {
+  return entries.find((entry) => entry.verdict === null)?.playerId ?? null;
+}
+
+/** Состояние кнопки «Раскрыть следующий ответ» и причина, если она неактивна. */
+export function finalNextState(phase: FinalHostPhase): FinalNextState {
+  const visible = phase.step.kind === 'judge' || phase.step.kind === 'reveal';
+  const last = phase.revealed.length >= phase.participants.length;
+  const label = last ? 'Показать итоги' : 'Раскрыть следующий ответ';
+  const pending = phase.entries.filter((entry) => entry.verdict === null).length;
+  if (pending > 0) {
+    const noun = pending === 1 ? 'ответ' : 'ответа';
+    return { visible, enabled: false, label, reason: `Сначала проверьте ответы: осталось ${pending} ${pending > 4 ? 'ответов' : noun}.` };
+  }
+  return { visible, enabled: true, label, reason: null };
+}
+
+export function finalHotkeyState(phase: FinalHostPhase): FinalHotkeyState {
+  return { step: phase.step.kind, judgeId: firstUnjudged(phase.entries), canNext: finalNextState(phase).enabled };
 }
 
 /**
@@ -68,7 +112,7 @@ export function classifyTarget(target: TargetLike | null): HotkeyTarget {
 
 /** Клавиша и состояние игры → намерение ведущего или `null`. Чистая функция. */
 export function intentForKey(press: KeyPress, context: HotkeyContext, target: HotkeyTarget): HostIntent | null {
-  if (press.repeat || press.altKey || target === 'blocked') return null;
+  if (press.repeat || press.altKey || target === 'blocked' || !context.online) return null;
 
   if (press.ctrlKey || press.metaKey) {
     return press.code === 'KeyZ' && !press.shiftKey && context.canUndo ? { type: 'undo' } : null;
@@ -76,6 +120,11 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
   if (press.shiftKey) return null;
 
   const { phase, step } = context;
+  const final = phase === 'final' ? context.final : undefined;
+  if (final?.step === 'judge' && final.judgeId) {
+    if (press.code === 'KeyY') return { type: 'finalJudge', playerId: final.judgeId, correct: true };
+    if (press.code === 'KeyN') return { type: 'finalJudge', playerId: final.judgeId, correct: false };
+  }
   if (phase === 'question' && step === 'answering') {
     if (press.code === 'KeyY') return { type: 'judge', correct: true };
     if (press.code === 'KeyN') return { type: 'judge', correct: false };
@@ -87,6 +136,7 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
   if (press.code === 'Space') {
     if (phase === 'roundIntro') return { type: 'next' };
     if (phase === 'question' && step === 'reveal') return { type: 'next' };
+    if (final && (final.step === 'judge' || final.step === 'reveal') && final.canNext) return { type: 'next' };
     if (phase === 'question' && (step === 'open' || step === 'reading' || step === 'answering')) return { type: 'reveal' };
     return null;
   }

@@ -162,10 +162,12 @@ describe('RoomService', () => {
     expect(rooms.hostView(code).spectators).toHaveLength(1);
   });
 
-  it('неизвестная комната → not_found', () => {
+  it('неизвестная комната → room_not_found', () => {
     const { rooms } = setup();
-    expect(() => rooms.joinScreen('ZZZZ')).toThrowError(expect.objectContaining({ code: 'not_found' }));
-    expect(() => rooms.joinPlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'not_found' }));
+    expect(() => rooms.joinScreen('ZZZZ')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    expect(() => rooms.joinPlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    expect(() => rooms.resumeHost('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    expect(() => rooms.resumePlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
   });
 
   it('resume по токену возвращает того же игрока с цветом и счётом', () => {

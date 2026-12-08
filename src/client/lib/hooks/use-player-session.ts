@@ -12,6 +12,8 @@ export type PlayerSessionState =
   | { status: 'form'; notice: string | null; roomFull: boolean }
   | { status: 'player' }
   | { status: 'spectator' }
+  /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
+  | { status: 'closed' }
   | { status: 'error'; message: string };
 
 export interface PlayerSession {
@@ -44,7 +46,9 @@ export function usePlayerSession(code: string): PlayerSession {
           (result): PlayerSessionState =>
             result.kind === 'joined'
               ? { status: 'player' }
-              : {
+              : result.kind === 'room_closed'
+                ? { status: 'closed' }
+                : {
                   status: 'form',
                   roomFull: false,
                   notice: result.reason === 'token_rejected' ? 'Вас нет в этой комнате. Введите имя, чтобы войти снова.' : null,
@@ -52,7 +56,13 @@ export function usePlayerSession(code: string): PlayerSession {
         );
     start.then(
       (next) => active && setState(next),
-      (error: unknown) => active && setState({ status: 'error', message: describeError(error) }),
+      (error: unknown) =>
+        active &&
+        setState(
+          error instanceof CallError && error.code === 'room_not_found'
+            ? { status: 'closed' }
+            : { status: 'error', message: describeError(error) },
+        ),
     );
     return () => {
       active = false;
@@ -74,7 +84,9 @@ export function usePlayerSession(code: string): PlayerSession {
         useGameStore.getState().clearRemoved();
         setState({ status: 'player' });
       } catch (error) {
-        if (error instanceof CallError && error.code === 'room_full') {
+        if (error instanceof CallError && error.code === 'room_not_found') {
+          setState({ status: 'closed' });
+        } else if (error instanceof CallError && error.code === 'room_full') {
           setState({ status: 'form', roomFull: true, notice: 'В комнате все места заняты. Можно войти зрителем.' });
         } else {
           setState({ status: 'form', roomFull: false, notice: describeError(error) });
@@ -97,7 +109,11 @@ export function usePlayerSession(code: string): PlayerSession {
         spectatorName.current = name;
         setState({ status: 'spectator' });
       } catch (error) {
-        setState({ status: 'form', roomFull: false, notice: describeError(error) });
+        setState(
+          error instanceof CallError && error.code === 'room_not_found'
+            ? { status: 'closed' }
+            : { status: 'form', roomFull: false, notice: describeError(error) },
+        );
       } finally {
         inFlight.current = false;
         setSubmitting(false);

@@ -13,14 +13,14 @@
   --color-haze: #8e89b3;
   --color-paper: #f3f1fa;
 
-  --color-player-1: #eba4ac;
-  --color-player-2: #f55f0f;
-  --color-player-3: #e0db43;
-  --color-player-4: #e0ffb3;
-  --color-player-5: #98f0f5;
-  --color-player-6: #8abbff;
-  --color-player-7: #947feb;
-  --color-player-8: #c2789e;
+  --color-player-1: #f24d2e;
+  --color-player-2: #f4a826;
+  --color-player-3: #f0f150;
+  --color-player-4: #58d2a5;
+  --color-player-5: #8bfed4;
+  --color-player-6: #8176f5;
+  --color-player-7: #b6a1fa;
+  --color-player-8: #be6da1;
 
   --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
   --font-title: "Unbounded Variable", var(--font-sans);

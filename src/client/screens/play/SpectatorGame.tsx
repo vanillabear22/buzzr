@@ -1,6 +1,7 @@
 import type { SpectatorView } from '../../../shared/game/index.ts';
 import { ScoreList } from '@/features/buzzer/ScoreStrip';
 import { FinalStatus } from '@/features/bids/FinalStatus';
+import { FinalThemes } from '@/features/bids/FinalThemes';
 import { specialStatus } from '@/features/bids/status';
 
 function statusOf(view: SpectatorView): string {
@@ -34,6 +35,7 @@ export function SpectatorGame({ view }: { view: SpectatorView }) {
         </h1>
       </header>
       {view.phase.kind === 'final' && <><FinalStatus phase={view.phase} players={view.players} />
+        {view.phase.step.kind === 'remove' && <FinalThemes themes={view.phase.themes} size="compact" />}
         {view.phase.content.map((item, i) => <p key={i}>{item.text}</p>)}
         {view.phase.answers && <p>Правильный ответ: {view.phase.answers.join(', ')}</p>}</>}
       <ScoreList players={view.players} />

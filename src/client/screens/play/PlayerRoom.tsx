@@ -6,6 +6,7 @@ import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
+import { CodeForm } from '@/features/lobby/CodeForm';
 import { PlayerGame } from './PlayerGame';
 import { PlayerWaiting } from './PlayerWaiting';
 import { SpectatorGame } from './SpectatorGame';
@@ -33,6 +34,19 @@ export function PlayerRoom({ code }: { code: string }) {
     return spectator ? <SpectatorGame view={spectator} /> : <Loading />;
   }
   if (state.status === 'connecting') return <Loading />;
+  if (state.status === 'closed') {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6">
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold">Комната закрыта</h1>
+          <p role="status" className="mt-2 text-haze">
+            Попросите у ведущего новый код.
+          </p>
+        </div>
+        <CodeForm submitLabel="Продолжить" onSubmit={(next) => void navigate(`/join/${next}`)} />
+      </main>
+    );
+  }
   if (state.status === 'error') {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
@@ -74,9 +88,14 @@ export function PlayerRoom({ code }: { code: string }) {
             {state.notice}
           </p>
         )}
-        <Button type="submit" disabled={!trimmed || submitting} className="h-12 text-base">
+        <Button type="submit" disabled={!trimmed || submitting} aria-describedby="join-reason" className="h-12 text-base">
           Войти в игру
         </Button>
+        {!trimmed && (
+          <p id="join-reason" className="-mt-2 text-center text-sm text-haze">
+            Введите имя, чтобы войти
+          </p>
+        )}
         {state.roomFull && (
           <Button
             type="button"

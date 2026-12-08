@@ -52,3 +52,19 @@ export function resolveJoinUrl(serverUrl: string | null, location: { origin: str
 export function buildJoinUrl(origin: string, code: string): string {
   return `${origin}/join/${code}`;
 }
+
+/**
+ * Надзаголовок раунда «Раунд N» или `null`, если номер уже есть в названии («1-й раунд», «Раунд 2»)
+ * или название пустое (тогда номер показывается как само название через `roundTitle`).
+ */
+export function roundOverline(name: string, index: number): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  if (/раунд/i.test(trimmed) && /\d/.test(trimmed)) return null;
+  return `Раунд ${index + 1}`;
+}
+
+/** Название раунда для заголовка: пустое заменяется на «Раунд N». */
+export function roundTitle(name: string, index: number): string {
+  return name.trim() || `Раунд ${index + 1}`;
+}

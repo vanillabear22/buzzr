@@ -29,9 +29,9 @@ export function HomeScreen() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-        <h1 className="mb-6 font-title text-3xl font-semibold tracking-tight sm:text-4xl">Игровая комната</h1>
+        <h1 className="mb-6 font-title text-3xl font-semibold tracking-tight sm:text-4xl">Викторина для своей компании</h1>
         <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-          <section className="relative isolate flex flex-col items-start overflow-hidden rounded-3xl border border-white/15 bg-linear-to-br from-[#4c416c] via-[#342d50] to-stage p-6 sm:p-8">
+          <section className="relative isolate order-2 flex md:order-none flex-col items-start overflow-hidden rounded-3xl border border-white/15 bg-linear-to-br from-[#4c416c] via-[#342d50] to-stage p-6 sm:p-8">
             <BoardIllustration />
             <div className="relative flex h-full flex-col items-start lg:max-w-[58%]">
               <Radio aria-hidden="true" className="mb-6 size-7" />
@@ -44,7 +44,7 @@ export function HomeScreen() {
               </Button>
             </div>
           </section>
-          <section className="flex flex-col items-start rounded-3xl border border-white/10 bg-stage p-6 sm:p-8">
+          <section className="order-1 flex flex-col items-start rounded-3xl border border-white/10 bg-stage md:order-none p-6 sm:p-8">
             <Smartphone aria-hidden="true" className="mb-6 size-7" />
             <h2 className="font-title text-xl font-semibold">Я игрок</h2>
             <p className="mt-2 mb-7 text-pretty leading-relaxed text-paper/80">
@@ -64,7 +64,7 @@ export function HomeScreen() {
           <section className="flex flex-col items-start rounded-2xl border border-white/10 p-5 sm:p-6">
             <h2 className="flex items-center gap-3 text-lg font-semibold"><Layers aria-hidden="true" className="size-5" /> Свои вопросы</h2>
             <p className="mt-2 mb-4 text-sm leading-relaxed text-paper/70">Редактор тем, вопросов и ответов появится в будущей версии.</p>
-            <Button disabled variant="secondary" className="mt-auto disabled:opacity-70">Создать пакет</Button>
+            <p className="mt-auto rounded-full border border-white/15 px-3 py-1 text-sm text-paper/80">Скоро</p>
           </section>
         </div>
       </main>

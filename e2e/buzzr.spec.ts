@@ -22,7 +22,8 @@ test('ведущий и три игрока проходят игру до ит�
     const phones = await test.step('Загрузить пакет и подключить экран и игроков', async () => {
       await host.goto('/');
       await expect(host.getByRole('textbox')).toHaveCount(0);
-      await expect(host.getByRole('button', { name: 'Создать пакет' })).toBeDisabled();
+      await expect(host.getByRole('button', { name: 'Создать пакет' })).toHaveCount(0);
+      await expect(host.getByText('Скоро', { exact: true })).toBeVisible();
       await expect(host.getByRole('link', { name: 'Присоединиться по коду' })).toHaveAttribute('href', '/play');
       await expect(host.getByRole('link', { name: 'Открыть общий экран' })).toHaveAttribute('href', '/screen');
       await host.getByRole('link', { name: 'Создать игру' }).click();
@@ -55,12 +56,10 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByText(firstPack, { exact: true })).toHaveCount(0);
       await host.reload();
       await expect(host.getByText(packName, { exact: true })).toBeVisible();
-      const startButton = host.getByRole('button', { name: 'Начать игру' });
-      const beforeExpansion = await startButton.boundingBox();
       await host.getByText('Сведения о пакете', { exact: true }).click();
       await host.getByText('Раунды и темы', { exact: true }).click();
       await expect(host.getByText(themeName, { exact: true })).toBeVisible();
-      expect(await startButton.boundingBox()).toEqual(beforeExpansion);
+      await expect(host.getByRole('button', { name: 'Начать игру' })).toBeDisabled();
 
       const connected = [];
       for (const player of players) {
@@ -119,11 +118,12 @@ test('ведущий и три игрока проходят игру до ит�
     });
 
     await test.step('Сыграть финал со скрытыми ставками и ответами', async () => {
-      await host.getByRole('button', { name: `Вычеркнуть «${removedTheme}»` }).click();
-      await expect(tv.getByRole('heading', { name: `Финал · ${finalTheme}` })).toBeVisible();
+      await host.getByRole('button', { name: `Вычеркнуть тему «${removedTheme}»` }).click();
+      await expect(tv.getByRole('heading', { name: 'Финал', exact: true })).toBeVisible();
+      await expect(tv.getByText(finalTheme, { exact: true })).toBeVisible();
 
       for (const player of phones) {
-        await player.page.getByLabel('Тайная ставка').fill(String(player.stake));
+        await player.page.getByLabel('Ваша ставка').fill(String(player.stake));
         await player.page.getByRole('button', { name: 'Поставить' }).click();
         const entry = host.getByRole('listitem').filter({ hasText: 'Ставка:' })
           .filter({ has: host.getByText(player.name, { exact: true }) });
@@ -143,18 +143,20 @@ test('ведущий и три игрока проходят игру до ит�
       }
 
       for (const player of phones) {
-        const entry = host.getByRole('listitem').filter({ hasText: `Ответ: ${player.answer}` })
+        const entry = host.getByRole('listitem').filter({ hasText: player.answer })
           .filter({ has: host.getByText(player.name, { exact: true }) });
-        await entry.getByRole('button', { name: player.correct ? 'Верно' : 'Неверно', exact: true }).click();
+        await entry.getByRole('button', { name: player.correct ? /^Верно/ : /^Неверно/ }).click();
       }
 
       for (const [index, player] of phones.entries()) {
         await host.getByRole('button', { name: 'Раскрыть следующий ответ' }).click();
-        const result = `${player.name} · ${player.answer} · ${player.correct ? '+' : '−'}${player.stake}`;
-        await expect(tv.getByText(result, { exact: true })).toBeVisible();
+        const revealed = tv.getByRole('list', { name: 'Ответы игроков' }).getByRole('listitem');
+        const result = revealed.filter({ has: tv.getByText(player.name, { exact: true }) });
+        await expect(result).toContainText(player.answer);
+        await expect(result).toContainText(`${player.correct ? '+' : '−'}${player.stake}`);
         await expect(player.page.getByText(finalHint, { exact: true })).toBeVisible();
         for (const unrevealed of phones.slice(index + 1)) {
-          await expect(tv.getByText(unrevealed.name + ' · ' + unrevealed.answer, { exact: false })).toHaveCount(0);
+          await expect(revealed.filter({ has: tv.getByText(unrevealed.name, { exact: true }) })).toHaveCount(0);
         }
       }
 

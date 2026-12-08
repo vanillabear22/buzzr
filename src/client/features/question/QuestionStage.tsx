@@ -90,6 +90,8 @@ export interface QuestionStageProps {
   onEnableSound: () => void;
   /** Строка статуса (кнопки открыты, таймер и т. п.), собирается экраном. */
   children?: React.ReactNode;
+  /** Итог ответа («Борис +300») над правильным ответом, собирает экран. */
+  result?: React.ReactNode;
 }
 
 /** Экран вопроса: раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
@@ -118,6 +120,7 @@ export function QuestionStage(props: QuestionStageProps) {
             transition={{ duration: 0.25 }}
             className="my-auto flex flex-col items-center gap-6 text-center"
           >
+            {props.result}
             <p className="text-3xl text-haze">Правильный ответ</p>
             {answers.map((answer, i) => (
               <p key={i} className="max-w-6xl text-4xl leading-tight font-black text-balance wrap-anywhere md:text-7xl">

@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { useState } from 'react';
 import { HostGame } from '@/features/host/HostGame';
 import { renderStageControls } from './StageControls.tsx';
@@ -13,7 +13,7 @@ import { HostLobby } from './HostLobby';
 
 /** Пульт ведущего: тихий рабочий инструмент. Лобби и игра — два режима одного экрана. */
 export function HostScreen() {
-  const { state: session, retry } = useHostSession();
+  const { state: session, retry, dismissLost } = useHostSession();
   const view = useGameStore((s) => s.host);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +69,16 @@ export function HostScreen() {
             <p className="text-destructive">{session.message} Повторяем автоматически.</p>
             <Button type="button" size="sm" variant="outline" onClick={retry}>
               Повторить
+            </Button>
+          </div>
+        )}
+        {session.status === 'ready' && session.lostRoom !== null && (
+          <div role="status" className="flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3 text-sm">
+            <p>
+              Сервер перезапускался, прошлая игра (комната {session.lostRoom}) не сохранилась. Создана новая комната.
+            </p>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Закрыть сообщение" title="Закрыть" onClick={dismissLost}>
+              <X aria-hidden="true" />
             </Button>
           </div>
         )}

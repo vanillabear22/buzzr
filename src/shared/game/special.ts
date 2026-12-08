@@ -25,7 +25,8 @@ export function playSpecial(state: State, phase: QuestionPhase, game: Game, acti
     const solo = { playerId, win: amount, lose: amount };
     if (question.type === 'secretNoQuestion') return { ok: true, state: { ...state, game,
       players: state.players.map(p => p.id === playerId ? { ...p, score: p.score + amount } : p),
-      phase: { ...phase, solo, step: { kind: 'reveal' } } } };
+      phase: { ...phase, solo, results: [...phase.results, { playerId, correct: true, delta: amount }],
+        step: { kind: 'reveal' } } } };
     return change({ ...phase, solo, step: { kind: 'answering', playerId, startedAt: action.at, buzzes: [] } });
   };
   const turn = step.kind === 'secretGive' ? game.chooserId : step.kind === 'secretPrice' ? step.playerId : step.kind === 'stake' ? step.turnId : null;

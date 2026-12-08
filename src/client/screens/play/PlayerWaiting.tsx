@@ -17,19 +17,20 @@ export function PlayerWaiting({ me, players }: PlayerWaitingProps) {
         <p className="mt-1 text-sm font-medium">Ваш цвет: {playerColorName(me.color)}</p>
       </header>
 
-      <p className="text-2xl font-semibold" role="status">
-        Ждём начала игры
-      </p>
+      <div className="flex flex-1 flex-col items-center justify-center text-center" role="status">
+        <p className="text-2xl font-semibold">Ждём начала игры</p>
+        <p className="mt-1 text-lg font-medium">Смотрите на общий экран</p>
+      </div>
 
-      <section aria-label="Игроки в комнате" className="mt-auto">
+      <section aria-label="Игроки в комнате" >
         <h2 className="mb-2 text-sm font-medium">В комнате: {players.length}</h2>
         <ul className="flex flex-wrap gap-2">
           {players.map((player) => (
             <li key={player.id} className="flex items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-sm text-paper">
               <span aria-hidden="true" className={cn('size-3 rounded-full', playerBg(player.color))} />
               <span className="max-w-40 truncate">{player.name}</span>
-              {player.id === me.id && <span className="text-haze">(вы)</span>}
-              {!player.connected && <span className="text-haze">нет связи</span>}
+              {player.id === me.id && <span className="font-semibold text-paper">(вы)</span>}
+              {!player.connected && <span className="text-paper/80">нет связи</span>}
             </li>
           ))}
         </ul>

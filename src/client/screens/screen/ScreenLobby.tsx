@@ -77,6 +77,15 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
         <p className="text-center font-mono text-[clamp(3rem,5.5vw,7rem)] leading-none font-bold tracking-wider">
           <span className="sr-only">Код комнаты </span>{code}
         </p>
+        {joinUrl && (
+          <>
+            <p className="text-center text-xl font-semibold lg:text-3xl">Сканируйте QR, чтобы играть</p>
+            <p className="text-center text-base text-paper/80 lg:text-xl">
+              Или откройте в браузере телефона:{' '}
+              <span className="block font-mono font-semibold break-all text-paper">{joinUrl.replace(/^https?:\/\//, '')}</span>
+            </p>
+          </>
+        )}
       </section>
 
       <div className="grid min-w-0 gap-6 lg:gap-9">
@@ -93,17 +102,18 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
             Игроки <span className="font-mono text-paper/65">{view?.players.length ?? 0}</span>
           </h2>
           {view && view.players.length > 0 && (
-            <ul className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <ul className="mt-5 grid grid-cols-2 gap-3">
               {view.players.map((player) => (
                 <li
                   key={player.id}
-                  className="min-w-0 text-lg font-semibold lg:text-2xl"
+                  className={cn(
+                    'flex min-w-0 flex-col justify-center rounded-2xl px-4 py-3 text-ink lg:px-5 lg:py-4',
+                    playerBg(player.color),
+                    !player.connected && 'opacity-70',
+                  )}
                 >
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className={cn('size-3 shrink-0 rounded-full', playerBg(player.color))} />
-                    <span className="truncate">{player.name}</span>
-                  </span>
-                  {!player.connected && <span className="pl-5 text-sm font-medium text-paper/70">нет связи</span>}
+                  <span className="text-xl leading-tight font-bold wrap-anywhere lg:text-3xl">{player.name}</span>
+                  {!player.connected && <span className="text-sm font-semibold lg:text-base">нет связи</span>}
                 </li>
               ))}
             </ul>

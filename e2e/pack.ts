@@ -51,3 +51,34 @@ export function makeTestPack(name = packName): { name: string; mimeType: string;
     buffer: Buffer.from(buildSiq({ contentXml, files: { 'Images/pixel.png': image } })),
   };
 }
+
+export const boardThemes = [
+  'Космос и астрономия',
+  'Всемирная география и путешествия',
+  'Русская литература девятнадцатого века',
+  'Кино',
+  'Музыка и композиторы разных эпох',
+  'Наука',
+] as const;
+export const boardPrices = [100, 200, 300, 400, 500] as const;
+export const boardRound = 'Большое табло';
+
+export function boardQuestionText(themeIndex: number, price: number): string {
+  return `Вопрос ${themeIndex + 1}-${price}`;
+}
+
+/** Один раунд 6 тем × 5 цен с длинными названиями: проверка, что табло помещается в экран. */
+export function makeBoardPack(): { name: string; mimeType: string; buffer: Buffer } {
+  const themes = boardThemes.map((name, themeIndex) =>
+    theme(name, boardPrices.map((price) => question(price, boardQuestionText(themeIndex, price), 'Ответ')).join('')),
+  ).join('');
+  const contentXml = `<?xml version="1.0" encoding="utf-8"?>
+  <package name="Большое табло" version="5" difficulty="5" xmlns="https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd">
+    <rounds><round name="${boardRound}"><themes>${themes}</themes></round></rounds>
+  </package>`;
+  return {
+    name: 'buzzr-e2e-board.siq',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(buildSiq({ contentXml })),
+  };
+}

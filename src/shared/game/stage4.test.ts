@@ -46,7 +46,9 @@ describe('кот в мешке', () => {
       expect(s.phase).toMatchObject({ solo: { playerId: 'p2', win: 95, lose: 95 } });
       s = run(s, { type: 'judge', at: 5, correct: false });
       expect(points(s)).toEqual([100, 305, 800]);
+      expect(s.phase).toMatchObject({ results: [{ playerId: 'p2', correct: false, delta: -95 }] });
     }
+    if (type === 'secretNoQuestion') expect(s.phase).toMatchObject({ results: [{ playerId: 'p2', correct: true, delta: 95 }] });
     expect(s.phase).toMatchObject({ step: { kind: 'reveal' } });
     expect(points(run(s, { type: 'undo', at: 9 }))).toEqual([100, 400, 800]);
   });
@@ -69,6 +71,7 @@ describe('аукцион', () => {
     expect(run(s, stake('p3', { kind: 'pass' })).phase).toMatchObject({ solo: { playerId: 'p2', win: 400 } });
     s = run(s, stake('p3', { kind: 'allIn' }), { type: 'judge', correct: true, at: 6 });
     expect(points(s)).toEqual([250, 400, 1600]);
+    expect(s.phase).toMatchObject({ results: [{ playerId: 'p3', correct: true, delta: 800 }] });
     expect(s.game?.chooserId).toBe('p3');
   });
   it('таймер, номинал при отрицательном счёте, автоматический пас, undo', () => {

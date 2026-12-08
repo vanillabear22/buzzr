@@ -1,4 +1,4 @@
-import { Upload } from 'lucide-react';
+import { Loader2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ImportWarning, PackInfo } from '../../../shared/protocol/index.ts';
 import { describeError } from '@/lib/ack';
@@ -7,6 +7,7 @@ import { call } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
 import { UploadError, uploadErrorMessage, uploadPack } from '@/lib/upload';
 import { Button } from '@/ui/button';
+import { DisclosureSummary } from './Disclosure.tsx';
 
 interface RoomPackProps {
   hostToken: string;
@@ -114,10 +115,10 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         disabled={uploading || starting || !hostReady}
         onClick={() => input.current?.click()}
       >
-        <Upload aria-hidden="true" />
-        {selected ? 'Заменить пакет' : 'Загрузить .siq'}
+        {uploading ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Upload aria-hidden="true" />}
+        {uploading ? 'Загружаем…' : selected ? 'Заменить пакет' : 'Загрузить .siq'}
       </Button>
-      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">Загружаем пакет…</p>}
+      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">Загружаем пакет, это может занять несколько секунд…</p>}
       {uploadError && <p role="alert" className="col-span-full text-sm text-destructive">{uploadError}</p>}
       {pack && <PackDetails pack={pack} />}
     </div>
@@ -151,8 +152,8 @@ function PackDetails({ pack }: { pack: PackInfo }) {
   return (
     <div className="col-span-full min-w-0 space-y-3">
       {pack.comment && <p className="text-sm whitespace-pre-wrap wrap-anywhere">{pack.comment}</p>}
-      <details className="border-t border-border pt-3 text-sm">
-        <summary className="cursor-pointer font-medium">Сведения о пакете</summary>
+      <details className="group border-t border-border pt-3 text-sm">
+        <DisclosureSummary className="font-medium">Сведения о пакете</DisclosureSummary>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
         {metadata.map(([label, value]) => (
           <div key={label} className="min-w-0">
@@ -163,8 +164,8 @@ function PackDetails({ pack }: { pack: PackInfo }) {
         </dl>
       </details>
       {pack.rounds.length > 0 && (
-        <details className="border-t border-border pt-3 text-sm">
-          <summary className="w-fit cursor-pointer font-medium focus-visible:outline-ring">Раунды и темы</summary>
+        <details className="group border-t border-border pt-3 text-sm">
+          <DisclosureSummary className="font-medium">Раунды и темы</DisclosureSummary>
           <ol className="mt-4 grid items-start gap-4 md:grid-cols-2">
             {pack.rounds.map((round, index) => (
               <li key={index} className="min-w-0 rounded-lg border border-border p-4">
@@ -194,10 +195,10 @@ function PackDetails({ pack }: { pack: PackInfo }) {
 function ImportWarnings({ warnings }: { warnings: readonly ImportWarning[] }) {
   const count = warnings.length;
   return (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer font-medium focus-visible:outline-ring">
+    <details className="group text-sm">
+      <DisclosureSummary className="font-medium">
         {count} {plural(count, ['предупреждение', 'предупреждения', 'предупреждений'])} при импорте
-      </summary>
+      </DisclosureSummary>
       <ul className="mt-2 space-y-2 pl-3">
         {warnings.map(({ message, location }, index) => {
           const context = [location?.round, location?.theme, location?.question === undefined ? null : `Вопрос за ${location.question}`]

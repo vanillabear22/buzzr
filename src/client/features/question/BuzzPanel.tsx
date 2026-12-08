@@ -9,7 +9,7 @@ export function LateList({ buzzes, players, className }: { buzzes: readonly Buzz
   const late = buzzes.slice(1);
   if (late.length === 0) return null;
   return (
-    <ul aria-label="Опоздавшие" className={cn('flex flex-col gap-2', className)}>
+    <ul aria-label="Опоздавшие" className={cn('grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-x-8 gap-y-2', className)}>
       {late.map((buzz) => {
         const player = players.find((p) => p.id === buzz.playerId);
         return (
@@ -57,7 +57,7 @@ export function AnsweringOverlay({
         <p className="text-2xl font-semibold lg:text-4xl">Отвечает</p>
         <p className="max-w-full text-center text-[clamp(2.5rem,7vw,9rem)] leading-none font-black text-balance wrap-anywhere">{player?.name ?? 'Игрок'}</p>
         {timer && <div className="w-full max-w-2xl">{timer}</div>}
-        <LateList buzzes={buzzes} players={players} className="max-w-full" />
+        <LateList buzzes={buzzes} players={players} className="w-full" />
       </div>
     </motion.div>
   );
@@ -81,11 +81,11 @@ export function StepStatus({
   const leader = first && players.find((p) => p.id === first.playerId);
   const falseNames = falseStarts.map((id) => players.find((p) => p.id === id)?.name).filter((n): n is string => Boolean(n));
   return (
-    <footer className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-auto">
+    <footer className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-hidden">
       {leader ? (
-        <div className="flex flex-col items-start gap-3">
+        <div className="flex min-h-0 flex-col items-start gap-3">
           <p className={cn('rounded-2xl px-4 py-2 text-xl font-bold wrap-anywhere text-ink lg:px-6 lg:text-4xl', playerBg(leader.color))}>{leader.name} нажал(а)</p>
-          <LateList buzzes={buzzes} players={players} />
+          <LateList buzzes={buzzes} players={players} className="w-full" />
         </div>
       ) : step === 'open' ? (
         <div className="flex flex-col gap-3">

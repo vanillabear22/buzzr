@@ -29,11 +29,15 @@ const notFound = () => {
   throw new CallError('not_found', '');
 };
 
+const roomNotFound = () => {
+  throw new CallError('room_not_found', '');
+};
+
 describe('bootstrapHost', () => {
   it('без сохранённой комнаты создаёт новую и сохраняет токен', async () => {
     const store = newStore();
     const { call, calls } = fakeCaller({ 'room:create': () => ({ code: 'ABCD', hostToken: 'h' }) });
-    await expect(bootstrapHost(call, store)).resolves.toEqual({ code: 'ABCD', hostToken: 'h' });
+    await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'ABCD', hostToken: 'h' }, lostRoom: null });
     expect(calls).toEqual(['room:create']);
     expect(store.getHost()).toEqual({ code: 'ABCD', hostToken: 'h' });
   });
@@ -42,20 +46,30 @@ describe('bootstrapHost', () => {
     const store = newStore();
     store.setHost({ code: 'ABCD', hostToken: 'h' });
     const { call, calls } = fakeCaller({ 'host:resume': () => ({}) });
-    await expect(bootstrapHost(call, store)).resolves.toEqual({ code: 'ABCD', hostToken: 'h' });
+    await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'ABCD', hostToken: 'h' }, lostRoom: null });
     expect(calls).toEqual(['host:resume']);
   });
 
-  it('not_found при resume: создаёт новую комнату', async () => {
+  it('not_found при resume: создаёт новую комнату без пометки о потере', async () => {
     const store = newStore();
     store.setHost({ code: 'ABCD', hostToken: 'old' });
     const { call, calls } = fakeCaller({
       'host:resume': notFound,
       'room:create': () => ({ code: 'WXYZ', hostToken: 'new' }),
     });
-    await expect(bootstrapHost(call, store)).resolves.toEqual({ code: 'WXYZ', hostToken: 'new' });
+    await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'WXYZ', hostToken: 'new' }, lostRoom: null });
     expect(calls).toEqual(['host:resume', 'room:create']);
     expect(store.getHost()?.hostToken).toBe('new');
+  });
+
+  it('room_not_found при resume: новая комната и код пропавшей', async () => {
+    const store = newStore();
+    store.setHost({ code: 'ABCD', hostToken: 'old' });
+    const { call } = fakeCaller({
+      'host:resume': roomNotFound,
+      'room:create': () => ({ code: 'WXYZ', hostToken: 'new' }),
+    });
+    await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'WXYZ', hostToken: 'new' }, lostRoom: 'ABCD' });
   });
 
   it('прочая ошибка не стирает токен и не создаёт комнату', async () => {
@@ -92,6 +106,14 @@ describe('startPlayer', () => {
     store.setPlayer('ABCD', { playerId: 'p', token: 't' });
     const { call } = fakeCaller({ 'player:resume': notFound });
     await expect(startPlayer(call, store, 'ABCD')).resolves.toEqual({ kind: 'needs_name', reason: 'token_rejected' });
+    expect(store.getPlayer('ABCD')).toBeNull();
+  });
+
+  it('комнаты нет: room_closed, токен очищается', async () => {
+    const store = newStore();
+    store.setPlayer('ABCD', { playerId: 'p', token: 't' });
+    const { call } = fakeCaller({ 'player:resume': roomNotFound });
+    await expect(startPlayer(call, store, 'ABCD')).resolves.toEqual({ kind: 'room_closed' });
     expect(store.getPlayer('ABCD')).toBeNull();
   });
 });

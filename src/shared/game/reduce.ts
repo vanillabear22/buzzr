@@ -332,6 +332,7 @@ function pick(state: State, action: PickAction): ReduceResult {
       questionIndex: action.questionIndex,
       excluded: [],
       solo,
+      results: [],
       step: solo
         ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
         : initialStep(state, question, game.chooserId ?? '', action.at),
@@ -406,7 +407,8 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   if (phase.step.kind !== 'answering') return fail('wrong_phase', WRONG_PHASE);
   const who = phase.step.playerId;
   const price = questionPrice(game, phase);
-  const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price);
+  // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении
+  const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price) || 0;
   const players = state.players.map((player) => (player.id === who ? { ...player, score: player.score + delta } : player));
   const prev = game.stats[who] ?? { correct: 0, wrong: 0 };
   const stats = {
@@ -414,16 +416,17 @@ function judge(state: State, action: JudgeAction): ReduceResult {
     [who]: action.correct ? { ...prev, correct: prev.correct + 1 } : { ...prev, wrong: prev.wrong + 1 },
   };
   const base: Game = { ...pushHistory(state, game), stats };
+  const results = [...phase.results, { playerId: who, correct: action.correct, delta }];
   if (action.correct) {
-    return ok({ ...state, players, phase: { ...phase, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
+    return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
   }
-  if (phase.solo) return ok({ ...state, players, phase: { ...phase, step: { kind: 'reveal' } }, game: base });
+  if (phase.solo) return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: base });
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
   const step: Step = everyoneOut
     ? { kind: 'reveal' }
     : { kind: 'open', openedAt: action.at, falseStarts: {}, buzzes: [] };
-  return ok({ ...state, players, phase: { ...phase, excluded, step }, game: base });
+  return ok({ ...state, players, phase: { ...phase, excluded, results, step }, game: base });
 }
 
 function undo(state: State, at: number): ReduceResult {

@@ -1,4 +1,5 @@
 import { FileCode2, Film, ImageIcon, Volume2 } from 'lucide-react';
+import { mediaUrl } from '../../../shared/game/index.ts';
 import type { ContentItem } from '../../../shared/pack/index.ts';
 
 const MEDIA = {
@@ -8,8 +9,11 @@ const MEDIA = {
   html: { label: 'HTML', Icon: FileCode2 },
 } as const;
 
-/** Контент вопроса для ведущего: текст как есть, медиа — тип и имя файла (воспроизводит общий экран). */
-export function ContentList({ items }: { items: readonly ContentItem[] }) {
+/**
+ * Контент вопроса для ведущего: текст как есть, медиа — превью (картинка, видео и аудио без автозапуска).
+ * Без `packId` медиа показывается типом и именем файла.
+ */
+export function ContentList({ items, packId }: { items: readonly ContentItem[]; packId?: string }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Без контента.</p>;
   return (
     <ul className="flex flex-col gap-2">
@@ -20,6 +24,8 @@ export function ContentList({ items }: { items: readonly ContentItem[] }) {
               {item.placement === 'replic' && <p className="text-xs text-muted-foreground">Реплика ведущего</p>}
               <p className={item.placement === 'replic' ? 'text-base italic' : 'text-lg leading-snug'}>{item.text}</p>
             </>
+          ) : packId && item.kind !== 'html' ? (
+            <MediaPreview kind={item.kind} placement={item.placement} url={mediaUrl(packId, item.src)} />
           ) : (
             <p className="flex flex-wrap items-center gap-2 text-sm">
               {(() => {
@@ -38,5 +44,27 @@ export function ContentList({ items }: { items: readonly ContentItem[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function MediaPreview({ kind, placement, url }: { kind: 'image' | 'audio' | 'video'; placement: 'screen' | 'background'; url: string }) {
+  const { label, Icon } = MEDIA[kind];
+  return (
+    <figure className="flex flex-col gap-1.5">
+      {kind === 'image' && (
+        <a href={url} target="_blank" rel="noreferrer" aria-label="Открыть изображение целиком" className="w-fit rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <img src={url} alt="Изображение вопроса" loading="lazy" className="max-h-48 max-w-full rounded-md border border-border bg-muted object-contain" />
+        </a>
+      )}
+      {kind === 'video' && (
+        <video src={url} controls preload="metadata" aria-label="Видео вопроса" className="max-h-56 max-w-full rounded-md border border-border bg-muted" />
+      )}
+      {kind === 'audio' && <audio src={url} controls preload="metadata" aria-label="Аудио вопроса" className="w-full max-w-md" />}
+      <figcaption className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Icon aria-hidden="true" className="size-3.5" />
+        <span>{label}</span>
+        {placement === 'background' && <span>фоном</span>}
+      </figcaption>
+    </figure>
   );
 }

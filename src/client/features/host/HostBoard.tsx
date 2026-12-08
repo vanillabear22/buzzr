@@ -13,6 +13,7 @@ interface HostBoardProps {
 
 /** Компактное табло для выбора за игрока: темы строками, цены в ряд, сыгранные погашены. */
 export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) {
+  const columns = Math.max(1, ...board.themes.map((theme) => theme.cells.length));
   const total = board.themes.reduce((sum, theme) => sum + theme.cells.length, 0);
   const played = board.themes.reduce((sum, theme) => sum + theme.cells.filter((cell) => cell.played).length, 0);
 
@@ -33,10 +34,10 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
               key={themeIndex}
               role="group"
               aria-label={theme.name}
-              className="grid grid-cols-1 items-center gap-1.5 py-2 sm:grid-cols-[minmax(8rem,14rem)_1fr] sm:gap-3"
+              style={{ '--cols': `minmax(12rem,1fr) repeat(${columns},minmax(0,1fr))` } as React.CSSProperties}
+              className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] items-center gap-1.5 py-2 sm:[grid-template-columns:var(--cols)] sm:gap-3"
             >
-              <p className="text-sm font-medium">{theme.name}</p>
-              <div className="flex flex-wrap gap-1.5">
+              <p className="col-span-full text-sm font-medium wrap-anywhere sm:col-span-1">{theme.name}</p>
                 {theme.cells.map((cell) => (
                   <button
                     key={cell.questionIndex}
@@ -45,7 +46,7 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
                     aria-label={cell.played ? `${theme.name}, ${cell.price}: сыгран` : `${theme.name}, ${cell.price}`}
                     onClick={() => onPick(themeIndex, cell.questionIndex)}
                     className={cn(
-                      'h-9 min-w-16 rounded-md border px-3 font-mono text-sm tabular-nums outline-none transition-colors',
+                      'h-9 w-full rounded-md border px-3 font-mono text-sm tabular-nums outline-none transition-colors',
                       'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
                       cell.played
                         ? 'border-transparent text-muted-foreground/50 line-through'
@@ -55,7 +56,6 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
                     {formatScore(cell.price)}
                   </button>
                 ))}
-              </div>
             </div>
           ))}
         </div>

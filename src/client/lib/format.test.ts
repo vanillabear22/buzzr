@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildJoinUrl, formatBytes, normalizeCode, plural, resolveJoinUrl } from './format.ts';
+import { buildJoinUrl, formatBytes, normalizeCode, plural, resolveJoinUrl, roundOverline, roundTitle } from './format.ts';
 
 describe('format', () => {
   it('formatBytes', () => {
@@ -41,5 +41,16 @@ describe('resolveJoinUrl', () => {
   it('для localhost фолбэка нет', () => {
     expect(resolveJoinUrl(null, local, 'ABCD')).toBeNull();
     expect(resolveJoinUrl(null, { origin: 'http://127.0.0.1:3000', hostname: '127.0.0.1' }, 'ABCD')).toBeNull();
+  });
+});
+
+describe('roundOverline / roundTitle', () => {
+  it('не дублирует номер, если он уже в названии', () => {
+    expect(roundOverline('1-й раунд', 0)).toBeNull();
+    expect(roundOverline('Раунд 2', 1)).toBeNull();
+    expect(roundOverline('Разминка', 0)).toBe('Раунд 1');
+    expect(roundOverline('  ', 2)).toBeNull();
+    expect(roundTitle('', 2)).toBe('Раунд 3');
+    expect(roundTitle('Разминка', 0)).toBe('Разминка');
   });
 });

@@ -22,7 +22,7 @@ interface PlayerListProps {
 /** Плотный список игроков для пульта. */
 export function PlayerList({ players, renderAction }: PlayerListProps) {
   if (players.length === 0) {
-    return <p className="text-sm text-muted-foreground">Пока никого. Игроки появятся здесь, когда отсканируют QR.</p>;
+    return <p className="text-sm text-muted-foreground">Пока никого. Игроки появятся здесь, когда зайдут по коду или QR.</p>;
   }
   return (
     <ul className="divide-y divide-border">
@@ -30,8 +30,14 @@ export function PlayerList({ players, renderAction }: PlayerListProps) {
         <li key={player.id} className="flex items-center gap-3 py-2">
           <ColorDot color={player.color} />
           <span className="min-w-0 flex-1 truncate text-sm font-medium">{player.name}</span>
-          <span className={cn('text-xs', player.connected ? 'text-muted-foreground' : 'text-destructive')}>
-            {player.connected ? 'на связи' : 'нет связи'}
+          <span
+            title={player.connected ? 'На связи' : 'Нет связи'}
+            className={cn(
+              'inline-block size-2.5 shrink-0 rounded-full',
+              player.connected ? 'bg-emerald-400' : 'border-2 border-destructive',
+            )}
+          >
+            <span className="sr-only">{player.connected ? 'на связи' : 'нет связи'}</span>
           </span>
           {renderAction?.(player)}
         </li>

@@ -317,3 +317,15 @@ describe('mediaUrl', () => {
     expect(mediaUrl('pk', 'Images/а б#?.png')).toBe('/media/pk/Images/%D0%B0%20%D0%B1%23%3F.png');
   });
 });
+
+describe('итоги ответов во views', () => {
+  it('results есть у всех ролей и совпадают', () => {
+    const state = run(opened(), { type: 'buzz', at: 1100, playerId: 'p1' }, { type: 'timeout', at: 1100 + 5000, random: 0 },
+      { type: 'judge', at: 7000, correct: false });
+    const expected = [{ playerId: 'p1', correct: false, delta: -100 }];
+    const views = allViews(state);
+    for (const view of Object.values(views)) expect(view?.phase).toMatchObject({ results: expected });
+    expect(HostView.parse(views.host)).toEqual(views.host);
+    expect(PlayerView.parse(views.player)).toEqual(views.player);
+  });
+});

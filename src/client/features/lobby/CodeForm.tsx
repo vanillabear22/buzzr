@@ -33,8 +33,8 @@ export function CodeForm({ onSubmit, submitLabel }: CodeFormProps) {
           autoCapitalize="characters"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="ABCD"
-          className="h-14 text-center font-mono text-3xl tracking-[0.4em] uppercase md:text-3xl"
+          placeholder="Код из 4 букв"
+          className="h-14 text-center font-mono text-3xl tracking-[0.4em] uppercase placeholder:text-base placeholder:tracking-normal placeholder:normal-case md:text-3xl"
         />
       </div>
       <Button type="submit" size="lg" disabled={code.length !== ROOM_CODE_LENGTH} className="h-12 text-base">

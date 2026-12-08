@@ -2,9 +2,11 @@ import type { PlayerPhaseView, PlayerView } from '../../../shared/game/index.ts'
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { PickBoard } from '@/features/buzzer/PickBoard';
 import { placeOf } from '@/features/buzzer/place';
+import { useScoreResult } from '@/features/buzzer/score-result';
 import { ScoreStrip } from '@/features/buzzer/ScoreStrip';
 import { TimerBar } from '@/features/buzzer/TimerBar';
 import { useCountdown } from '@/lib/hooks/use-countdown';
+import { roundOverline, roundTitle } from '@/lib/format';
 import { playerBg } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { StageActions } from './StageActions.tsx';
@@ -36,10 +38,11 @@ export function PlayerGame({ view }: { view: PlayerView }) {
 }
 
 function RoundIntroBody({ phase }: { phase: Phase<'roundIntro'> }) {
+  const overline = roundOverline(phase.round.name, phase.round.index);
   return (
     <div className="my-auto" role="status">
-      <p className="text-sm font-medium">Раунд {phase.round.index + 1}</p>
-      <h1 className="text-4xl leading-tight font-black break-words">{phase.round.name}</h1>
+      {overline && <p className="text-sm font-medium">{overline}</p>}
+      <h1 className="text-4xl leading-tight font-black break-words">{roundTitle(phase.round.name, phase.round.index)}</h1>
     </div>
   );
 }
@@ -79,6 +82,7 @@ interface QuestionBodyProps {
 
 function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const countdown = useCountdown(phase.timer);
+  const scoreResult = useScoreResult(phase.results, view.me.id);
   const revealed = phase.step.kind === 'reveal';
   const answerer = phase.button === 'closed' && phase.answeringId ? `Отвечает ${nameOf(phase.answeringId)}` : undefined;
 
@@ -87,9 +91,22 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
       <ScoreStrip me={view.me} players={view.players} />
       <header className="flex items-baseline justify-between gap-3">
         <h1 className="min-w-0 text-base font-semibold wrap-anywhere">{phase.themeName}</h1>
-        <p className="shrink-0 font-title text-lg font-bold tabular-nums">{phase.price}</p>
+        <p className="shrink-0 text-sm font-medium">
+          за <span className="font-title text-lg font-bold tabular-nums">{phase.price}</span>
+        </p>
       </header>
       <TimerBar countdown={countdown} />
+      {scoreResult && (
+        <p
+          role="status"
+          className={cn(
+            'rounded-xl px-4 py-3 text-center text-2xl font-black motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95',
+            scoreResult.kind === 'correct' ? 'bg-ink text-paper' : 'bg-paper text-ink',
+          )}
+        >
+          {scoreResult.text}
+        </p>
+      )}
       {phase.texts.length > 0 && (
         <section
           tabIndex={0}

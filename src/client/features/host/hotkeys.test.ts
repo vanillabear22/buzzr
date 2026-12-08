@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyTarget, intentForKey, type HotkeyContext, type KeyPress } from './hotkeys.ts';
+import { classifyTarget, finalHotkeyState, finalNextState, firstUnjudged, intentForKey, type HotkeyContext, type KeyPress } from './hotkeys.ts';
 
 const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   code,
@@ -11,7 +11,7 @@ const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   ...extra,
 });
 
-const question = (step: HotkeyContext['step'], canUndo = true): HotkeyContext => ({ phase: 'question', step, canUndo });
+const question = (step: HotkeyContext['step'], canUndo = true): HotkeyContext => ({ phase: 'question', step, canUndo, online: true });
 
 describe('intentForKey', () => {
   it('пробел показывает ответ на reading, open и answering', () => {
@@ -22,7 +22,7 @@ describe('intentForKey', () => {
 
   it('пробел на reveal идёт дальше, в заставке раунда тоже', () => {
     expect(intentForKey(press('Space'), question('reveal'), 'free')).toEqual({ type: 'next' });
-    expect(intentForKey(press('Space'), { phase: 'roundIntro', step: null, canUndo: false }, 'free')).toEqual({ type: 'next' });
+    expect(intentForKey(press('Space'), { phase: 'roundIntro', step: null, canUndo: false, online: true }, 'free')).toEqual({ type: 'next' });
   });
 
   it('Enter открывает кнопки только на reading', () => {
@@ -49,7 +49,7 @@ describe('intentForKey', () => {
 
   it('Ctrl+Z и Cmd+Z отменяют, только если есть что отменять', () => {
     expect(intentForKey(press('KeyZ', { ctrlKey: true }), question('reading'), 'free')).toEqual({ type: 'undo' });
-    expect(intentForKey(press('KeyZ', { metaKey: true }), { phase: 'board', step: null, canUndo: true }, 'free')).toEqual({ type: 'undo' });
+    expect(intentForKey(press('KeyZ', { metaKey: true }), { phase: 'board', step: null, canUndo: true, online: true }, 'free')).toEqual({ type: 'undo' });
     expect(intentForKey(press('KeyZ', { ctrlKey: true }), question('reading', false), 'free')).toBeNull();
     expect(intentForKey(press('KeyZ', { ctrlKey: true, shiftKey: true }), question('reading'), 'free')).toBeNull();
   });
@@ -68,8 +68,19 @@ describe('intentForKey', () => {
   });
 
   it('на табло и в итогах клавиши молчат', () => {
-    expect(intentForKey(press('Space'), { phase: 'board', step: null, canUndo: false }, 'free')).toBeNull();
-    expect(intentForKey(press('Enter'), { phase: 'finished', step: null, canUndo: false }, 'free')).toBeNull();
+    expect(intentForKey(press('Space'), { phase: 'board', step: null, canUndo: false, online: true }, 'free')).toBeNull();
+    expect(intentForKey(press('Enter'), { phase: 'finished', step: null, canUndo: false, online: true }, 'free')).toBeNull();
+  });
+});
+
+describe('без связи', () => {
+  it('ни одна клавиша не срабатывает', () => {
+    const offline: HotkeyContext = { phase: 'question', step: 'answering', canUndo: true, online: false };
+    for (const code of ['Space', 'Enter', 'KeyY', 'KeyN']) {
+      expect(intentForKey(press(code), offline, 'free')).toBeNull();
+    }
+    expect(intentForKey(press('KeyZ', { ctrlKey: true }), offline, 'free')).toBeNull();
+    expect(intentForKey(press('KeyY'), offline, 'control')).toBeNull();
   });
 });
 
@@ -95,5 +106,45 @@ describe('classifyTarget', () => {
     expect(classifyTarget(el('A'))).toBe('control');
     expect(classifyTarget(el('BODY'))).toBe('free');
     expect(classifyTarget(null)).toBe('free');
+  });
+});
+
+describe('финал', () => {
+  const entries = (...verdicts: (boolean | null)[]) => verdicts.map((verdict, i) => ({ playerId: `p${i + 1}`, verdict }));
+  const phase = (step: 'judge' | 'reveal', verdicts: (boolean | null)[], revealed = 0) => ({
+    step: { kind: step }, entries: entries(...verdicts), revealed: Array.from({ length: revealed }, () => ({})), participants: verdicts.map((_, i) => `p${i + 1}`),
+  }) as Parameters<typeof finalNextState>[0];
+  const ctx = (final: HotkeyContext['final']): HotkeyContext => ({ phase: 'final', step: null, canUndo: false, online: true, final });
+
+  it('Y и N судят первого непроверенного', () => {
+    const final = finalHotkeyState(phase('judge', [true, null, null]));
+    expect(final.judgeId).toBe('p2');
+    expect(intentForKey(press('KeyY'), ctx(final), 'free')).toEqual({ type: 'finalJudge', playerId: 'p2', correct: true });
+    expect(intentForKey(press('KeyN'), ctx(final), 'control')).toEqual({ type: 'finalJudge', playerId: 'p2', correct: false });
+  });
+
+  it('Y и N молчат вне шага проверки и когда все проверены', () => {
+    expect(intentForKey(press('KeyY'), ctx({ step: 'answer', judgeId: 'p1', canNext: false }), 'free')).toBeNull();
+    expect(intentForKey(press('KeyY'), ctx(finalHotkeyState(phase('judge', [true, false]))), 'free')).toBeNull();
+  });
+
+  it('пробел раскрывает следующий ответ, только когда все проверены', () => {
+    expect(intentForKey(press('Space'), ctx(finalHotkeyState(phase('judge', [true, false]))), 'free')).toEqual({ type: 'next' });
+    expect(intentForKey(press('Space'), ctx(finalHotkeyState(phase('judge', [true, null]))), 'free')).toBeNull();
+    expect(intentForKey(press('Space'), ctx({ step: 'stake', judgeId: null, canNext: true }), 'free')).toBeNull();
+  });
+
+  it('кнопка раскрытия: причина, пока есть непроверенные', () => {
+    expect(firstUnjudged(entries(true, true))).toBeNull();
+    const blocked = finalNextState(phase('judge', [true, null, null]));
+    expect(blocked.enabled).toBe(false);
+    expect(blocked.reason).toBe('Сначала проверьте ответы: осталось 2 ответа.');
+    expect(finalNextState(phase('judge', [null])).reason).toBe('Сначала проверьте ответы: осталось 1 ответ.');
+    expect(finalNextState(phase('judge', [true, false])).reason).toBeNull();
+  });
+
+  it('на последнем ответе кнопка называется «Показать итоги»', () => {
+    expect(finalNextState(phase('reveal', [true, false], 1)).label).toBe('Раскрыть следующий ответ');
+    expect(finalNextState(phase('reveal', [true, false], 2)).label).toBe('Показать итоги');
   });
 });

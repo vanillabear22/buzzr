@@ -29,15 +29,15 @@ export function Board({
           </p>
         )}
       </header>
-      <motion.div layoutScroll className="grid min-h-0 flex-1 auto-rows-fr gap-2 overflow-auto lg:gap-3">
+      <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-2 lg:gap-3">
         {board.themes.map((theme, themeIndex) => (
           <div
             key={themeIndex}
-            className="grid min-h-20 gap-2 lg:gap-3"
+            className="[container-type:size] grid min-h-0 gap-2 lg:gap-3"
             style={{ gridTemplateColumns: `minmax(9rem, 1.6fr) repeat(${columns}, minmax(4rem, 1fr))` }}
           >
-            <h2 className="self-center px-2 font-title text-[clamp(0.875rem,1.65vw,2rem)] leading-snug font-semibold wrap-anywhere lg:px-4">
-              <span className="line-clamp-3" title={theme.name}>{theme.name}</span>
+            <h2 className="self-center px-2 font-title text-[clamp(0.75rem,22cqh,2rem)] leading-tight font-semibold wrap-anywhere lg:px-4">
+              <span className="line-clamp-2" title={theme.name}>{theme.name}</span>
             </h2>
             {theme.cells.map((cell) => (
               <motion.div
@@ -46,7 +46,7 @@ export function Board({
                 transition={{ duration: 0.3 }}
                 aria-label={cell.played ? `${theme.name}, ${cell.price}, сыгран` : `${theme.name}, ${cell.price}`}
                 className={cn(
-                  'flex items-center justify-center rounded-xl px-1 text-center font-title text-[clamp(1rem,3vw,3.75rem)] font-bold wrap-anywhere tabular-nums lg:rounded-2xl',
+                  'flex items-center justify-center rounded-xl px-1 text-center font-title text-[clamp(0.875rem,42cqh,4.5rem)] font-bold wrap-anywhere tabular-nums lg:rounded-2xl',
                   cell.played ? 'bg-stage/35 text-haze' : 'bg-stage text-paper ring-1 ring-border ring-inset',
                 )}
               >
@@ -55,7 +55,7 @@ export function Board({
             ))}
           </div>
         ))}
-      </motion.div>
+      </div>
     </section>
   );
 }

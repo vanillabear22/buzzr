@@ -22,6 +22,8 @@ describe('вопрос без риска', () => {
     const judged = run(answering, { type: 'judge', at: 4, correct });
     expect(judged.phase).toMatchObject({ step: { kind: 'reveal' } });
     expect(score(judged, 'p2')).toBe(correct ? 400 : 0);
+    expect(judged.phase).toMatchObject({ results: [{ playerId: 'p2', correct, delta: correct ? 400 : 0 }] });
+    if (!correct && judged.phase.kind === 'question') expect(Object.is(judged.phase.results[0]?.delta, 0)).toBe(true);
     expect(judged.game?.stats.p2).toEqual({ correct: Number(correct), wrong: Number(!correct) });
     const restored = run(judged, { type: 'undo', at: 5 });
     expect(score(restored, 'p2')).toBe(0);
@@ -116,6 +118,7 @@ describe('next / pick', () => {
       questionIndex: 1,
       excluded: [],
       solo: null,
+      results: [],
       step: { kind: 'reading', falseStarts: {} },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
@@ -468,4 +471,26 @@ describe('правки ревью', () => {
     expect(undone.phase).toMatchObject({ step: { kind: 'open', openedAt: 9000, falseStarts: {}, buzzes: [] } });
   });
 
+});
+
+describe('results вопроса', () => {
+  const answered = (correct: boolean) => run(opened(), { type: 'buzz', at: 1100, playerId: 'p1' },
+    { type: 'timeout', at: 7000, random: 0 }, { type: 'judge', at: 7100, correct });
+
+  it('judge пишет верно/неверно с дельтой по порядку, новый вопрос пустой, undo откатывает, adjustScore не пишет', () => {
+    const wrong = answered(false);
+    expect(wrong.phase).toMatchObject({ results: [{ playerId: 'p1', correct: false, delta: -100 }] });
+    const second = run(wrong, { type: 'buzz', at: 7200, playerId: 'p2' }, { type: 'timeout', at: 13000, random: 0 },
+      { type: 'judge', at: 13100, correct: true });
+    expect(second.phase).toMatchObject({ results: [
+      { playerId: 'p1', correct: false, delta: -100 }, { playerId: 'p2', correct: true, delta: 100 },
+    ] });
+    const undone = run(second, { type: 'undo', at: 14000 });
+    expect(undone.phase).toMatchObject({ results: [{ playerId: 'p1', correct: false, delta: -100 }] });
+    expect(run(undone, { type: 'undo', at: 14001 }).phase).toMatchObject({ results: [] });
+    const adjusted = run(second, { type: 'adjustScore', playerId: 'p3', score: 50, at: 14000 });
+    expect(adjusted.phase).toMatchObject({ results: (second.phase as { results: unknown[] }).results });
+    const nextQuestion = run(second, { type: 'next', at: 14000 }, { type: 'pick', at: 14001, themeIndex: 0, questionIndex: 1 });
+    expect(nextQuestion.phase).toMatchObject({ results: [] });
+  });
 });

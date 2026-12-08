@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { describeError } from '../ack.ts';
+import { CallError, describeError } from '../ack.ts';
 import { call } from '../socket.ts';
 import { useGameStore } from '../store.ts';
 
-export type ScreenSessionState = { status: 'connecting' } | { status: 'ready' } | { status: 'error'; message: string };
+export type ScreenSessionState =
+  | { status: 'connecting' }
+  | { status: 'ready' }
+  /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
+  | { status: 'closed' }
+  | { status: 'error'; message: string };
 
 /** Общий экран: `screen:join` после каждого (пере)подключения сокета. */
 export function useScreenSession(code: string): ScreenSessionState {
@@ -15,7 +20,13 @@ export function useScreenSession(code: string): ScreenSessionState {
     let active = true;
     call('screen:join', { code }).then(
       () => active && setState({ status: 'ready' }),
-      (error: unknown) => active && setState({ status: 'error', message: describeError(error) }),
+      (error: unknown) =>
+        active &&
+        setState(
+          error instanceof CallError && error.code === 'room_not_found'
+            ? { status: 'closed' }
+            : { status: 'error', message: describeError(error) },
+        ),
     );
     return () => {
       active = false;

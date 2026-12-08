@@ -4,6 +4,7 @@ import { describeError } from '@/lib/ack';
 import { formatBytes, plural } from '@/lib/format';
 import { call } from '@/lib/socket';
 import { Button } from '@/ui/button';
+import { DisclosureSummary } from './Disclosure.tsx';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/ui/alert-dialog';
 
 const playedDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
@@ -46,8 +47,8 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
   }
 
   return (
-    <details className="rounded-xl border bg-card px-6 py-4" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-lg font-semibold">История пакетов</summary>
+    <details className="group rounded-xl border bg-card px-6 py-4" onToggle={event => setOpen(event.currentTarget.open)}>
+      <DisclosureSummary className="text-base leading-none font-semibold">История пакетов</DisclosureSummary>
       {open && <div className="mt-4 space-y-3">
         {error && <div role="alert" className="flex items-center gap-3 text-sm">
           {error}

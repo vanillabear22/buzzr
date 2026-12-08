@@ -5,9 +5,11 @@ import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { AnsweringOverlay, StepStatus } from '@/features/question/BuzzPanel';
 import { Content, QuestionStage, SoundButton } from '@/features/question/QuestionStage';
-import { FinalStatus } from '@/features/bids/FinalStatus';
+import { FinalScreen } from '@/features/bids/FinalScreen';
 import { specialStatus } from '@/features/bids/status';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
+import { ScoreChanges } from '@/features/scoreboard/ScoreChanges';
+import { scoreChanges } from '@/features/scoreboard/standings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { Timer } from '@/features/timer/Timer';
 
@@ -24,6 +26,8 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
   const chooser = view.players.find((p) => p.id === chooserId) ?? null;
   const answering = phase.kind === 'question' ? view.players.find((p) => p.id === phase.answeringId) : undefined;
   const timer = phase.kind === 'question' && phase.timer ? <Timer timer={phase.timer} /> : null;
+
+  const changes = phase.kind === 'question' ? scoreChanges(phase.results, view.players) : [];
 
   const special = phase.kind === 'question' ? specialStatus(phase, view.players) : '';
 
@@ -47,22 +51,24 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
             </AnimatePresence>
             {phase.kind === 'roundIntro' && (
               <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
-                <RoundIntro name={phase.round.name} index={phase.round.index} />
+                <RoundIntro name={phase.round.name} index={phase.round.index} themes={phase.board.themes.map((theme) => theme.name)} />
               </div>
             )}
             {phase.kind === 'finished' && (
-              <div className="flex min-h-0 flex-1 justify-center overflow-auto p-4 lg:p-8">
+              <div className="flex min-h-0 flex-1 overflow-auto p-4 lg:p-8">
                 <FinalStandings players={view.players} stats={phase.stats} />
               </div>
             )}
             {phase.kind === 'final' && (
-              <section className="relative m-4 grid min-h-0 flex-1 content-center-safe gap-6 overflow-auto rounded-3xl bg-stage p-5 text-center text-[2rem] lg:m-8 lg:p-10">
-                <FinalStatus phase={phase} players={view.players} />
-                {phase.timer && <Timer timer={phase.timer} />}
-                <Content key={`${phase.round.index}:${phase.themeName}`} items={phase.content} soundOn={soundOn} />
-                {phase.answers && <p>Правильный ответ: {phase.answers.join(', ')}</p>}
-                {!soundOn && phase.content.some(item => item.kind === 'audio' || item.kind === 'video') &&
-                  <SoundButton onEnable={() => setSoundOn(true)} />}
+              <section className="flex min-h-0 flex-1 flex-col items-center overflow-auto p-4 text-[2rem] lg:p-8">
+                <div className="my-auto flex w-full max-w-7xl">
+                  <FinalScreen phase={phase} players={view.players}>
+                    {phase.timer && <Timer timer={phase.timer} className="w-full max-w-4xl" />}
+                    <Content key={`${phase.round.index}:${phase.themeName}`} items={phase.content} soundOn={soundOn} />
+                    {!soundOn && phase.content.some(item => item.kind === 'audio' || item.kind === 'video') &&
+                      <SoundButton onEnable={() => setSoundOn(true)} />}
+                  </FinalScreen>
+                </div>
               </section>
             )}
             {phase.kind === 'question' && (
@@ -77,6 +83,7 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                   answerContent={phase.answerContent}
                   soundOn={soundOn}
                   onEnableSound={() => setSoundOn(true)}
+                  result={phase.step.kind === 'reveal' ? <ScoreChanges changes={changes} /> : null}
                 >
                   {special && <div className="text-center text-2xl lg:text-4xl"><p>{special}</p>{timer}</div>}
                   {phase.solo && phase.step.kind === 'answering' && (

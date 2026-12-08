@@ -39,11 +39,13 @@ export function IntentButton({ intent, run, busy, hotkey, variant = 'default', c
 interface ActionBarProps {
   phase: HostPhaseView;
   busy: boolean;
+  /** Нет связи с сервером: показываем причину, почему кнопки неактивны. */
+  offline?: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
 /** Действия текущего шага. Липкая панель внизу: всегда под рукой при длинном вопросе. */
-export function ActionBar({ phase, busy, run }: ActionBarProps) {
+export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps) {
   const shared = { run, busy };
   let content: React.ReactNode = null;
 
@@ -115,6 +117,11 @@ export function ActionBar({ phase, busy, run }: ActionBarProps) {
       className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-1 py-3 backdrop-blur"
     >
       {content}
+      {offline && (
+        <p role="status" className="text-sm text-destructive">
+          Нет соединения: действия недоступны, пока связь не вернётся.
+        </p>
+      )}
     </div>
   );
 }

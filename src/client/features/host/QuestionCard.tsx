@@ -81,7 +81,7 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
 
         <section aria-label="Вопрос" className="flex flex-col gap-1">
           <h3 className="text-sm font-medium text-muted-foreground">Вопрос</h3>
-          <ContentList items={phase.content} />
+          <ContentList items={phase.content} packId={view.pack?.id} />
         </section>
 
         <section aria-label="Ответ" className="flex flex-col gap-2 rounded-md border border-border p-3">
@@ -97,7 +97,7 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
           ) : (
             <p className="text-sm text-muted-foreground">В пакете ответ не указан.</p>
           )}
-          {phase.answerContent.length > 0 && <ContentList items={phase.answerContent} />}
+          {phase.answerContent.length > 0 && <ContentList items={phase.answerContent} packId={view.pack?.id} />}
           {wrongAnswers.length > 0 && (
             <p className="text-sm">
               <span className="text-muted-foreground">Неверные ответы: </span>

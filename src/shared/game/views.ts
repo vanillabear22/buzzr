@@ -71,6 +71,10 @@ export type ScreenContentItem = z.infer<typeof ScreenContentItem>;
 export const SoloView = z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() });
 export type SoloView = z.infer<typeof SoloView>;
 
+/** Итог одного ответа в вопросе (публичный): кто отвечал, верно ли, на сколько изменился счёт. */
+export const AnswerResultView = z.object({ playerId: ParticipantId, correct: z.boolean(), delta: z.int() });
+export type AnswerResultView = z.infer<typeof AnswerResultView>;
+
 /**
  * «Кот в мешке» для всех ролей. `theme` и `price` равны `null`, пока скрыты от не-ведущих
  * (у `secret` — до передачи; у `secretPublicPrice` видны сразу). Иначе цена утекла бы до передачи,
@@ -156,6 +160,8 @@ const QuestionBase = {
   buzzes: z.array(BuzzView),
   answeringId: ParticipantId.nullable(),
   solo: SoloView.nullable(),
+  /** Итоги ответов в этом вопросе по порядку. */
+  results: z.array(AnswerResultView),
   /** Тип вопроса: открыт всем для подписи («Кот в мешке», «Аукцион», «Вопрос без риска»). */
   questionType: QuestionType,
   secret: SecretView.nullable(),
@@ -266,6 +272,7 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     buzzes: z.array(BuzzView),
     answeringId: ParticipantId.nullable(),
     solo: SoloView.nullable(),
+    results: z.array(AnswerResultView),
     questionType: QuestionType,
     secret: SecretView.nullable(),
     auction: AuctionView.nullable(),
@@ -475,6 +482,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     falseStarts: questionFalseStarts(phase),
     solo: phase.solo && { ...phase.solo },
+    results: phase.results.map(result => ({ ...result })),
     questionType: question.type,
     secret,
     auction,
@@ -684,6 +692,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },
+        results: base.results,
         questionType: question.type,
         secret: base.secret,
         auction: base.auction,

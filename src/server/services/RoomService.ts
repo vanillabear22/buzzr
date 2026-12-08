@@ -355,7 +355,7 @@ export class RoomService implements HostPackUpload {
 
   private requireRoom(code: RoomCode): Room {
     const room = this.rooms.get(code);
-    if (!room) throw notFound();
+    if (!room) throw new AppError('room_not_found', 'Комната не найдена.');
     return room;
   }
 

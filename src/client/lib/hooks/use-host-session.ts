@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CallError, describeError } from '../ack.ts';
-import { bootstrapHost, retryDelay } from '../session.ts';
+import { bootstrapHost, retryDelay, type HostStart } from '../session.ts';
 import { call } from '../socket.ts';
 import { useGameStore } from '../store.ts';
 import { tokens } from '../token-store.ts';
@@ -8,7 +8,8 @@ import type { HostSession } from '../tokens.ts';
 
 export type HostSessionState =
   | { status: 'connecting' }
-  | { status: 'ready'; session: HostSession }
+  /** `lostRoom` — код прежней комнаты, пропавшей после перезапуска сервера (для предупреждения). */
+  | { status: 'ready'; session: HostSession; lostRoom: string | null }
   /** Сервер не пускает: пульт открыт не на компьютере с игрой. Повторять бессмысленно. */
   | { status: 'forbidden' }
   /** Временный сбой: повтор идёт автоматически, можно и вручную. */
@@ -17,12 +18,14 @@ export type HostSessionState =
 export interface HostSessionResult {
   state: HostSessionState;
   retry: () => void;
+  /** Скрыть предупреждение о пропавшей комнате. */
+  dismissLost: () => void;
 }
 
 /** Один запуск за раз: StrictMode вызывает эффект дважды и без этого создал бы две комнаты. */
-let pending: Promise<HostSession> | null = null;
+let pending: Promise<HostStart> | null = null;
 
-function ensureHost(): Promise<HostSession> {
+function ensureHost(): Promise<HostStart> {
   pending ??= bootstrapHost(call, tokens).finally(() => {
     pending = null;
   });
@@ -42,7 +45,14 @@ export function useHostSession(): HostSessionResult {
     if (!connected) return;
     let active = true;
     ensureHost().then(
-      (session) => active && setState({ status: 'ready', session }),
+      (start) =>
+        active &&
+        // после переподключения к той же комнате не теряем ещё не закрытое предупреждение
+        setState((prev) => ({
+          status: 'ready',
+          session: start.session,
+          lostRoom: start.lostRoom ?? (prev.status === 'ready' && prev.session.code === start.session.code ? prev.lostRoom : null),
+        })),
       (error: unknown) => {
         if (!active) return;
         if (error instanceof CallError && error.code === 'forbidden') {
@@ -68,5 +78,9 @@ export function useHostSession(): HostSessionResult {
   }, [state]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state, retry };
+  const dismissLost = useCallback(
+    () => setState((prev) => (prev.status === 'ready' ? { ...prev, lostRoom: null } : prev)),
+    [],
+  );
+  return { state, retry, dismissLost };
 }

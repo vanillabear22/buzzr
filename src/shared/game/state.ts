@@ -125,6 +125,8 @@ export const Phase = z.discriminatedUnion('kind', [
     excluded: z.array(ParticipantId),
     /** Отвечает один игрок (`noRisk`, `secret`, `stake`): выигрыш и штраф. `null` — обычный вопрос. */
     solo: z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() }).nullable().default(null),
+    /** Итоги ответов в этом вопросе по порядку (публичные данные). */
+    results: z.array(z.object({ playerId: ParticipantId, correct: z.boolean(), delta: z.int() })).default([]),
     step: Step,
   }),
   FinalPhase,
