@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PackSummary } from '../../shared/protocol/index.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 import { PackRepository } from './PackRepository.ts';
+
 
 const report: ImportReport = { sourceVersion: 5, stats: { rounds: 1, themes: 1, questions: 1, media: 2 }, warnings: [] };
 const summaryOf = (id: string): PackSummary => ({
@@ -43,6 +44,19 @@ async function saveSample(id = repo.newId()): Promise<string> {
 }
 
 describe('PackRepository', () => {
+  it('скрывает незавершённый импорт и очищает его после перезапуска', async () => {
+    const saved = await saveSample();
+    const id = repo.newId();
+    const partial = join(repo.root, id);
+    await mkdir(partial);
+    await writeFile(join(partial, 'summary.pending'), JSON.stringify(summaryOf(id)));
+    await writeFile(join(partial, 'media.json'), JSON.stringify({ 'Images/a.png': '0001.png' }));
+    expect(await repo.list()).toEqual([summaryOf(saved)]);
+    expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
+    await new PackRepository(repo.root).init();
+    expect(await readdir(repo.root)).toEqual([saved]);
+  });
+
   it('newId подходит под PackId', () => {
     expect(repo.newId()).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
   });

@@ -42,9 +42,20 @@ export type TimerView = z.infer<typeof TimerView>;
 export const BuzzView = z.object({ playerId: ParticipantId, lagMs: z.number().nonnegative() });
 export type BuzzView = z.infer<typeof BuzzView>;
 
+/** Элемент контента для зрителя: только текст. */
+export const TextContentItem = z.object({
+  kind: z.literal('text'),
+  text: z.string(),
+  placement: z.enum(['screen', 'replic']),
+});
+export type TextContentItem = z.infer<typeof TextContentItem>;
+
 /** Элемент контента для общего экрана: медиа с `url` для загрузки. */
 export const ScreenContentItem = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), text: z.string(), placement: z.enum(['screen', 'replic']) }),
+  TextContentItem.extend({
+    durationSec: z.number().nonnegative().optional(),
+    waitForFinish: z.boolean().optional(),
+  }),
   z.object({
     kind: z.enum(['image', 'audio', 'video', 'html']),
     src: z.string(),
@@ -55,14 +66,6 @@ export const ScreenContentItem = z.discriminatedUnion('kind', [
   }),
 ]);
 export type ScreenContentItem = z.infer<typeof ScreenContentItem>;
-
-/** Элемент контента для зрителя: только текст. */
-export const TextContentItem = z.object({
-  kind: z.literal('text'),
-  text: z.string(),
-  placement: z.enum(['screen', 'replic']),
-});
-export type TextContentItem = z.infer<typeof TextContentItem>;
 
 /** Вопрос с одним отвечающим: выигрыш и штраф. */
 export const SoloView = z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() });
@@ -535,14 +538,23 @@ function hostPhase(state: State): HostPhaseView {
 
 function withUrl(packId: string, items: readonly ContentItem[]): ScreenContentItem[] {
   return items.map((item) => {
-    if (item.kind === 'text') return { kind: 'text', text: item.text, placement: item.placement };
+    const duration = item.durationSec !== undefined ? { durationSec: item.durationSec } : {};
+    if (item.kind === 'text') {
+      return {
+        kind: 'text',
+        text: item.text,
+        placement: item.placement,
+        ...duration,
+        ...(item.waitForFinish !== undefined ? { waitForFinish: item.waitForFinish } : {}),
+      };
+    }
     return {
       kind: item.kind,
       src: item.src,
       url: mediaUrl(packId, item.src),
       placement: item.placement,
       waitForFinish: item.waitForFinish,
-      ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
+      ...duration,
     };
   });
 }
@@ -553,6 +565,13 @@ function textOnly(items: readonly ContentItem[]): TextContentItem[] {
 
 function texts(items: readonly ContentItem[]): string[] {
   return items.flatMap((item) => (item.kind === 'text' ? [item.text] : []));
+}
+
+/** Телефоны и зрители не получают события о завершении локального воспроизведения на общем экране. */
+function publicTextSource(items: readonly ContentItem[], reveal: boolean): readonly ContentItem[] {
+  if (reveal) return items;
+  const firstWait = items.findIndex((item) => item.kind !== 'html' && item.waitForFinish);
+  return firstWait === -1 ? items : items.slice(0, firstWait + 1);
 }
 
 function screenPhase(state: State): ScreenPhaseView {
@@ -577,14 +596,14 @@ function spectatorPhase(state: State): SpectatorPhaseView {
   const { phase } = state;
   if (phase.kind === 'final') {
     const { base, content, answers } = finalData(state, phase);
-    return { ...base, content: textOnly(content), answers };
+    return { ...base, content: textOnly(publicTextSource(content, phase.step.kind === 'reveal')), answers };
   }
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
   const reveal = phase.step.kind === 'reveal';
   return {
     ...questionBase(state, phase),
-    content: preparing(phase) ? [] : textOnly(question.content),
+    content: preparing(phase) ? [] : textOnly(publicTextSource(question.content, reveal)),
     answers: reveal ? [...question.answers] : null,
     answerContent: reveal ? textOnly(question.answerContent) : null,
   };
@@ -642,7 +661,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
       return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
       const { base, content, answers } = finalData(state, phase);
-      return { ...base, texts: texts(content), answers, myTurn: base.removerId === playerId,
+      return { ...base, texts: texts(publicTextSource(content, phase.step.kind === 'reveal')), answers, myTurn: base.removerId === playerId,
         me: { participant: phase.participants.includes(playerId), stake: phase.stakes[playerId] ?? null,
           answer: phase.answers[playerId] ?? null,
           maxStake: phase.stakeLimits[playerId] ?? Math.max(0, state.players.find(p => p.id === playerId)?.score ?? 0) } };
@@ -650,6 +669,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
     case 'question': {
       const { question } = questionOf(state, phase);
       const base = questionBase(state, phase);
+      const reveal = phase.step.kind === 'reveal';
       return {
         kind: 'question',
         round: base.round,
@@ -668,9 +688,9 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         secret: base.secret,
         auction: base.auction,
         controls: controlsFor(state, phase, question, playerId),
-        texts: preparing(phase) ? [] : texts(question.content),
+        texts: preparing(phase) ? [] : texts(publicTextSource(question.content, reveal)),
         button: playerButton(phase, playerId, now),
-        answers: phase.step.kind === 'reveal' ? [...question.answers] : null,
+        answers: reveal ? [...question.answers] : null,
       };
     }
   }

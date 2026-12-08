@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PlayerView } from '../../shared/game/index.ts';
+import type { HostView, PlayerView } from '../../shared/game/index.ts';
 import { useGameStore } from './store.ts';
 
 const view: PlayerView = {
@@ -12,7 +12,30 @@ const view: PlayerView = {
 };
 
 describe('store', () => {
-  beforeEach(() => useGameStore.setState({ player: null, removed: false }));
+  beforeEach(() => useGameStore.setState({ connected: false, host: null, hostReady: false, player: null, removed: false }));
+
+  it('пульт после разрыва ждёт новое view от возобновлённой сессии даже для того же пакета', () => {
+    const host: HostView = {
+      serverNow: 0,
+      code: 'ABCD',
+      players: [],
+      spectators: [],
+      pack: { id: 'pack1', name: 'Пакет' },
+      phase: { kind: 'lobby' },
+      canUndo: false,
+    };
+    const store = useGameStore.getState();
+    store.setConnected(true);
+    store.setHost(host);
+    expect(useGameStore.getState().hostReady).toBe(true);
+
+    store.setConnected(false);
+    store.setConnected(true);
+    expect(useGameStore.getState()).toMatchObject({ connected: true, host, hostReady: false });
+
+    store.setHost(host);
+    expect(useGameStore.getState().hostReady).toBe(true);
+  });
 
   it('clearRemoved не стирает view игрока, пришедший до ack входа', () => {
     useGameStore.getState().setPlayer(view);

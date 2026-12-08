@@ -1,5 +1,3 @@
-import type { ImportWarningCode } from '../../shared/protocol/index.ts';
-
 const KB = 1024;
 
 /** 1536 → «1,5 КБ». */
@@ -29,31 +27,6 @@ export function plural(n: number, forms: readonly [string, string, string]): str
   if (mod10 === 1) return forms[0];
   if (mod10 >= 2 && mod10 <= 4) return forms[1];
   return forms[2];
-}
-
-const WARNING_LABELS: Record<ImportWarningCode, string> = {
-  unknown_question_type: 'неизвестный тип вопроса',
-  unknown_round_type: 'неизвестный тип раунда',
-  unsupported_param: 'неподдерживаемый параметр',
-  missing_media: 'нет медиафайла',
-  external_media: 'внешняя ссылка на медиа',
-  unknown_content_type: 'неизвестный тип контента',
-  invalid_price: 'некорректная цена',
-  empty_question_removed: 'убран пустой вопрос',
-  empty_theme_removed: 'убрана пустая тема',
-  empty_round_removed: 'убран пустой раунд',
-  unsafe_media_path: 'небезопасный путь к медиа',
-};
-
-export function warningLabel(code: ImportWarningCode): string {
-  return WARNING_LABELS[code];
-}
-
-/** Сводка предупреждений по кодам, по убыванию числа. */
-export function summarizeWarnings(warnings: readonly { code: ImportWarningCode }[]): { code: ImportWarningCode; count: number }[] {
-  const counts = new Map<ImportWarningCode, number>();
-  for (const { code } of warnings) counts.set(code, (counts.get(code) ?? 0) + 1);
-  return [...counts].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count);
 }
 
 /** Код комнаты из ввода: латиница заглавными без пробелов. */

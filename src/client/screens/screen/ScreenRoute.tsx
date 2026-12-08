@@ -10,8 +10,8 @@ import { ScreenLobby } from './ScreenLobby';
 export function ScreenEntry() {
   const navigate = useNavigate();
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-8 p-8">
-      <h1 className="text-4xl font-semibold">Общий экран</h1>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 p-6">
+      <h1 className="text-center text-3xl font-semibold lg:text-5xl">Общий экран</h1>
       <CodeForm submitLabel="Открыть экран" onSubmit={(code) => void navigate(`/screen/${code}`)} />
     </main>
   );

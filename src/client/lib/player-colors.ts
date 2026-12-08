@@ -24,7 +24,7 @@ export const PLAYER_TEXT = [
   'text-player-8',
 ] as const;
 
-export const PLAYER_COLOR_NAMES = ['красный', 'оранжевый', 'жёлтый', 'зелёный', 'бирюзовый', 'синий', 'фиолетовый', 'розовый'] as const;
+export const PLAYER_COLOR_NAMES = ['коралловый', 'оранжевый', 'жёлтый', 'салатовый', 'бирюзовый', 'голубой', 'фиолетовый', 'розовый'] as const;
 
 function at<T>(list: readonly T[], color: number): T {
   return list[((color % list.length) + list.length) % list.length] as T;

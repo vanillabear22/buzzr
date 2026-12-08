@@ -19,11 +19,11 @@ describe('createCaller', () => {
 
   it('нет ответа за таймаут — timeout', async () => {
     const call = createCaller(() => Promise.reject(new Error('operation has timed out')));
-    await expect(call('packs:list', {})).rejects.toMatchObject({ code: 'timeout' });
+    await expect(call('host:packInfo', {})).rejects.toMatchObject({ code: 'timeout' });
   });
 
   it('describeError даёт русский текст', () => {
-    expect(describeError(new CallError('pack_in_use', ''))).toMatch(/Пакет выбран/);
+    expect(describeError(new CallError('no_pack', ''))).toMatch(/загрузите пакет/);
     expect(describeError(new Error('boom'))).toMatch(/Ошибка сервера/);
   });
 });

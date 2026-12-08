@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ describe('PackService', () => {
 
   it('SiqImportError пробрасывается, на диске ничего не остаётся', async () => {
     await expect(service.importSiq(new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(SiqImportError);
-    expect(await service.list()).toEqual([]);
+    expect(await readdir(join(dir, 'packs')).catch(() => [])).toEqual([]);
   });
 
   it('get возвращает проверенный Pack, null для неизвестного и невалидного id', async () => {
@@ -48,11 +48,14 @@ describe('PackService', () => {
     expect(await service.get('../x')).toBeNull();
   });
 
-  it('list сортирует по importedAt по убыванию', async () => {
-    const a = await service.importSiq(siq('A'));
-    await new Promise((r) => setTimeout(r, 5));
-    const b = await service.importSiq(siq('B'));
-    expect((await service.list()).map((s) => s.id)).toEqual([b.summary.id, a.summary.id]);
+  it('info возвращает сведения о структуре пакета без вопросов и ответов', async () => {
+    const { summary, report } = await service.importSiq(siq());
+    const info = await service.info(summary.id);
+    expect(info).toMatchObject({
+      summary, report, authors: [], tags: [],
+      rounds: [{ name: 'Р', kind: 'standard', themes: [{ name: 'Т', questions: 1 }] }],
+    });
+    expect(JSON.stringify(info)).not.toContain('Что?');
   });
 
   it('remove удаляет папку', async () => {
@@ -60,6 +63,15 @@ describe('PackService', () => {
     expect(await service.remove(summary.id)).toBe(true);
     expect(await service.remove(summary.id)).toBe(false);
     expect(await readdir(join(dir, 'packs'))).toEqual([]);
+  });
+
+  it('remove сохраняет файлы без сводки импорта Buzzr', async () => {
+    const root = join(dir, 'packs');
+    const unrelated = join(root, 'backup');
+    await mkdir(unrelated, { recursive: true });
+    await writeFile(join(unrelated, 'original.siq'), siq());
+    expect(await service.remove('backup')).toBe(false);
+    expect(await readdir(unrelated)).toEqual(['original.siq']);
   });
 
   it('resolveMedia: файл, неизвестный src, невалидный id', async () => {

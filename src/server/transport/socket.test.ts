@@ -21,22 +21,24 @@ const clients: ClientSocket[] = [];
 
 const saves: SaveStore = {
   save: () => Promise.resolve(),
-  loadAll: () => Promise.resolve([]),
+  loadAll: () => Promise.resolve({ active: [], expiredPackIds: [] }),
   remove: () => Promise.resolve(),
 };
+const packSummary = { id: 'p1', name: 'Пакет', rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5 as const, warnings: 0 };
+const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
 const packs: PackLibrary = {
-  list: () => Promise.resolve([]),
+  info: () => Promise.resolve({ summary: packSummary, report, authors: [], tags: [], rounds: [] }),
   get: (id) =>
     Promise.resolve(
       id === 'p1'
         ? {
-            summary: { id, name: 'Пакет', rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5 as const, warnings: 0 },
+            summary: packSummary,
             pack: samplePack(),
           }
         : null,
     ),
   remove: () => Promise.resolve(false),
-  importSiq: () => Promise.reject(new Error('not used')),
+  importSiq: () => Promise.resolve({ summary: packSummary, report }),
 };
 
 beforeEach(async () => {
@@ -105,7 +107,7 @@ describe('socket transport', () => {
       return ack.data['playerId'];
     });
     const hostAction = async (payload: unknown) => expect(await call(host, 'host:action', payload)).toMatchObject({ ok: true });
-    await call(host, 'host:selectPack', { packId: 'p1' });
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
     await hostAction({ type: 'start' });
     for (const playerId of ids) await hostAction({ type: 'adjustScore', playerId, score: 100 });
     await hostAction({ type: 'skipRound' });
@@ -142,7 +144,7 @@ describe('socket transport', () => {
         if (!ack.ok) throw new Error('join failed');
         players.set(String(ack.data['playerId']), phone);
       }
-      await call(host, 'host:selectPack', { packId: 'p1' });
+      await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
       await call(host, 'host:action', { type: 'start' });
       await call(host, 'host:action', { type: 'next' });
       await call(host, 'host:action', { type: 'pick', themeIndex: 0, questionIndex: 0 });
@@ -212,7 +214,7 @@ describe('socket transport', () => {
     expect(ack).toMatchObject({ ok: false, error: { code: 'invalid_payload' } });
   });
 
-  it('host:* и packs:* от не-хоста → forbidden', async () => {
+  it('host:* от не-хоста → forbidden', async () => {
     const host = await client();
     const created = await call(host, 'room:create', {});
     if (!created.ok) throw new Error('create failed');
@@ -220,14 +222,14 @@ describe('socket transport', () => {
     await call(phone, 'player:join', { code: created.data['code'], name: 'Аня' });
     for (const [event, payload] of [
       ['host:setAddress', { address: '192.168.1.5' }],
-      ['host:selectPack', { packId: 'p1' }],
+      ['host:packInfo', {}],
       ['host:removePlayer', { playerId: 'x' }],
-      ['packs:list', {}],
-      ['packs:delete', { packId: 'p1' }],
     ] as const) {
       expect(await call(phone, event, payload)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     }
-    expect(await call(host, 'packs:list', {})).toEqual({ ok: true, data: { packs: [] } });
+    expect(await call(host, 'host:packInfo', {})).toEqual({ ok: true, data: { pack: null } });
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
+    expect(await call(host, 'host:packInfo', {})).toMatchObject({ ok: true, data: { pack: { summary: packSummary } } });
   });
 
   it('удалённый игрок получает player:removed, его токен больше не работает', async () => {
@@ -271,7 +273,7 @@ describe('socket transport', () => {
     const message = 'Пульт ведущего открывается на компьютере, где запущена игра.';
     expect(await call(remote, 'room:create', {})).toMatchObject({ ok: false, error: { code: 'forbidden', message } });
     expect(await call(remote, 'host:resume', created.data)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(await call(remote, 'packs:list', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(remote, 'host:packInfo', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     // игроки и экраны с удалённых адресов работают
     expect(await call(remote, 'player:join', { code: created.data['code'], name: 'Аня' })).toMatchObject({ ok: true });
   });
@@ -310,7 +312,7 @@ describe('socket transport', () => {
 
     // ошибки правил идут ack-ошибкой с кодом
     expect(await call(host, 'host:action', { type: 'start' })).toMatchObject({ ok: false, error: { code: 'no_pack' } });
-    expect(await call(host, 'host:selectPack', { packId: 'p1' })).toEqual({ ok: true, data: {} });
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
     expect(await call(host, 'host:action', { type: 'start' })).toEqual({ ok: true, data: {} });
     expect(await call(host, 'host:action', { type: 'next' })).toEqual({ ok: true, data: {} });
 

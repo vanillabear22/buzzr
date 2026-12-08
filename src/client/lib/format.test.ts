@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildJoinUrl, formatBytes, normalizeCode, plural, resolveJoinUrl, summarizeWarnings } from './format.ts';
+import { buildJoinUrl, formatBytes, normalizeCode, plural, resolveJoinUrl } from './format.ts';
 
 describe('format', () => {
   it('formatBytes', () => {
@@ -17,14 +17,6 @@ describe('format', () => {
       'вопросов',
       'вопрос',
       'вопросов',
-    ]);
-  });
-
-  it('summarizeWarnings считает по кодам и сортирует по убыванию', () => {
-    const summary = summarizeWarnings([{ code: 'missing_media' }, { code: 'invalid_price' }, { code: 'missing_media' }]);
-    expect(summary).toEqual([
-      { code: 'missing_media', count: 2 },
-      { code: 'invalid_price', count: 1 },
     ]);
   });
 

@@ -43,5 +43,5 @@ app.addHook('preClose', () => {
   io.local.disconnectSockets(true);
 });
 
-await registerHttp(app, { packs, hostAuth: rooms, clientDir }, { allowRemoteHost });
+await registerHttp(app, { packs, hostPacks: rooms, clientDir }, { allowRemoteHost });
 await app.listen({ host: '0.0.0.0', port });

@@ -1,34 +1,63 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 import { layoutContent } from './layout.ts';
-import { AudioBlock, VisualBlock } from './Media.tsx';
+import { ImageBlock, PlaybackBlock } from './Media.tsx';
+import { contentSequence, readingTimeMs } from './sequence.ts';
 
-/**
- * Контент вопроса: текст (от 32 px), изображение, аудио, видео. Фоновое аудио играет без блока.
- */
-export function Content({ items, soundOn }: { items: readonly ScreenContentItem[]; soundOn: boolean }) {
-  const layout = layoutContent(items);
+type ContentProps = { items: readonly ScreenContentItem[]; soundOn: boolean };
+
+export function Content(props: ContentProps) {
+  // При обновлении счёта или таймера с сервера приходит новый массив с тем же контентом.
+  return <ContentPlayback key={JSON.stringify(props.items)} {...props} />;
+}
+
+function ContentPlayback({ items, soundOn }: ContentProps) {
+  const [start, setStart] = useState(0);
+  const { end, waitingIndex } = contentSequence(items, start);
+  const layout = layoutContent(items.slice(0, end), start);
+  const complete = useCallback(() => {
+    setStart((previous) => Math.max(previous, waitingIndex + 1));
+  }, [waitingIndex]);
+  const waitingItem = items[waitingIndex];
+  const readingMs = waitingItem?.kind === 'text' ? readingTimeMs(waitingItem) : null;
+
+  useEffect(() => {
+    if (readingMs === null) return;
+    const timer = window.setTimeout(complete, readingMs);
+    return () => window.clearTimeout(timer);
+  }, [readingMs, complete]);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center">
+    <div className="my-auto flex min-w-0 flex-col items-center gap-6 text-center">
       {layout.texts.map((text, i) => (
-        <p key={i} className="max-w-6xl text-5xl leading-snug font-semibold text-balance break-words">
+        <p key={i} className="max-w-6xl text-4xl leading-snug font-semibold text-balance wrap-anywhere md:text-5xl">
           {text}
         </p>
       ))}
       {layout.replics.map((text, i) => (
-        <p key={i} className="max-w-5xl text-3xl text-haze italic">
+        <p key={i} className="max-w-5xl text-4xl text-haze italic wrap-anywhere">
           {text}
         </p>
       ))}
-      {layout.visuals.map((item, i) => (
-        <VisualBlock key={`${item.url}-${i}`} item={item} soundOn={soundOn} />
+      {layout.visuals.map((item) => item.kind === 'image' ? (
+        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} />
+      ) : (
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} />
       ))}
-      {layout.audios.map((item, i) => (
-        <AudioBlock key={`${item.url}-${i}`} item={item} soundOn={soundOn} visible />
+      {layout.audios.map((item) => (
+        <PlaybackBlock
+          key={item.index}
+          item={item}
+          waiting={waitingIndex === item.index}
+          onComplete={complete}
+          soundOn={soundOn}
+          showAudioLabel={item.index >= start}
+        />
       ))}
-      {layout.backgroundAudios.map((item, i) => (
-        <AudioBlock key={`${item.url}-${i}`} item={item} soundOn={soundOn} visible={false} />
+      {layout.backgroundAudios.map((item) => (
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} />
       ))}
     </div>
   );
@@ -41,7 +70,7 @@ export function SoundButton({ onEnable }: { onEnable: () => void }) {
       type="button"
       autoFocus
       onClick={onEnable}
-      className="absolute top-6 right-6 z-30 flex items-center gap-3 rounded-2xl bg-paper px-6 py-4 text-2xl font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
+      className="z-30 flex items-center gap-3 self-center rounded-2xl bg-paper px-6 py-4 text-xl font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
     >
       <Volume2 className="size-8" aria-hidden="true" />
       Включить звук
@@ -67,39 +96,42 @@ export interface QuestionStageProps {
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
   const { answers } = props;
-  const needsSound = layoutContent(props.content).hasSound || layoutContent(props.answerContent ?? []).hasSound;
+  const displayedItems = answers ? props.answerContent ?? [] : props.content;
+  const needsSound = layoutContent(displayedItems).hasSound;
   return (
     <motion.section
       layoutId={reduced ? undefined : props.layoutId}
       transition={{ duration: 0.3 }}
-      className="relative m-6 flex min-h-0 flex-1 flex-col gap-6 overflow-hidden rounded-3xl bg-stage p-10"
+      className="relative m-3 flex min-h-0 flex-1 flex-col gap-4 self-stretch overflow-hidden rounded-3xl bg-stage p-4 md:m-6 md:gap-6 md:p-10 [@media(max-height:600px)]:m-2 [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:p-3"
     >
-      <header className="flex items-baseline justify-between gap-6">
-        <h1 className="text-4xl font-bold text-haze">{props.themeName}</h1>
-        <p className="text-6xl font-black tabular-nums">{props.price}</p>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 font-title">
+        <h1 className="min-w-0 text-2xl font-bold wrap-anywhere text-haze md:text-4xl [@media(max-height:600px)]:text-2xl">{props.themeName}</h1>
+        <p className="text-3xl font-black tabular-nums md:text-6xl [@media(max-height:600px)]:text-3xl">{props.price}</p>
       </header>
 
-      {!answers && <Content items={props.content} soundOn={props.soundOn} />}
-
-      {answers && (
-        <motion.div
-          initial={reduced ? false : { opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.25 }}
-          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 text-center"
-        >
-          <p className="text-3xl text-haze">Правильный ответ</p>
-          {answers.map((answer, i) => (
-            <p key={i} className="max-w-6xl text-7xl leading-tight font-black text-balance break-words">
-              {answer}
-            </p>
-          ))}
-          {props.answerContent && props.answerContent.length > 0 && <Content items={props.answerContent} soundOn={props.soundOn} />}
-        </motion.div>
-      )}
+      {needsSound && !props.soundOn && <SoundButton onEnable={props.onEnableSound} />}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {answers ? (
+          <motion.div
+            initial={reduced ? false : { opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.25 }}
+            className="my-auto flex flex-col items-center gap-6 text-center"
+          >
+            <p className="text-3xl text-haze">Правильный ответ</p>
+            {answers.map((answer, i) => (
+              <p key={i} className="max-w-6xl text-4xl leading-tight font-black text-balance wrap-anywhere md:text-7xl">
+                {answer}
+              </p>
+            ))}
+            {displayedItems.length > 0 && <Content items={displayedItems} soundOn={props.soundOn} />}
+          </motion.div>
+        ) : (
+          <Content key={props.layoutId} items={displayedItems} soundOn={props.soundOn} />
+        )}
+      </div>
 
       {props.children}
-      {needsSound && !props.soundOn && <SoundButton onEnable={props.onEnableSound} />}
     </motion.section>
   );
 }

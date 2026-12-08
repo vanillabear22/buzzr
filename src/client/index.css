@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/onest/wght.css";
+@import "@fontsource-variable/unbounded/wght.css";
+@import "@fontsource-variable/martian-mono/wght.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -10,15 +13,18 @@
   --color-haze: #8e89b3;
   --color-paper: #f3f1fa;
 
-  /* Временные цвета игроков, финальная палитра подбирается на этапе 5 */
-  --color-player-1: #ff5d73;
-  --color-player-2: #ff9f43;
-  --color-player-3: #ffd23f;
-  --color-player-4: #5ee07a;
-  --color-player-5: #2ed3c6;
-  --color-player-6: #4da3ff;
-  --color-player-7: #a78bfa;
-  --color-player-8: #ff7ad9;
+  --color-player-1: #eba4ac;
+  --color-player-2: #f55f0f;
+  --color-player-3: #e0db43;
+  --color-player-4: #e0ffb3;
+  --color-player-5: #98f0f5;
+  --color-player-6: #8abbff;
+  --color-player-7: #947feb;
+  --color-player-8: #c2789e;
+
+  --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Unbounded Variable", var(--font-sans);
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
 }
 
 /* Тёмная тема единственная: переменные shadcn заданы в :root и связаны с палитрой */

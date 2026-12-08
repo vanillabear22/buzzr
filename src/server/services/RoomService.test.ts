@@ -30,13 +30,14 @@ class FakeBroadcaster implements Broadcaster {
 
 class FakeSaves implements SaveStore {
   data = new Map<string, RoomSave>();
+  expiredPackIds: string[] = [];
   fail = false;
   save = (code: RoomCode, data: RoomSave) => {
     if (this.fail) return Promise.reject(new Error('disk'));
     this.data.set(code, structuredClone(data));
     return Promise.resolve();
   };
-  loadAll = () => Promise.resolve([...this.data.values()]);
+  loadAll = () => Promise.resolve({ active: [...this.data.values()], expiredPackIds: this.expiredPackIds });
   remove = (code: RoomCode) => {
     this.data.delete(code);
     return Promise.resolve();
@@ -49,15 +50,20 @@ function summary(id: string): PackSummary {
 
 function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
   const removed: string[] = [];
+  const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
   return {
     removed,
-    list: () => Promise.resolve(ids.map(summary)),
+    info: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), report, authors: [], tags: [], rounds: [] } : null),
     get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack() } : null),
     remove: (id) => {
       removed.push(id);
       return Promise.resolve(ids.includes(id));
     },
-    importSiq: () => Promise.reject(new Error('not used')),
+    importSiq: (bytes) => {
+      const id = `p${bytes[0]}`;
+      if (!ids.includes(id)) return Promise.reject(new Error('invalid package'));
+      return Promise.resolve({ summary: summary(id), report });
+    },
   };
 }
 
@@ -237,23 +243,36 @@ describe('RoomService', () => {
     expect(() => rooms.setAddress(code, '1.2.3.4')).toThrowError(expect.objectContaining({ code: 'not_found' }));
   });
 
-  it('selectPack берёт пакет из библиотеки; неизвестный → not_found', async () => {
-    const { rooms, broadcaster } = setup();
-    const { code } = rooms.createRoom();
-    await rooms.selectPack(code, 'p1');
+  it('загрузка выбирает пакет для комнаты, ошибка импорта сохраняет прежний', async () => {
+    const { rooms, broadcaster, packs } = setup();
+    const { code, hostToken } = rooms.createRoom();
+    expect(await rooms.packInfo(code)).toBeNull();
+    await rooms.replacePack(hostToken, Uint8Array.of(1));
     expect(broadcaster.screens.at(-1)?.pack).toEqual({ id: 'p1', name: 'Пакет p1' });
-    await expect(rooms.selectPack(code, 'nope')).rejects.toSatisfy((e) => codeOf(e) === 'not_found');
+    await expect(rooms.replacePack(hostToken, Uint8Array.of(0))).rejects.toThrow('invalid package');
+    expect(await rooms.packInfo(code)).toMatchObject({ summary: { id: 'p1' } });
+    await rooms.replacePack(hostToken, Uint8Array.of(2));
+    expect(await rooms.packInfo(code)).toMatchObject({ summary: { id: 'p2' } });
+    expect(packs.removed).toEqual(['p1']);
   });
 
-  it('пакет в комнате без подключённого ведущего не блокирует удаление', async () => {
-    const { rooms } = setup();
-    const { code, hostToken } = rooms.createRoom();
-    await rooms.selectPack(code, 'p1');
-    rooms.disconnect({ code, role: 'host' });
-    await expect(rooms.deletePack('p1')).resolves.toBeUndefined();
-    rooms.resumeHost(code, hostToken);
-    await rooms.selectPack(code, 'p1');
-    await expect(rooms.deletePack('p1')).rejects.toSatisfy((e) => codeOf(e) === 'pack_in_use');
+  it('замена не удаляет пакет другой сохранённой комнаты', async () => {
+    const { rooms, packs, saves } = setup();
+    saves.data.set('ABCD', { state: { ...createLobby('ABCD'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h1', playerTokens: {} });
+    saves.data.set('BCDE', { state: { ...createLobby('BCDE'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h2', playerTokens: {} });
+    await rooms.restore();
+    await rooms.replacePack('h1', Uint8Array.of(2));
+    expect(await rooms.packInfo('BCDE')).toMatchObject({ summary: { id: 'p1' } });
+    expect(packs.removed).toEqual([]);
+  });
+
+  it('restore очищает пакеты истёкших комнат, кроме пакетов в живых комнатах', async () => {
+    const { rooms, packs, saves } = setup();
+    saves.data.set('ABCD', { state: { ...createLobby('ABCD'), pack: { id: 'p1', name: 'Пакет p1' } }, hostToken: 'h1', playerTokens: {} });
+    saves.expiredPackIds = ['p1', 'p2'];
+    await rooms.restore();
+    expect(await rooms.packInfo('ABCD')).toMatchObject({ summary: { id: 'p1' } });
+    expect(packs.removed).toEqual(['p2']);
   });
 
   it('playerToken возвращает токен игрока', () => {
@@ -263,15 +282,43 @@ describe('RoomService', () => {
     expect(rooms.playerToken(code, playerId)).toBe(token);
   });
 
-  it('deletePack выбранного пакета → pack_in_use, свободного удаляет', async () => {
-    const { rooms, packs } = setup();
-    const { code } = rooms.createRoom();
-    await rooms.selectPack(code, 'p1');
-    await expect(rooms.deletePack('p1')).rejects.toSatisfy((e) => codeOf(e) === 'pack_in_use');
-    expect(packs.removed).toEqual([]);
-    await rooms.deletePack('p2');
+  it.each([null, 'p1'])('ошибка записи сохраняет %s после перезапуска и не публикует новый пакет', async (previous) => {
+    const { rooms, packs, saves, broadcaster, build } = setup();
+    const { code, hostToken } = rooms.createRoom();
+    if (previous) await rooms.replacePack(hostToken, Uint8Array.of(1));
+    await flush();
+    broadcaster.clear();
+    saves.fail = true;
+    await expect(rooms.replacePack(hostToken, Uint8Array.of(2))).rejects.toThrow('disk');
+    expect(rooms.hostView(code).pack?.id ?? null).toBe(previous);
+    expect(broadcaster.host).toEqual([]);
     expect(packs.removed).toEqual(['p2']);
-    await expect(rooms.deletePack('zzz')).rejects.toSatisfy((e) => codeOf(e) === 'not_found');
+
+    const restored = build();
+    await restored.restore();
+    expect(restored.hostView(code).pack?.id ?? null).toBe(previous);
+  });
+
+  it('действия во время записи смены пакета применяются и записываются с новым пакетом', async () => {
+    const { rooms, saves, broadcaster } = setup();
+    const { code, hostToken } = rooms.createRoom();
+    await rooms.replacePack(hostToken, Uint8Array.of(1));
+    const leaving = rooms.joinPlayer(code, 'Боря');
+    const save = saves.save;
+    saves.save = async (target, data) => {
+      if (data.state.pack?.id === 'p2') {
+        saves.save = save;
+        rooms.joinPlayer(code, 'Аня');
+        rooms.disconnect({ code, role: 'player', id: leaving.playerId });
+        expect(broadcaster.host.at(-1)?.pack?.id).toBe('p1');
+      }
+      await save(target, data);
+    };
+    await rooms.replacePack(hostToken, Uint8Array.of(2));
+    await flush();
+    const players = [{ name: 'Боря', connected: false }, { name: 'Аня', connected: true }];
+    expect(rooms.hostView(code)).toMatchObject({ pack: { id: 'p2' }, players });
+    expect(saves.data.get(code)?.state).toMatchObject({ pack: { id: 'p2' }, players });
   });
 
   it('сохраняет состояние с токенами и переживает ошибку записи', async () => {
@@ -316,11 +363,11 @@ describe('RoomService', () => {
   describe('игра', () => {
     async function inGame(env = setup(), players = 2) {
       const { rooms } = env;
-      const { code } = rooms.createRoom();
-      await rooms.selectPack(code, 'p1');
+      const { code, hostToken } = rooms.createRoom();
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
       const ids = Array.from({ length: players }, (_, i) => rooms.joinPlayer(code, `Игрок${i + 1}`).playerId);
       await rooms.hostAction(code, { type: 'start' });
-      return { ...env, code, ids };
+      return { ...env, code, hostToken, ids };
     }
 
     async function openQuestion(env: Awaited<ReturnType<typeof inGame>>) {
@@ -337,10 +384,10 @@ describe('RoomService', () => {
 
     it('start грузит пакет и запускает игру; нет пакета → no_pack, пакет пропал → not_found', async () => {
       const env = setup();
-      const { code } = env.rooms.createRoom();
+      const { code, hostToken } = env.rooms.createRoom();
       env.rooms.joinPlayer(code, 'Аня');
       await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'no_pack');
-      await env.rooms.selectPack(code, 'p1');
+      await env.rooms.replacePack(hostToken, Uint8Array.of(1));
       env.packs.get = () => Promise.resolve(null);
       await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'not_found');
       const ok = await inGame();
@@ -430,23 +477,22 @@ describe('RoomService', () => {
       expect(env.logger.error).toHaveBeenCalled();
     });
 
-    it('deletePack: игра идёт → pack_in_use даже при отключённом ведущем', async () => {
+    it('загрузка вне лобби отклоняется', async () => {
       const env = await inGame();
-      env.rooms.disconnect({ code: env.code, role: 'host' });
-      await expect(env.rooms.deletePack('p1')).rejects.toSatisfy((e) => codeOf(e) === 'pack_in_use');
+      await expect(env.rooms.replacePack(env.hostToken, Uint8Array.of(2))).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
       expect(env.packs.removed).toEqual([]);
     });
 
     it('start: пакет сменился во время загрузки → ошибка, игра не стартует', async () => {
       const env = setup();
-      const { code } = env.rooms.createRoom();
+      const { code, hostToken } = env.rooms.createRoom();
       env.rooms.joinPlayer(code, 'Аня');
-      await env.rooms.selectPack(code, 'p1');
+      await env.rooms.replacePack(hostToken, Uint8Array.of(1));
       const get = env.packs.get;
       env.packs.get = async (id) => {
         const found = await get(id);
         env.packs.get = get;
-        await env.rooms.selectPack(code, 'p2');
+        await env.rooms.replacePack(hostToken, Uint8Array.of(2));
         return found;
       };
       await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
@@ -468,13 +514,21 @@ describe('RoomService', () => {
       expect(rooms.hostView(code).phase.kind).toBe('roundIntro');
     });
 
-    it('deletePack: завершённая игра не блокирует удаление', async () => {
-      const env = await inGame();
-      await env.rooms.hostAction(env.code, { type: 'skipRound' });
-      await env.rooms.hostAction(env.code, { type: 'skipRound' });
-      expect(env.rooms.hostView(env.code).phase.kind).toBe('finished');
-      env.rooms.disconnect({ code: env.code, role: 'host' });
-      await expect(env.rooms.deletePack('p1')).resolves.toBeUndefined();
+    it('во время замены блокируются повторная загрузка и запуск игры', async () => {
+      const { rooms, packs } = setup();
+      const { code, hostToken } = rooms.createRoom();
+      rooms.joinPlayer(code, 'Аня');
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      const importSiq = packs.importSiq;
+      packs.importSiq = async (bytes) => {
+        await expect(rooms.replacePack(hostToken, bytes)).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
+        await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
+        return importSiq(bytes);
+      };
+      await rooms.replacePack(hostToken, Uint8Array.of(2));
+      await rooms.hostAction(code, { type: 'start' });
+      expect(rooms.hostView(code)).toMatchObject({ phase: { kind: 'roundIntro' }, pack: { id: 'p2' } });
+      expect(packs.removed).toEqual(['p1']);
     });
 
     it('restore: открытые кнопки отсчитываются заново от момента перезапуска', async () => {

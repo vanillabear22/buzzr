@@ -1,6 +1,7 @@
+import { mediaUrl } from '../../shared/game/index.ts';
 import { Pack } from '../../shared/pack/index.ts';
-import { PackId, type PackSummary } from '../../shared/protocol/index.ts';
-import { importSiq, type ImportReport } from '../../shared/siq/index.ts';
+import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
+import { importSiq } from '../../shared/siq/index.ts';
 import { PackRepository } from '../storage/PackRepository.ts';
 import type { PackLibrary } from './ports.ts';
 
@@ -12,11 +13,6 @@ export class PackService implements PackLibrary {
     return this.repo.init();
   }
 
-  async list(): Promise<PackSummary[]> {
-    const all = await this.repo.list();
-    return all.sort((a, b) => (a.importedAt < b.importedAt ? 1 : a.importedAt > b.importedAt ? -1 : 0));
-  }
-
   async get(id: string): Promise<{ summary: PackSummary; pack: Pack } | null> {
     if (!PackId.safeParse(id).success) return null;
     const summary = await this.repo.readSummary(id);
@@ -25,8 +21,46 @@ export class PackService implements PackLibrary {
     return pack.success ? { summary, pack: pack.data } : null;
   }
 
+  async info(id: string): Promise<PackInfo | null> {
+    const stored = await this.get(id);
+    if (!stored) return null;
+    const { summary, pack } = stored;
+    const { authors, tags, comment, date, language, publisher, difficulty, restriction, logo, rounds } = pack;
+    const parsed = ImportReport.safeParse(await this.repo.readReport(id));
+    const report = parsed.success ? parsed.data : {
+      sourceVersion: summary.sourceVersion,
+      stats: {
+        rounds: summary.rounds,
+        themes: rounds.reduce((count, round) => count + round.themes.length, 0),
+        questions: summary.questions,
+        media: summary.mediaCount,
+      },
+      warnings: [],
+    };
+
+    return {
+      summary,
+      report,
+      authors,
+      tags,
+      comment,
+      date,
+      language,
+      publisher,
+      difficulty,
+      restriction,
+      ...(logo ? { logoUrl: mediaUrl(id, logo) } : {}),
+      rounds: rounds.map(({ themes, ...round }) => ({
+        ...round,
+        themes: themes.map(({ questions, ...theme }) => ({ ...theme, questions: questions.length })),
+      })),
+    };
+  }
+
   async remove(id: string): Promise<boolean> {
     if (!PackId.safeParse(id).success) return false;
+    // Удаляем только проверенный импорт Buzzr, даже если автосохранение ссылается на другую папку.
+    if ((await this.repo.readSummary(id))?.id !== id) return false;
     return this.repo.remove(id);
   }
 

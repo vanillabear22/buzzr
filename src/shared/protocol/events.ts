@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { FINAL_ANSWER_MAX_LENGTH, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
-import { PackId, PackSummary } from './http.ts';
+import { PackInfo } from './http.ts';
 
 /** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
 export const RoomCodeInput = z
@@ -81,7 +81,7 @@ export type HostAddresses = z.infer<typeof HostAddresses>;
 /**
  * Реестр событий клиент → сервер: схема payload и схема данных ack (`data` в `{ ok: true, data }`).
  * Единственный источник для ClientToServerEvents, `handle()` и клиента.
- * Права: `host:*`, `packs:*` — только сокет, прошедший `room:create` или `host:resume`.
+ * Права: `host:*` — только сокет, прошедший `room:create` или `host:resume`.
  * После успешных join/resume сервер сам шлёт сокету его view.
  */
 export const clientEvents = {
@@ -106,14 +106,9 @@ export const clientEvents = {
     ack: z.object({ spectatorId: Id }),
   },
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
-  /** Пакет должен быть в библиотеке, иначе `not_found`. */
-  'host:selectPack': { payload: z.object({ packId: PackId }), ack: Empty },
+  'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
   /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
   'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
-  /** Библиотека глобальная, не привязана к комнате; доступна любому хост-сокету. */
-  'packs:list': { payload: Empty, ack: z.object({ packs: z.array(PackSummary) }) },
-  /** Удаление пакета, выбранного в активной комнате → `pack_in_use`. */
-  'packs:delete': { payload: z.object({ packId: PackId }), ack: Empty },
   /** Действие ведущего в игре (только хост). */
   'host:action': { payload: HostIntent, ack: Empty },
   /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */

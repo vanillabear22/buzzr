@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { ContentItem } from '../pack/index.ts';
 import { FALSE_START_PENALTY_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
-import { inQuestion, opened, run, started } from './testing.ts';
+import { inQuestion, lobbyWith, opened, run, samplePack, started } from './testing.ts';
 import { HostView, PlayerView, ScreenView, SpectatorView, mediaUrl } from './views.ts';
 import { toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
 
@@ -91,6 +92,58 @@ describe('views в лобби', () => {
 });
 
 describe('views в игре', () => {
+  const firstText = { kind: 'text', text: 'Условие', placement: 'screen' } as const;
+  const laterText = { kind: 'text', text: 'Отложенная подсказка', placement: 'replic' } as const;
+
+  function expectPublicText(state: State, expected: readonly (typeof firstText | typeof laterText)[]) {
+    const spectator = SpectatorView.parse(toSpectatorView(state, NOW));
+    const player = PlayerView.parse(toPlayerView(state, 'p1', NOW));
+    expect(spectator.phase).toMatchObject({ content: expected });
+    expect(player.phase).toMatchObject({ texts: expected.map(item => item.text) });
+  }
+
+  it('отложенный текст вопроса появляется у зрителя и игрока только на раскрытии', () => {
+    const pack = samplePack();
+    const first = pack.rounds[0]!.themes[0]!.questions[0]!;
+    const stagedContent: ContentItem[] = [
+      { kind: 'html', src: 'Html/skip.html', placement: 'screen', waitForFinish: true },
+      firstText,
+      { kind: 'audio', src: 'Audio/hint.mp3', placement: 'background', waitForFinish: true },
+      laterText,
+    ];
+    first.content = stagedContent;
+    const reading = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+
+    expectPublicText(reading, [firstText]);
+    expect(toHostView(reading, NOW).phase).toMatchObject({ content: stagedContent });
+    expect(toScreenView(reading, NOW).phase).toMatchObject({ content: stagedContent });
+    const open = run(reading, { type: 'openButtons', at: 3 });
+    expectPublicText(open, [firstText]);
+    expectPublicText(run(open, { type: 'reveal', at: 4 }), [firstText, laterText]);
+  });
+
+  it('финал скрывает отложенную подсказку на шагах ответа и проверки', () => {
+    const pack = samplePack();
+    const first = pack.rounds[0]!.themes[0]!.questions[0]!;
+    pack.rounds[0]!.themes = [{ name: 'Пробный вопрос', questions: [first] }];
+    const final = pack.rounds[1]!.themes[0]!.questions[0]!;
+    const stagedContent: ContentItem[] = [{ ...firstText, durationSec: 2, waitForFinish: true }, laterText];
+    final.content = stagedContent;
+    const stake = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'adjustScore', at: 1, playerId: 'p1', score: 100 }, { type: 'next', at: 2 },
+      { type: 'pick', at: 3, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 4 }, { type: 'next', at: 5 });
+    expectPublicText(stake, []);
+    const answer = run(stake, { type: 'finalStake', at: 6, playerId: 'p1', amount: 10 });
+    expectPublicText(answer, [firstText]);
+    expect(toScreenView(answer, NOW).phase).toMatchObject({ content: stagedContent });
+    expect(toHostView(answer, NOW).phase).toMatchObject({ content: stagedContent });
+    const judge = run(answer, { type: 'finalAnswer', at: 7, playerId: 'p1', text: 'Ответ' });
+    expectPublicText(judge, [firstText]);
+    const reveal = run(judge, { type: 'finalJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
+    expectPublicText(reveal, [firstText, laterText]);
+  });
+
   it('roundIntro и board: раунд, табло, ход; у игрока myTurn', () => {
     const intro = toScreenView(started(), NOW);
     expect(ScreenView.parse(intro)).toEqual(intro);
@@ -154,6 +207,26 @@ describe('views в игре', () => {
     expect(json).toContain('пояснение');
     expect(json).toContain('/media/pk/Audio/a.mp3');
     for (const secret of ['СЕКРЕТНЫЙ', 'ИСТОЧНИК', 'не так']) expect(json).not.toContain(secret);
+  });
+
+  it('параметры показа текста получает общий экран, а зритель и игрок получают только текст', () => {
+    const pack = samplePack();
+    const question = pack.rounds[0]!.themes[0]!.questions[0]!;
+    const item = { kind: 'text', text: 'Подсказка', placement: 'replic', durationSec: 2, waitForFinish: false } as const;
+    question.content = [item];
+    const state = run(
+      lobbyWith(2),
+      { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'next', at: 1 },
+      { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 },
+    );
+
+    const screen = toScreenView(state, NOW);
+    expect(ScreenView.parse(screen).phase).toMatchObject({ content: [item] });
+    expect(toSpectatorView(state, NOW).phase).toMatchObject({ content: [{ kind: 'text', text: 'Подсказка', placement: 'replic' }] });
+    expect(JSON.stringify(toSpectatorView(state, NOW))).not.toMatch(/durationSec|waitForFinish/);
+    expect(toPlayerView(state, 'p1', NOW)?.phase).toMatchObject({ texts: ['Подсказка'] });
+    expect(JSON.stringify(toPlayerView(state, 'p1', NOW))).not.toMatch(/durationSec|waitForFinish/);
   });
 
   it('зритель: медиа вырезаны, ответы только на reveal', () => {

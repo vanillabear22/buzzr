@@ -242,8 +242,15 @@ function parseScenario(
       continue;
     }
 
+    const rawTime = attr(atom, 'time');
+    const duration = parseDuration(rawTime);
+    const playback = {
+      ...(duration !== undefined && duration > 0 ? { durationSec: duration } : {}),
+      waitForFinish: parseInteger(rawTime) !== -1,
+    };
+
     if (type === 'text' || type === 'say' || type === 'oral') {
-      if (value) target.push({ kind: 'text', text: value, placement: type === 'text' ? 'screen' : 'replic' });
+      if (value) target.push({ kind: 'text', text: value, placement: type === 'text' ? 'screen' : 'replic', ...playback });
       continue;
     }
 
@@ -260,15 +267,11 @@ function parseScenario(
     const src = ctx.resolveMedia(kind, value.slice(1), location);
     if (src === null) continue;
 
-    const rawTime = attr(atom, 'time');
-    const duration = parseDuration(rawTime);
-    const noWait = parseInteger(rawTime) === -1;
     target.push({
       kind,
       src,
       placement: kind === 'audio' ? 'background' : 'screen',
-      ...(duration !== undefined && duration > 0 ? { durationSec: duration } : {}),
-      waitForFinish: !noWait,
+      ...playback,
     });
   }
 

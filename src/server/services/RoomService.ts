@@ -19,9 +19,9 @@ import {
   type SpectatorView,
   type State,
 } from '../../shared/game/index.ts';
-import { AppError, type Address, type HostAddresses, type HostIntent, type PackSummary } from '../../shared/protocol/index.ts';
+import { AppError, type Address, type HostAddresses, type HostIntent, type PackInfo, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
-import type { Broadcaster, HostAuth, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
+import type { Broadcaster, HostPackUpload, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player' | 'spectator';
 
@@ -80,25 +80,26 @@ interface Room {
   selected: string;
   /** Число открытых сокетов игрока/зрителя; `connected: false` при 0. */
   connections: Map<string, number>;
-  /** Число открытых сокетов ведущего; комната без ведущего считается брошенной. */
-  hostConnections: number;
   /** Идущая запись; пока она не закончилась, новые состояния копятся в `pendingSave` (остаётся самое свежее). */
   writing: Promise<void> | null;
   pendingSave: RoomSave | null;
+  savedPackId: string | null;
+  importingPack: boolean;
   /** Таймер `nextDeadline` → действие `timeout`. */
   deadlineTimer: unknown;
   /** Таймер переразсылки views, когда у фальстартера кончается штраф. */
   penaltyTimer: unknown;
 }
 
-export class RoomService implements HostAuth {
+export class RoomService implements HostPackUpload {
   private readonly rooms = new Map<RoomCode, Room>();
 
   constructor(private readonly deps: RoomServiceDeps) {}
 
   /** Загружает сохранения; все участники считаются отключёнными, токены сохраняются. */
   async restore(): Promise<void> {
-    for (const save of await this.deps.saves.loadAll()) {
+    const { active, expiredPackIds } = await this.deps.saves.loadAll();
+    for (const save of active) {
       const { state } = save;
       if (this.rooms.has(state.code)) continue;
       const addresses = this.deps.addresses();
@@ -118,22 +119,21 @@ export class RoomService implements HostAuth {
         addresses,
         selected: addresses[0]?.address ?? 'localhost',
         connections: new Map(),
-        hostConnections: 0,
         writing: null,
         pendingSave: null,
+        savedPackId: state.pack?.id ?? null,
+        importingPack: false,
         deadlineTimer: null,
         penaltyTimer: null,
       });
       const room = this.rooms.get(state.code);
       if (room) this.reschedule(room);
     }
+    for (const packId of expiredPackIds) await this.removeUnusedPack(packId);
   }
 
   isHostToken(token: string): boolean {
-    for (const room of this.rooms.values()) {
-      if (safeEqual(room.hostToken, token)) return true;
-    }
-    return false;
+    return this.roomByHostToken(token) !== undefined;
   }
 
   createRoom(): { code: RoomCode; hostToken: string } {
@@ -146,9 +146,10 @@ export class RoomService implements HostAuth {
       addresses,
       selected: addresses[0]?.address ?? 'localhost',
       connections: new Map(),
-      hostConnections: 1,
       writing: null,
       pendingSave: null,
+      savedPackId: null,
+      importingPack: false,
       deadlineTimer: null,
       penaltyTimer: null,
     };
@@ -160,7 +161,6 @@ export class RoomService implements HostAuth {
   resumeHost(code: RoomCode, hostToken: string): void {
     const room = this.requireRoom(code);
     if (!safeEqual(room.hostToken, hostToken)) throw notFound();
-    room.hostConnections++;
     const addresses = this.deps.addresses();
     room.addresses = addresses;
     if (!addresses.some((item) => item.address === room.selected)) {
@@ -220,12 +220,33 @@ export class RoomService implements HostAuth {
     this.deps.broadcaster.notifyPlayerRemoved(code, playerId);
   }
 
-  async selectPack(code: RoomCode, packId: string): Promise<void> {
+  async packInfo(code: RoomCode): Promise<PackInfo | null> {
     const room = this.requireRoom(code);
-    const found = await this.deps.packs.get(packId);
-    if (!found) throw new AppError('not_found', 'Пакет не найден.');
-    this.run(room, { type: 'selectPack', at: this.deps.now(), pack: { id: found.summary.id, name: found.summary.name } });
-    this.publish(room);
+    return room.state.pack ? this.deps.packs.info(room.state.pack.id) : null;
+  }
+
+  async replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse> {
+    const room = this.roomByHostToken(token);
+    if (!room) throw new AppError('forbidden', 'Загружать пакеты может только ведущий.');
+    if (room.state.phase.kind !== 'lobby') throw new AppError('not_in_lobby', 'Пакет можно заменить только в лобби.');
+    if (room.importingPack) throw new AppError('wrong_phase', 'Дождитесь окончания загрузки пакета.');
+
+    room.importingPack = true;
+    const previous = room.state.pack?.id;
+    try {
+      const { summary, report } = await this.deps.packs.importSiq(bytes);
+      try {
+        await this.savePackSelection(room, { id: summary.id, name: summary.name });
+      } catch (error) {
+        await this.removeUnusedPack(summary.id);
+        throw error;
+      }
+      this.broadcast(room);
+      if (previous && previous !== summary.id) await this.removeUnusedPack(previous);
+      return { pack: summary, report };
+    } finally {
+      room.importingPack = false;
+    }
   }
 
   /** Действие ведущего. `start` подгружает пакет из библиотеки. */
@@ -234,11 +255,14 @@ export class RoomService implements HostAuth {
     const at = this.deps.now();
     switch (intent.type) {
       case 'start': {
+        if (room.importingPack) throw new AppError('wrong_phase', 'Дождитесь окончания загрузки пакета.');
         const ref = room.state.pack;
         if (!ref) throw new AppError('no_pack', 'Сначала выберите пакет.');
         const found = await this.deps.packs.get(ref.id);
         if (!found) throw new AppError('not_found', 'Пакет не найден.');
-        if (room.state.pack?.id !== ref.id) throw new AppError('wrong_phase', 'Пакет изменился, попробуйте начать игру ещё раз.');
+        if (room.importingPack || room.state.pack?.id !== ref.id) {
+          throw new AppError('wrong_phase', 'Пакет загружается или изменился, попробуйте начать игру ещё раз.');
+        }
         this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, random: this.deps.random.fraction() });
         return;
       }
@@ -282,32 +306,28 @@ export class RoomService implements HostAuth {
     this.deps.broadcaster.sendJoinUrlToScreens(code, addresses.joinUrl);
   }
 
-  listPacks(): Promise<PackSummary[]> {
-    return this.deps.packs.list();
+  private roomByHostToken(token: string): Room | undefined {
+    for (const room of this.rooms.values()) {
+      if (safeEqual(room.hostToken, token)) return room;
+    }
+    return undefined;
   }
 
-  async deletePack(packId: string): Promise<void> {
+  private async removeUnusedPack(packId: string): Promise<void> {
     for (const room of this.rooms.values()) {
-      if (room.state.pack?.id !== packId) continue;
-      // игра идёт — пакет нужен независимо от подключения ведущего; в лобби брошенная комната не блокирует
-      const { kind } = room.state.phase;
-      // у завершённой игры текст пакета уже в game.pack
-      if (kind === 'finished') continue;
-      if (kind !== 'lobby' || room.hostConnections > 0) {
-        throw new AppError('pack_in_use', 'Пакет выбран в активной комнате, удалить его нельзя.');
-      }
+      if (room.state.pack?.id === packId || room.savedPackId === packId) return;
     }
-    if (!(await this.deps.packs.remove(packId))) throw new AppError('not_found', 'Пакет не найден.');
+    try {
+      await this.deps.packs.remove(packId);
+    } catch (error) {
+      this.deps.logger.error({ err: error, packId }, 'unused pack removal failed');
+    }
   }
 
   /** Сокет закрылся. Когда закрылся последний сокет: игрок помечается отключённым, зритель удаляется. */
   disconnect(who: Participant): void {
     const room = this.rooms.get(who.code);
     if (!room) return;
-    if (who.role === 'host') {
-      room.hostConnections = Math.max(0, room.hostConnections - 1);
-      return;
-    }
     if ((who.role !== 'player' && who.role !== 'spectator') || !who.id) return;
     const left = (room.connections.get(who.id) ?? 0) - 1;
     if (left > 0) {
@@ -472,14 +492,38 @@ export class RoomService implements HostAuth {
     this.broadcast(room);
   }
 
-  /** Запись «последнее побеждает»: пока идёт запись, промежуточные состояния пропускаются. Порядок сохраняется. */
-  private persist(room: Room): void {
-    room.pendingSave = {
-      state: room.state,
+  private snapshot(room: Room, state = room.state): RoomSave {
+    return {
+      state,
       hostToken: room.hostToken,
       playerTokens: Object.fromEntries(room.playerTokens),
     };
+  }
+
+  /** Запись «последнее побеждает»: пока идёт запись, промежуточные состояния пропускаются. Порядок сохраняется. */
+  private persist(room: Room): void {
+    room.pendingSave = this.snapshot(room);
     room.writing ??= this.drain(room);
+  }
+
+  /** Подтверждает новый пакет на диске до изменения view и сохраняет пришедшие за это время действия. */
+  private async savePackSelection(room: Room, pack: NonNullable<State['pack']>): Promise<void> {
+    while (room.writing) await room.writing;
+    const result = reduce(room.state, { type: 'selectPack', at: this.deps.now(), pack });
+    if (!result.ok) throw new AppError(result.error.code, result.error.message);
+
+    const data = this.snapshot(room, result.state);
+    const saving = Promise.resolve().then(() => this.deps.saves.save(data.state.code, data));
+    room.writing = saving.catch(() => undefined);
+    try {
+      await saving;
+      room.savedPackId = pack.id;
+      room.state = { ...room.state, pack };
+    } finally {
+      room.writing = null;
+      // Действия в лобби могли прийти во время записи. В их снимках ещё был прежний пакет.
+      if (room.pendingSave) this.persist(room);
+    }
   }
 
   private async drain(room: Room): Promise<void> {
@@ -488,6 +532,7 @@ export class RoomService implements HostAuth {
         room.pendingSave = null;
         try {
           await this.deps.saves.save(data.state.code, data);
+          room.savedPackId = data.state.pack?.id ?? null;
         } catch (error) {
           this.deps.logger.error({ err: error, code: data.state.code }, 'room save failed');
         }

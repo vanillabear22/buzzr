@@ -1,5 +1,5 @@
 import type { PlayerPublic } from '../../../shared/game/index.ts';
-import { playerBg } from '@/lib/player-colors';
+import { playerBg, playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { formatScore } from './standings.ts';
 
@@ -7,28 +7,23 @@ import { formatScore } from './standings.ts';
 export function Scoreboard({ players, chooserId, activeId }: { players: readonly PlayerPublic[]; chooserId: string | null; activeId?: string | null }) {
   if (players.length === 0) return null;
   return (
-    <ul aria-label="Счёт игроков" className="flex gap-3 border-t border-border bg-stage px-6 py-4">
+    <ul aria-label="Счёт игроков" className="flex max-h-[35dvh] flex-wrap gap-2 overflow-auto border-t border-border bg-stage p-3 xl:flex-nowrap xl:gap-3 xl:px-8 xl:py-4">
       {players.map((player) => (
         <li
           key={player.id}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-4 rounded-2xl bg-ink px-4 py-3',
-            !player.connected && 'opacity-50',
-            activeId === player.id && 'ring-4 ring-paper',
+            'flex min-w-0 flex-[1_1_40%] items-center gap-2 rounded-xl bg-ink p-2.5 sm:flex-[1_1_20%] xl:flex-1 xl:gap-3 xl:rounded-2xl xl:p-4',
+            activeId === player.id && 'ring-2 ring-paper ring-inset',
           )}
         >
-          <span aria-hidden="true" className={cn('h-14 w-3 shrink-0 rounded-full', playerBg(player.color))} />
+          <span aria-hidden="true" className={cn('h-10 w-1.5 shrink-0 rounded-full xl:h-12 xl:w-2', playerBg(player.color))} />
           <div className="min-w-0">
-            <p className="flex items-center gap-2 truncate text-2xl font-semibold">
-              <span className="truncate">{player.name}</span>
-              {chooserId === player.id && (
-                <span className="shrink-0 rounded-md bg-paper px-2 py-0.5 text-base font-bold text-ink">выбирает</span>
-              )}
-            </p>
-            <p className={cn('text-4xl leading-tight font-black tabular-nums', player.score < 0 ? 'text-destructive' : 'text-paper')}>
+            <p title={player.name} className="truncate text-base font-semibold xl:text-xl">{player.name}</p>
+            <p className={cn('font-title text-[clamp(1rem,1.7vw,2rem)] leading-tight font-bold wrap-anywhere tabular-nums', playerText(player.color))}>
               {formatScore(player.score)}
             </p>
-            {!player.connected && <p className="sr-only">нет связи</p>}
+            {!player.connected && <p className="text-xs text-haze xl:text-sm">нет связи</p>}
+            {chooserId === player.id && <p className="text-xs text-haze xl:text-sm">выбирает</p>}
           </div>
         </li>
       ))}

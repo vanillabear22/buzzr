@@ -15,6 +15,11 @@ const RoomSaveSchema = z.object({
 /** Состояние комнаты и секреты (token → playerId), которые клиентам не уходят. */
 export type RoomSave = z.infer<typeof RoomSaveSchema>;
 
+export interface SavedRooms {
+  active: RoomSave[];
+  expiredPackIds: string[];
+}
+
 export interface SaveRepositoryOptions {
   now?: () => number;
   /** Сохранения старше пропускаются при загрузке. */
@@ -42,21 +47,24 @@ export class SaveRepository {
     await rename(tmp, file);
   }
 
-  async loadAll(): Promise<RoomSave[]> {
+  async loadAll(): Promise<SavedRooms> {
+    const active: RoomSave[] = [];
+    const expiredPackIds = new Set<string>();
     let names: string[];
     try {
       names = await readdir(this.dir);
     } catch (error) {
-      if (isNotFound(error)) return [];
+      if (isNotFound(error)) return { active, expiredPackIds: [] };
       throw error;
     }
-    const result: RoomSave[] = [];
     for (const name of names) {
       if (!name.endsWith('.json')) continue;
       const save = await this.readFile(path.join(this.dir, name), name.slice(0, -'.json'.length));
-      if (save) result.push(save);
+      if (!save) continue;
+      if (!save.expired) active.push(save.data);
+      else if (save.data.state.pack) expiredPackIds.add(save.data.state.pack.id);
     }
-    return result;
+    return { active, expiredPackIds: [...expiredPackIds] };
   }
 
   async remove(code: RoomCode): Promise<void> {
@@ -68,13 +76,12 @@ export class SaveRepository {
     return path.join(this.dir, `${RoomCode.parse(code)}.json`);
   }
 
-  private async readFile(file: string, expectedCode: string): Promise<RoomSave | null> {
+  private async readFile(file: string, expectedCode: string): Promise<{ data: RoomSave; expired: boolean } | null> {
     try {
       const { mtimeMs } = await stat(file);
-      if (this.now() - mtimeMs > this.maxAgeMs) return null;
       const parsed = RoomSaveSchema.safeParse(JSON.parse(await readFile(file, 'utf8')));
       if (!parsed.success || parsed.data.state.code !== expectedCode) return null;
-      return parsed.data;
+      return { data: parsed.data, expired: this.now() - mtimeMs > this.maxAgeMs };
     } catch {
       return null;
     }

@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import { MediaPath } from '../../shared/pack/index.ts';
 import {
+  AppError,
   HOST_TOKEN_HEADER,
   HttpErrorBody,
   MAX_UPLOAD_BYTES,
@@ -15,12 +16,12 @@ import {
 } from '../../shared/protocol/index.ts';
 import { SiqImportError } from '../../shared/siq/index.ts';
 import type { PackService } from '../services/PackService.ts';
-import type { HostAuth } from '../services/ports.ts';
+import type { HostPackUpload } from '../services/ports.ts';
 import { isLocalMachine } from './loopback.ts';
 
 export interface HttpDeps {
   packs: PackService;
-  hostAuth: HostAuth;
+  hostPacks: HostPackUpload;
   clientDir: string;
 }
 
@@ -53,7 +54,7 @@ function errorCodeOf(error: unknown): string | undefined {
 }
 
 export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options: HttpOptions = {}): Promise<void> {
-  const { packs, hostAuth } = deps;
+  const { packs, hostPacks } = deps;
   const clientRoot = resolve(deps.clientDir);
   const hasClient = existsSync(clientRoot);
 
@@ -100,6 +101,7 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
           200: UploadPackResponse,
           400: HttpErrorBody,
           403: HttpErrorBody,
+          409: HttpErrorBody,
           413: HttpErrorBody,
           422: HttpErrorBody,
           500: HttpErrorBody,
@@ -111,7 +113,7 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
       if (!options.allowRemoteHost && !isLocalMachine(request.socket.remoteAddress ?? '')) {
         return fail(reply, 403, 'forbidden', 'Загружать пакеты можно только с компьютера ведущего.');
       }
-      if (typeof token !== 'string' || !hostAuth.isHostToken(token)) {
+      if (typeof token !== 'string' || !hostPacks.isHostToken(token)) {
         return fail(reply, 403, 'forbidden', 'Загружать пакеты может только ведущий.');
       }
 
@@ -135,10 +137,15 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
       }
 
       try {
-        const { summary, report } = await packs.importSiq(bytes);
-        return { pack: summary, report };
+        return await hostPacks.replacePack(token, bytes);
       } catch (error) {
         if (error instanceof SiqImportError) return fail(reply, 422, error.code, error.message);
+        if (error instanceof AppError) {
+          if (error.code === 'forbidden') return fail(reply, 403, 'forbidden', error.message);
+          if (error.code === 'not_in_lobby' || error.code === 'wrong_phase') {
+            return fail(reply, 409, 'pack_conflict', error.message);
+          }
+        }
         request.log.error({ err: error }, 'pack import failed');
         return fail(reply, 500, 'internal', 'Внутренняя ошибка сервера.');
       }

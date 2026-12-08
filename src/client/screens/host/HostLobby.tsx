@@ -1,8 +1,8 @@
 import { ExternalLink, UserX } from 'lucide-react';
-import type { ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { useHostIntent } from '@/features/host/use-host-intent';
 import { PlayerList } from '@/features/lobby/PlayerList';
-import { PackLibrary } from '@/features/packs/PackLibrary';
+import { RoomPack } from '@/features/packs/RoomPack';
 import { QrCode } from '@/features/qr/QrCode';
 import { plural } from '@/lib/format';
 import { call } from '@/lib/socket';
@@ -19,20 +19,22 @@ interface HostLobbyProps {
   run: (action: () => Promise<unknown>) => Promise<void>;
 }
 
-/** Лобби: код и QR, игроки, пакеты, запуск игры. */
+/** Лобби: код и QR, игроки, пакет, запуск игры. */
 export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
   const addresses = useGameStore((s) => s.addresses);
+  const hostReady = useGameStore((s) => s.hostReady);
   const start = useHostIntent();
+  const [uploading, setUploading] = useState(false);
 
   const canStart = view.pack !== null && view.players.length > 0;
-  const startHint = !view.pack ? 'Сначала выберите пакет.' : view.players.length === 0 ? 'Нужен хотя бы один игрок.' : null;
+  const startHint = !view.pack ? 'Сначала загрузите пакет.' : view.players.length === 0 ? 'Нужен хотя бы один игрок.' : null;
 
   const onAddress = (event: ChangeEvent<HTMLSelectElement>) =>
     void run(() => call('host:setAddress', { address: event.target.value }));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <Card className="gap-4 py-4">
           <CardHeader className="px-4">
             <CardTitle className="text-sm font-medium text-muted-foreground">Код комнаты</CardTitle>
@@ -77,7 +79,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
         </Card>
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <Card className="gap-3 py-4">
           <CardHeader className="px-4">
             <CardTitle className="text-sm">
@@ -107,17 +109,17 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
 
         <Card className="gap-3 py-4">
           <CardHeader className="px-4">
-            <CardTitle className="text-sm">Пакеты</CardTitle>
+            <CardTitle className="text-sm">Пакет</CardTitle>
           </CardHeader>
           <CardContent className="px-4">
-            <PackLibrary hostToken={hostToken} selectedId={view.pack?.id ?? null} />
+            <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
           </CardContent>
         </Card>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
-            disabled={!canStart || start.busy}
+            disabled={!canStart || !hostReady || start.busy || uploading}
             aria-describedby={startHint ? 'start-hint' : undefined}
             onClick={() => void start.run({ type: 'start' })}
           >

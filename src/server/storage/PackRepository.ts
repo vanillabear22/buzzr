@@ -7,6 +7,8 @@ import type { ImportReport, MediaFile } from '../../shared/siq/index.ts';
 const TMP_PREFIX = '.tmp-';
 const SAFE_EXTENSION = /^[a-z0-9]{1,5}$/;
 
+const PENDING_SUMMARY = 'summary.pending';
+
 export interface SavePackInput {
   /** Pack, уже провалидированный схемой; хранится как есть. */
   pack: unknown;
@@ -50,25 +52,27 @@ export class PackRepository {
 
   async save(id: string, input: SavePackInput): Promise<void> {
     await this.init();
-    const tmp = join(this.root, `${TMP_PREFIX}${id}`);
+    const dir = join(this.root, PackId.parse(id));
+    const pending = join(dir, PENDING_SUMMARY);
+    await mkdir(dir);
     try {
-      await rm(tmp, { recursive: true, force: true });
-      await mkdir(join(tmp, 'media'), { recursive: true });
+      await writeFile(pending, JSON.stringify(input.summary));
+      await mkdir(join(dir, 'media'));
       const index: Record<string, string> = {};
       let n = 0;
       for (const file of input.media) {
         n += 1;
         const diskName = `${String(n).padStart(4, '0')}${safeExtension(file.path)}`;
         index[file.path] = diskName;
-        await writeFile(join(tmp, 'media', diskName), file.data);
+        await writeFile(join(dir, 'media', diskName), file.data);
       }
-      await writeFile(join(tmp, 'pack.json'), JSON.stringify(input.pack));
-      await writeFile(join(tmp, 'summary.json'), JSON.stringify(input.summary));
-      await writeFile(join(tmp, 'report.json'), JSON.stringify(input.report));
-      await writeFile(join(tmp, 'media.json'), JSON.stringify(index));
-      await rename(tmp, join(this.root, id));
+      await writeFile(join(dir, 'pack.json'), JSON.stringify(input.pack));
+      await writeFile(join(dir, 'report.json'), JSON.stringify(input.report));
+      await writeFile(join(dir, 'media.json'), JSON.stringify(index));
+      // summary.json публикует пакет в библиотеке. На Windows перенос папки с медиа может дать EPERM.
+      await rename(pending, join(dir, 'summary.json'));
     } catch (error) {
-      await rm(tmp, { recursive: true, force: true });
+      await rm(dir, { recursive: true, force: true });
       throw error;
     }
   }
@@ -97,11 +101,16 @@ export class PackRepository {
     return this.readJson(id, 'pack.json');
   }
 
+  readReport(id: string): Promise<unknown> {
+    return this.readJson(id, 'report.json');
+  }
+
   /** Папка с медиа и имя файла на диске для `src`; `null`, если такого нет. */
   async resolveMedia(id: string, src: string): Promise<{ filePath: string; root: string } | null> {
     if (!PackId.safeParse(id).success) return null;
     let index = this.mediaIndex.get(id);
     if (!index) {
+      if (!(await this.readSummary(id))) return null;
       const raw = await this.readJson(id, 'media.json');
       if (typeof raw !== 'object' || raw === null) return null;
       index = raw as Record<string, string>;
@@ -140,8 +149,15 @@ export class PackRepository {
   private async cleanup(): Promise<void> {
     await mkdir(this.root, { recursive: true });
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
+      const dir = join(this.root, entry.name);
       if (entry.name.startsWith(TMP_PREFIX)) {
-        await rm(join(this.root, entry.name), { recursive: true, force: true });
+        await rm(dir, { recursive: true, force: true });
+        continue;
+      }
+      if (!entry.isDirectory() || !PackId.safeParse(entry.name).success) continue;
+      const files = await readdir(dir);
+      if (files.includes(PENDING_SUMMARY) && !files.includes('summary.json')) {
+        await rm(dir, { recursive: true, force: true });
       }
     }
   }

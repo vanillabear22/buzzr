@@ -51,6 +51,8 @@ const TextItem = z.object({
   kind: z.literal('text'),
   text: z.string(),
   placement: z.enum(['screen', 'replic']),
+  durationSec: z.number().nonnegative().optional(),
+  waitForFinish: z.boolean().optional(),
 });
 
 const MediaItem = z.object({

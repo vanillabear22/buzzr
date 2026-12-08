@@ -54,9 +54,9 @@ describe('handle', () => {
   it('прочие ошибки → internal без деталей и лог', async () => {
     const { socket, listeners } = fakeSocket();
     const log = logger();
-    handle(socket, 'packs:list', () => Promise.reject(new Error('секрет /etc/passwd')), log);
+    handle(socket, 'host:packInfo', () => Promise.reject(new Error('секрет /etc/passwd')), log);
     const ack = vi.fn();
-    listeners.get('packs:list')?.({}, ack);
+    listeners.get('host:packInfo')?.({}, ack);
     await tick();
     expect(log.error).toHaveBeenCalledOnce();
     const response = ack.mock.calls[0]?.[0] as { error: { code: string; message: string } };

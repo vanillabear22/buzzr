@@ -19,6 +19,32 @@ export const PackSummary = z.object({
 });
 export type PackSummary = z.infer<typeof PackSummary>;
 
+/** Сведения о текущем пакете в пульте ведущего. */
+export const PackInfo = z.object({
+  summary: PackSummary,
+  report: ImportReport,
+  authors: z.array(z.string()),
+  tags: z.array(z.string()),
+  comment: z.string().optional(),
+  date: z.string().optional(),
+  language: z.string().optional(),
+  publisher: z.string().optional(),
+  difficulty: z.int().nonnegative().optional(),
+  restriction: z.string().optional(),
+  logoUrl: z.string().optional(),
+  rounds: z.array(z.object({
+    name: z.string(),
+    kind: z.enum(['standard', 'final']),
+    comment: z.string().optional(),
+    themes: z.array(z.object({
+      name: z.string(),
+      comment: z.string().optional(),
+      questions: z.int().nonnegative(),
+    })),
+  })),
+});
+export type PackInfo = z.infer<typeof PackInfo>;
+
 /** Заголовок с `hostToken` любой комнаты: без него `POST /api/packs` отвечает 403 `forbidden`. */
 export const HOST_TOKEN_HEADER = 'x-host-token';
 
@@ -37,6 +63,7 @@ export const HTTP_ERROR_CODES = [
   ...SIQ_IMPORT_ERROR_CODES,
   /** Нет или неверный заголовок `HOST_TOKEN_HEADER`. */
   'forbidden',
+  'pack_conflict',
   'not_found',
   'internal',
 ] as const;

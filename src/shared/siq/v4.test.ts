@@ -187,6 +187,21 @@ describe('parseV4: правила маппинга', () => {
     ]);
   });
 
+  it('time сохраняется у текста и реплик', () => {
+    const r = singleQuestion(
+      `<question price="100"><scenario>
+        <atom time="2">Подсказка</atom>
+        <atom type="oral" time="-1">Реплика</atom>
+        <atom type="say">Реплика по умолчанию</atom>
+      </scenario><right><answer>x</answer></right></question>`,
+    );
+    expect(firstQuestion(r).content).toEqual([
+      { kind: 'text', text: 'Подсказка', placement: 'screen', durationSec: 2, waitForFinish: true },
+      { kind: 'text', text: 'Реплика', placement: 'replic', waitForFinish: false },
+      { kind: 'text', text: 'Реплика по умолчанию', placement: 'replic', waitForFinish: true },
+    ]);
+  });
+
   it('авторы наследуются, комментарии нет', () => {
     const xml = pkg(
       '',

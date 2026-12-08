@@ -13,7 +13,7 @@ describe('clientEvents', () => {
   it('отклоняет плохие payload', () => {
     expect(clientEvents['player:join'].payload.safeParse({ code: 'ABCD', name: '' }).success).toBe(false);
     expect(clientEvents['player:join'].payload.safeParse({ code: 'ABC', name: 'x' }).success).toBe(false);
-    expect(clientEvents['host:selectPack'].payload.safeParse({ packId: '../x' }).success).toBe(false);
+    expect(clientEvents['host:packInfo'].payload.safeParse(null).success).toBe(false);
   });
 
   it('ackSchema разбирает успех и ошибку', () => {

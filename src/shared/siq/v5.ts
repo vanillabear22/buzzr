@@ -16,8 +16,8 @@ import { attr, child, childText, children, parseBool, parseDuration, parseIntege
  *   (вопрос пропускается);
  * - неизвестный тип вопроса играется как `simple` + `unknown_question_type`; `stakeAll`/`forAll` → `simple`
  *   + `unknown_question_type` (тип пока не поддерживается); неизвестный тип раунда → `standard` + `unknown_round_type`;
- * - параметры `answerType`, `answerOptions`, `answerDeviation`, `answerDuration`, `completionMode` →
- *   `unsupported_param`; неизвестный `item type` → `unknown_content_type`;
+ * - допуск числового ответа сохраняет в комментарии ведущему, если автор не указал его в тексте;
+ * - неподдерживаемые параметры → `unsupported_param`; неизвестный `item type` → `unknown_content_type`;
  * - медиа-элементы с `isRef=false` (внешние URL) отбрасывает с `ctx.warn('external_media', ...)`;
  * - файлы с `isRef=true` разрешает через `ctx.resolveMedia(kind, имя, location)`; `null` → элемент пропускается;
  * - наследование авторов/источников из `<info>` и `<global>` — в парсере.
@@ -180,9 +180,7 @@ const DIRECT_TYPES = new Map<string, QuestionType>([
 ]);
 const UNSUPPORTED_QUESTION_TYPES = new Set(['stakeAll', 'forAll']);
 const UNSUPPORTED_PARAMS = new Set([
-  'answerType',
   'answerOptions',
-  'answerDeviation',
   'answerDuration',
   'completionMode',
 ]);
@@ -229,6 +227,8 @@ function parseQuestion(
   let theme: string | undefined;
   let priceRange: PriceRange | undefined;
   let selectionMode: Question['selectionMode'];
+  let answerType: string | undefined;
+  let answerDeviation: string | undefined;
 
   for (const param of children(child(node, 'params') ?? {}, 'param')) {
     const paramName = attr(param, 'name') ?? '';
@@ -238,6 +238,12 @@ function parseQuestion(
         break;
       case 'answer':
         answerContent = parseItems(param, ctx, location);
+        break;
+      case 'answerType':
+        answerType = text(param);
+        break;
+      case 'answerDeviation':
+        answerDeviation = text(param);
         break;
       case 'theme': {
         const value = text(param);
@@ -288,11 +294,43 @@ function parseQuestion(
     authors: inherit(info.authors, parent.authors),
     sources: inherit(info.sources, parent.sources),
   };
-  if (info.comment) question.comment = info.comment;
+  const numericNote = numericAnswerNote(question, info.comment, answerType, answerDeviation, ctx, location);
+  const comment = [info.comment, numericNote].filter(Boolean).join('\n');
+  if (comment) question.comment = comment;
   if (theme) question.theme = theme;
   if (priceRange) question.priceRange = priceRange;
   if (selectionMode) question.selectionMode = selectionMode;
   return question;
+}
+
+function numericAnswerNote(
+  question: Question,
+  comment: string | undefined,
+  answerType: string | undefined,
+  answerDeviation: string | undefined,
+  ctx: ParseContext,
+  location: WarningLocation,
+): string | undefined {
+  const isNumeric = answerType === 'number';
+  if (answerType !== undefined && answerType !== 'text' && !isNumeric) {
+    ctx.warn('unsupported_param', 'Параметр «answerType» пока не поддерживается и пропущен.', location);
+  }
+  if (answerDeviation === undefined) return undefined;
+  const deviation = parseInteger(answerDeviation);
+  if (!isNumeric || deviation === undefined || deviation < 0) {
+    ctx.warn('unsupported_param', 'Параметр «answerDeviation» пока не поддерживается и пропущен.', location);
+    return undefined;
+  }
+  if (deviation === 0) return undefined;
+
+  const texts = [...question.content, ...question.answerContent].flatMap((item) =>
+    item.kind === 'text' ? [item.text] : [],
+  );
+  const toleranceMarks = /(?:±|\+\s*\/\s*[-−])\s*(\d+)(?!\d|[.,]\d)/g;
+  const described = [...texts, ...question.answers, comment ?? ''].some((text) =>
+    Array.from(text.matchAll(toleranceMarks)).some((match) => Number(match[1]) === deviation),
+  );
+  return described ? undefined : `Допуск числового ответа ±${deviation}.`;
 }
 
 function parsePriceRange(param: XmlNode): PriceRange | undefined {
@@ -315,9 +353,14 @@ function parseItems(param: XmlNode, ctx: ParseContext, location: WarningLocation
     const type = attr(node, 'type')?.trim() || 'text';
     const value = text(node);
     const placement = attr(node, 'placement')?.trim() || (type === 'audio' ? 'background' : 'screen');
+    const duration = parseDuration(attr(node, 'duration'));
+    const playback = {
+      ...(duration !== undefined && duration > 0 ? { durationSec: duration } : {}),
+      waitForFinish: parseBool(attr(node, 'waitForFinish'), true),
+    };
 
     if (type === 'text') {
-      if (value) items.push({ kind: 'text', text: value, placement: placement === 'replic' ? 'replic' : 'screen' });
+      if (value) items.push({ kind: 'text', text: value, placement: placement === 'replic' ? 'replic' : 'screen', ...playback });
       continue;
     }
     if (!MEDIA_KINDS.has(type)) {
@@ -332,15 +375,12 @@ function parseItems(param: XmlNode, ctx: ParseContext, location: WarningLocation
     }
     const src = ctx.resolveMedia(kind, value, location);
     if (!src) continue;
-    const item: ContentItem = {
+    items.push({
       kind,
       src,
       placement: placement === 'background' ? 'background' : 'screen',
-      waitForFinish: parseBool(attr(node, 'waitForFinish'), true),
-    };
-    const duration = parseDuration(attr(node, 'duration'));
-    if (duration !== undefined && duration > 0) item.durationSec = duration;
-    items.push(item);
+      ...playback,
+    });
   }
   return items;
 }

@@ -24,7 +24,7 @@ describe('SaveRepository', () => {
     const repo = new SaveRepository(dir);
     await repo.save('ABCD', sample());
     await repo.save('EFGH', sample('EFGH'));
-    const all = await repo.loadAll();
+    const { active: all } = await repo.loadAll();
     expect(all.map((item) => item.state.code).sort()).toEqual(['ABCD', 'EFGH']);
     expect(all.find((item) => item.state.code === 'ABCD')).toEqual(sample());
   });
@@ -37,7 +37,7 @@ describe('SaveRepository', () => {
   });
 
   it('loadAll без каталога возвращает пустой список', async () => {
-    expect(await new SaveRepository(path.join(dir, 'none')).loadAll()).toEqual([]);
+    expect(await new SaveRepository(path.join(dir, 'none')).loadAll()).toEqual({ active: [], expiredPackIds: [] });
   });
 
   it('пропускает невалидные файлы', async () => {
@@ -47,17 +47,24 @@ describe('SaveRepository', () => {
     await writeFile(path.join(dir, 'saves', 'EFGH.json'), JSON.stringify({ state: {}, hostToken: 'x' }), 'utf8');
     // код в имени файла не совпадает с кодом состояния
     await writeFile(path.join(dir, 'saves', 'JKMN.json'), JSON.stringify(sample('ABCD')), 'utf8');
-    const all = await repo.loadAll();
+    const { active: all } = await repo.loadAll();
     expect(all.map((item) => item.state.code)).toEqual(['ABCD']);
   });
 
-  it('пропускает сохранения старше 24 часов', async () => {
+  it('для истёкших сохранений возвращает только id пакетов из валидных файлов', async () => {
     const repo = new SaveRepository(dir);
-    await repo.save('ABCD', sample());
+    const obsolete = sample();
+    obsolete.state.pack = { id: 'obsolete', name: 'Пакет' };
+    await repo.save('ABCD', obsolete);
     await repo.save('EFGH', sample('EFGH'));
     const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    const unrelated = path.join(dir, 'saves', 'JKMN.json');
+    await writeFile(unrelated, JSON.stringify({ ...obsolete, state: { ...obsolete.state, pack: { id: 'unrelated', name: 'Другой пакет' } } }));
+    await utimes(unrelated, old, old);
     await utimes(path.join(dir, 'saves', 'ABCD.json'), old, old);
-    expect((await repo.loadAll()).map((item) => item.state.code)).toEqual(['EFGH']);
+    const { active, expiredPackIds } = await repo.loadAll();
+    expect(active.map((item) => item.state.code)).toEqual(['EFGH']);
+    expect(expiredPackIds).toEqual(['obsolete']);
   });
 
   it('remove удаляет файл и не падает на отсутствующем', async () => {
@@ -65,7 +72,7 @@ describe('SaveRepository', () => {
     await repo.save('ABCD', sample());
     await repo.remove('ABCD');
     await repo.remove('ABCD');
-    expect(await repo.loadAll()).toEqual([]);
+    expect(await repo.loadAll()).toEqual({ active: [], expiredPackIds: [] });
   });
 
   it('не принимает код, который не является кодом комнаты', async () => {

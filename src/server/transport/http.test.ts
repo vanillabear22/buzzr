@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HOST_TOKEN_HEADER, UploadPackResponse } from '../../shared/protocol/index.ts';
+import { AppError, HOST_TOKEN_HEADER, UploadPackResponse } from '../../shared/protocol/index.ts';
 import { buildSiq } from '../../shared/siq/testing/buildSiq.ts';
 import { createPackService } from '../services/PackService.ts';
 import { registerHttp } from './http.ts';
@@ -30,7 +30,7 @@ const TOKEN = 'host-token';
 let dir: string;
 let app: FastifyInstance;
 
-async function setup(opts: { maxUploadBytes?: number; withClient?: boolean; allowRemoteHost?: boolean } = {}): Promise<void> {
+async function setup(opts: { maxUploadBytes?: number; withClient?: boolean; allowRemoteHost?: boolean; busy?: boolean } = {}): Promise<void> {
   const clientDir = join(dir, 'client');
   if (opts.withClient) {
     await mkdir(clientDir);
@@ -40,7 +40,18 @@ async function setup(opts: { maxUploadBytes?: number; withClient?: boolean; allo
   app = Fastify();
   await registerHttp(
     app,
-    { packs, hostAuth: { isHostToken: (t) => t === TOKEN }, clientDir },
+    {
+      packs,
+      hostPacks: {
+        isHostToken: (t) => t === TOKEN,
+        replacePack: async (_token, bytes) => {
+          if (opts.busy) throw new AppError('not_in_lobby', 'Игра уже началась.');
+          const { summary, report } = await packs.importSiq(bytes);
+          return { pack: summary, report };
+        },
+      },
+      clientDir,
+    },
     { maxUploadBytes: opts.maxUploadBytes, allowRemoteHost: opts.allowRemoteHost },
   );
   await app.ready();
@@ -74,6 +85,13 @@ describe('POST /api/packs', () => {
     const body = UploadPackResponse.parse(res.json());
     expect(body.pack.name).toBe('Тест');
     expect(body.pack.mediaCount).toBe(1);
+  });
+
+  it('пакет нельзя заменить вне лобби', async () => {
+    await setup({ busy: true });
+    const res = await upload(siq());
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('pack_conflict');
   });
 
   it('без токена и с неверным токеном — 403 forbidden', async () => {

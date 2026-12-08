@@ -148,24 +148,12 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
-    on('host:selectPack', async ({ packId }) => {
-      await rooms.selectPack(requireHost(), packId);
-      return {};
+    on('host:packInfo', async () => {
+      return { pack: await rooms.packInfo(requireHost()) };
     });
 
     on('host:setAddress', ({ address }) => {
       rooms.setAddress(requireHost(), address);
-      return {};
-    });
-
-    on('packs:list', async () => {
-      requireHost();
-      return { packs: await rooms.listPacks() };
-    });
-
-    on('packs:delete', async ({ packId }) => {
-      requireHost();
-      await rooms.deletePack(packId);
       return {};
     });
 

@@ -10,8 +10,6 @@ export const ERROR_CODES = [
   'not_found',
   /** Нет прав: событие хоста от не-хоста, чужая роль. */
   'forbidden',
-  /** Пакет выбран в активной комнате, удалить нельзя. */
-  'pack_in_use',
   'internal',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);

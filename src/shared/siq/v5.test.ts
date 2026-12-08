@@ -30,6 +30,46 @@ function single(body: string, attrs = '', files: Record<string, Uint8Array | str
   );
 }
 
+describe('parseV5: числовые ответы', () => {
+  function numeric(prompt: string, deviation: string, answerType = 'number') {
+    return run(pkg(`<round name="Р"><themes><theme name="Т"><questions>
+      <question price="300">
+        <info><comments>Комментарий автора.</comments></info>
+        <params>
+          <param name="answerDeviation">${deviation}</param>
+          <param name="question" type="content"><item>${prompt}</item></param>
+          <param name="answerType">${answerType}</param>
+        </params>
+        <right><answer>50</answer></right>
+      </question>
+    </questions></theme></themes></round>`));
+  }
+
+  it('сохраняет допуск, написанный в вопросе, без предупреждений и дублирования', () => {
+    const prompt = 'Назовите долю с погрешностью (±3%).';
+    const { pack, report } = numeric(prompt, '3');
+    expect(report.warnings).toEqual([]);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]).toMatchObject({
+      content: [{ kind: 'text', text: prompt }],
+      answers: ['50'],
+      comment: 'Комментарий автора.',
+    });
+  });
+
+  it('добавляет допуск к комментарию ведущего, когда его нет в тексте', () => {
+    const { pack, report } = numeric('Сколько было зрителей?', '3');
+    expect(report.warnings).toEqual([]);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.comment).toBe('Комментарий автора.\nДопуск числового ответа ±3.');
+  });
+
+  it('предупреждает о некорректном допуске и неизвестном типе ответа', () => {
+    const invalid = numeric('Сколько было зрителей?', '-3');
+    expect(invalid.report.warnings.map((warning) => warning.code)).toEqual(['unsupported_param']);
+    const unsupported = numeric('Где это?', '3', 'point');
+    expect(unsupported.report.warnings.map((warning) => warning.code)).toEqual(['unsupported_param', 'unsupported_param']);
+  });
+});
+
 describe('parseV5: снапшоты', () => {
   it('классический пакет', () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>
@@ -143,6 +183,19 @@ describe('parseV5: снапшоты', () => {
 });
 
 describe('parseV5: правила', () => {
+  it('сохраняет duration и waitForFinish у текста и реплик', () => {
+    const { pack } = single(
+      '<item duration="00:00:02.500">Подсказка</item>'
+      + '<item placement="replic" waitForFinish="False">Реплика</item>'
+      + '<item waitForFinish="True">Продолжение</item>',
+    );
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.content).toEqual([
+      { kind: 'text', text: 'Подсказка', placement: 'screen', durationSec: 2.5, waitForFinish: true },
+      { kind: 'text', text: 'Реплика', placement: 'replic', waitForFinish: false },
+      { kind: 'text', text: 'Продолжение', placement: 'screen', waitForFinish: true },
+    ]);
+  });
+
   it('audio по умолчанию background, остальное screen', () => {
     const { pack } = single(
       '<item type="audio" isRef="true">a.mp3</item><item type="image" isRef="true">i.png</item>',

@@ -7,5 +7,5 @@
     "moduleResolution": "bundler",
     "tsBuildInfoFile": "./node_modules/.cache/tsc/test.tsbuildinfo"
   },
-  "include": ["src/**/*.test.ts"]
+  "include": ["src/**/*.test.ts", "e2e/**/*.ts"]
 }

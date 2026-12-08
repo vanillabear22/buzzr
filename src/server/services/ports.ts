@@ -1,7 +1,7 @@
 import type { Pack } from '../../shared/pack/index.ts';
-import type { HostAddresses, PackSummary } from '../../shared/protocol/index.ts';
+import type { HostAddresses, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { HostView, PlayerView, RoomCode, ScreenView, SpectatorView } from '../../shared/game/index.ts';
-import type { RoomSave } from '../storage/SaveRepository.ts';
+import type { RoomSave, SavedRooms } from '../storage/SaveRepository.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 
 /**
@@ -23,7 +23,7 @@ export interface Broadcaster {
 }
 
 export interface PackLibrary {
-  list(): Promise<PackSummary[]>;
+  info(id: string): Promise<PackInfo | null>;
   get(id: string): Promise<{ summary: PackSummary; pack: Pack } | null>;
   /** `true`, если пакет существовал. */
   remove(id: string): Promise<boolean>;
@@ -34,8 +34,8 @@ export interface PackLibrary {
 /** Автосохранения комнат (data/saves). */
 export interface SaveStore {
   save(code: RoomCode, data: RoomSave): Promise<void>;
-  /** Невалидные и устаревшие файлы сохранений пропускаются. */
-  loadAll(): Promise<RoomSave[]>;
+  /** Для истёкших валидных комнат возвращаются только id пакетов. */
+  loadAll(): Promise<SavedRooms>;
   remove(code: RoomCode): Promise<void>;
 }
 
@@ -46,9 +46,10 @@ export interface Scheduler {
 }
 
 /** Проверка прав ведущего для HTTP-маршрутов (реализует RoomService). */
-export interface HostAuth {
+export interface HostPackUpload {
   /** `true`, если токен принадлежит ведущему какой-либо активной комнаты. */
   isHostToken(token: string): boolean;
+  replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse>;
 }
 
 export type { RoomSave };

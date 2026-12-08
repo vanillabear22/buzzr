@@ -1,8 +1,9 @@
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 
 type MediaItem = Exclude<ScreenContentItem, { kind: 'text' }>;
-export type VisualItem = MediaItem & { kind: 'image' | 'video' };
-export type AudioItem = MediaItem & { kind: 'audio' };
+type VisualItem = MediaItem & { kind: 'image' | 'video' };
+type AudioItem = MediaItem & { kind: 'audio' };
+type Indexed<T extends MediaItem> = T & { index: number };
 
 export interface ContentLayout {
   /** Текст вопроса, который показывается на экране (в порядке контента). */
@@ -10,11 +11,11 @@ export interface ContentLayout {
   /** Реплики ведущего: показываются мелко, не как основной текст. */
   replics: string[];
   /** Изображения и видео по порядку. */
-  visuals: VisualItem[];
+  visuals: Indexed<VisualItem>[];
   /** Аудио с видимым блоком. */
-  audios: AudioItem[];
+  audios: Indexed<AudioItem>[];
   /** Аудио без блока: играет фоном. */
-  backgroundAudios: AudioItem[];
+  backgroundAudios: Indexed<AudioItem>[];
   /** Есть ли звук (аудио или видео): тогда нужна кнопка «Включить звук». */
   hasSound: boolean;
 }
@@ -23,18 +24,20 @@ const isVisual = (item: MediaItem): item is VisualItem => item.kind === 'image' 
 const isAudio = (item: MediaItem): item is AudioItem => item.kind === 'audio';
 
 /** Раскладка контента по ролям на экране. Элементы `html` не поддерживаются и пропускаются. */
-export function layoutContent(items: readonly ScreenContentItem[]): ContentLayout {
+export function layoutContent(items: readonly ScreenContentItem[], start = 0): ContentLayout {
   const layout: ContentLayout = { texts: [], replics: [], visuals: [], audios: [], backgroundAudios: [], hasSound: false };
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
+    // Неблокирующее аудио продолжает играть при смене группы.
+    if (index < start && (item.kind !== 'audio' || item.waitForFinish)) continue;
     if (item.kind === 'text') {
       if (item.placement === 'replic') layout.replics.push(item.text);
       else layout.texts.push(item.text);
     } else if (isVisual(item)) {
-      layout.visuals.push(item);
+      layout.visuals.push({ ...item, index });
       if (item.kind === 'video') layout.hasSound = true;
     } else if (isAudio(item)) {
-      if (item.placement === 'background') layout.backgroundAudios.push(item);
-      else layout.audios.push(item);
+      if (item.placement === 'background') layout.backgroundAudios.push({ ...item, index });
+      else layout.audios.push({ ...item, index });
       layout.hasSound = true;
     }
   }

@@ -6,6 +6,8 @@ import type { HostAddresses } from '../../shared/protocol/index.ts';
 export interface GameStore {
   connected: boolean;
   host: HostView | null;
+  /** Сервер прислал пульт после входа ведущего в комнату на текущем соединении. */
+  hostReady: boolean;
   addresses: HostAddresses | null;
   screen: ScreenView | null;
   /** Ссылка входа, которую сервер присылает общему экрану. */
@@ -35,6 +37,7 @@ function offsetOf(serverNow: number): number {
 export const useGameStore = create<GameStore>()((set) => ({
   connected: false,
   host: null,
+  hostReady: false,
   addresses: null,
   screen: null,
   joinUrl: null,
@@ -42,8 +45,8 @@ export const useGameStore = create<GameStore>()((set) => ({
   spectator: null,
   removed: false,
   clockOffset: 0,
-  setConnected: (connected) => set({ connected }),
-  setHost: (host) => set({ host, clockOffset: offsetOf(host.serverNow) }),
+  setConnected: (connected) => set(connected ? { connected } : { connected, hostReady: false }),
+  setHost: (host) => set({ host, hostReady: true, clockOffset: offsetOf(host.serverNow) }),
   setAddresses: (addresses) => set({ addresses }),
   setScreen: (screen) => set({ screen, clockOffset: offsetOf(screen.serverNow) }),
   setJoinUrl: (joinUrl) => set({ joinUrl }),
