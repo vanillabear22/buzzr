@@ -1,0 +1,193 @@
+{
+  "file": "Salyanka.siq",
+  "name": "Салянка",
+  "sourceVersion": 4,
+  "stats": {
+    "rounds": 4,
+    "themes": 22,
+    "questions": 90,
+    "media": 83
+  },
+  "media": 83,
+  "rounds": [
+    {
+      "name": "1-й раунд",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "лОгОтИпЧеК",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Фактики о buhf[",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Косплейй",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Ребусы",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Отсылки в аниме к жизни мусора",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Они сражались за тебя , а ты не знаешь их имен",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "2-й раунд",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Баги и игры",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Угадай город",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Угадай анимешку",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "угадай мультик по смайлам",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "угадай фильм по смайлам",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Фильм по кадру",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "3-й раунд",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Шо це за покемон",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Эмоциональный Cover",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "На кого похож илюша",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Угадай стримера",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Угадай мем по описанию",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "ФИНАЛ",
+      "kind": "final",
+      "themes": [
+        {
+          "name": "Автомобильная тема",
+          "questions": 1,
+          "types": {
+            "simple": 1
+          }
+        },
+        {
+          "name": "Квэйк.",
+          "questions": 1,
+          "types": {
+            "simple": 1
+          }
+        },
+        {
+          "name": "Дум",
+          "questions": 1,
+          "types": {
+            "simple": 1
+          }
+        },
+        {
+          "name": "-ВИРТ-",
+          "questions": 1,
+          "types": {
+            "simple": 1
+          }
+        },
+        {
+          "name": "Матричная тема \"маг\"",
+          "questions": 1,
+          "types": {
+            "simple": 1
+          }
+        }
+      ]
+    }
+  ],
+  "warnings": {}
+}

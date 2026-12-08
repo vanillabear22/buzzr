@@ -1,0 +1,226 @@
+{
+  "file": "SIPack_Snake.siq",
+  "name": "SIPack Snake",
+  "sourceVersion": 4,
+  "stats": {
+    "rounds": 5,
+    "themes": 25,
+    "questions": 125,
+    "media": 73
+  },
+  "media": 73,
+  "rounds": [
+    {
+      "name": "Игры",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Counter Strike",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Grand Theft Auto",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "secretPublicPrice": 1
+          }
+        },
+        {
+          "name": "Clash Royale",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "noRisk": 1
+          }
+        },
+        {
+          "name": "Half-Life",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "secret": 1
+          }
+        },
+        {
+          "name": "Minecraft",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Телевизор",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "СТС",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "ТНТ",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Мультфильм",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Кинофильм",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "secret": 1
+          }
+        },
+        {
+          "name": "Шоу",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Игры 2",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Оружие из игр",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Шутеры",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "По моему тупому описанию",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Игры ВК",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "secret": 1
+          }
+        },
+        {
+          "name": "Мобильные игры",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Разное",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Мемасы",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Хуманизация",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Угадай, что я нарисовал",
+          "questions": 5,
+          "types": {
+            "simple": 4,
+            "secret": 1
+          }
+        },
+        {
+          "name": "Хуёвые вопросы)))",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Ребусы",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Любимая Шкила",
+      "kind": "standard",
+      "themes": [
+        {
+          "name": "Математика",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Русский язык",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "Литература",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "История",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        },
+        {
+          "name": "География",
+          "questions": 5,
+          "types": {
+            "simple": 5
+          }
+        }
+      ]
+    }
+  ],
+  "warnings": {}
+}
