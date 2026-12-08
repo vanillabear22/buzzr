@@ -328,6 +328,7 @@ export const ScreenView = z.object({
   serverNow,
   code: RoomCode,
   players: z.array(PlayerPublic),
+  showPlayerScores: z.boolean(),
   spectatorCount: z.number().int().nonnegative(),
   pack: PackRef.nullable(),
   phase: ScreenPhaseView,
@@ -351,6 +352,7 @@ export const PlayerView = z.object({
   code: RoomCode,
   me: PlayerPublic,
   players: z.array(PlayerPublic),
+  showPlayerScores: z.boolean(),
   pack: PackRef.nullable(),
   phase: PlayerPhaseView,
 });
@@ -787,6 +789,7 @@ export function toScreenView(state: State, now: number): ScreenView {
     serverNow: now,
     code: state.code,
     players: state.players.map(publicPlayer),
+    showPlayerScores: state.settings.showPlayerScores,
     spectatorCount: state.spectators.length,
     pack: packRef(state.pack),
     phase: screenPhase(state),
@@ -814,6 +817,7 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     code: state.code,
     me: publicPlayer(me),
     players: state.players.map(publicPlayer),
+    showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
     phase: playerPhase(state, playerId, now),
   };

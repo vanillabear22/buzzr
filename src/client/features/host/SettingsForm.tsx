@@ -127,6 +127,22 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
               <p className="text-xs text-muted-foreground">{m.host_settings_false_starts_hint()}</p>
             </div>
           </div>
+          <div className="flex items-start gap-2">
+            <input
+              id="settings-showPlayerScores"
+              type="checkbox"
+              className={radioClass}
+              checked={settings.showPlayerScores}
+              aria-describedby="settings-showPlayerScores-hint"
+              onChange={(event) => send({ ...settings, showPlayerScores: event.target.checked })}
+            />
+            <div className="flex flex-col gap-0.5">
+              <Label htmlFor="settings-showPlayerScores">{m.host_settings_show_scores()}</Label>
+              <p id="settings-showPlayerScores-hint" className="text-xs text-muted-foreground">
+                {m.host_settings_show_scores_hint()}
+              </p>
+            </div>
+          </div>
           <div role="radiogroup" aria-label={m.host_settings_reveal_label()} className="flex flex-col gap-1.5">
             <p className="text-sm">{m.host_settings_reveal_label()}</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1">

@@ -26,7 +26,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
         <QuestionBody phase={phase} view={view} nameOf={nameOf} />
       ) : (
         <>
-          <ScoreStrip me={me} players={players} />
+          {(view.showPlayerScores || phase.kind === 'finished') && <ScoreStrip me={me} players={players} />}
           <div className="flex flex-1 flex-col gap-3">
             {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
             {phase.kind === 'board' && <BoardBody phase={phase} chooser={nameOf(phase.chooserId)} />}
@@ -92,7 +92,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
 
   return (
     <>
-      <ScoreStrip me={view.me} players={view.players} />
+      {view.showPlayerScores && <ScoreStrip me={view.me} players={view.players} />}
       <header className="flex items-baseline justify-between gap-3">
         <h1 className="min-w-0 text-base font-semibold wrap-anywhere">{phase.themeName}</h1>
         <p className="shrink-0 text-sm font-medium">

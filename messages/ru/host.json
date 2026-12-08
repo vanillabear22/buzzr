@@ -181,6 +181,8 @@
   "host_settings_range": "Целое число от {min} до {max}.",
   "host_settings_false_starts": "Фальстарты",
   "host_settings_false_starts_hint": "Нажатие до открытия кнопок блокирует игрока на секунду.",
+  "host_settings_show_scores": "Показывать строку с очками игроков",
+  "host_settings_show_scores_hint": "Во время игры на общем экране и телефонах игроков.",
   "host_settings_reveal_label": "Ответ после верного",
   "host_settings_reveal_host": "По кнопке ведущего",
   "host_settings_reveal_auto": "Сразу",

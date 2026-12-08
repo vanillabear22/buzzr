@@ -7,6 +7,7 @@ const view: PlayerView = {
   code: 'ABCD',
   me: { id: 'p1', name: 'Аня', color: 0, score: 0, connected: true },
   players: [],
+  showPlayerScores: true,
   pack: null,
   phase: { kind: 'lobby' },
 };

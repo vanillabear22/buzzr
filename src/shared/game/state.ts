@@ -68,6 +68,8 @@ export const GameSettings = z.object({
   falseStarts: z.boolean(),
   /** Кто открывает правильный ответ после верного ответа игрока. */
   revealAfterCorrect: z.enum(['host', 'auto']),
+  /** Показывать ли строку счёта на общем экране и телефонах игроков. */
+  showPlayerScores: z.boolean().default(true),
 });
 export type GameSettings = z.infer<typeof GameSettings>;
 
@@ -81,6 +83,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   finalAnswerSec: 45,
   falseStarts: true,
   revealAfterCorrect: 'host',
+  showPlayerScores: true,
 };
 
 /** Фальстарты: игрок → время первого раннего нажатия. */

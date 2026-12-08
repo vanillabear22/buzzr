@@ -52,10 +52,10 @@ describe('views в лобби', () => {
     expect(JSON.stringify(view)).not.toContain('Зритель');
   });
 
-  it('зритель видит то же лобби, без контекста воспроизведения', () => {
+  it('зритель видит лобби без контекста воспроизведения и настройки строки счёта', () => {
     const view = toSpectatorView(sample(), NOW);
     expect(SpectatorView.parse(view)).toEqual(view);
-    expect(toScreenView(sample(), NOW)).toEqual({ ...view, mediaContext: null });
+    expect(toScreenView(sample(), NOW)).toEqual({ ...view, mediaContext: null, showPlayerScores: true });
   });
 
   it('игрок видит себя и список', () => {

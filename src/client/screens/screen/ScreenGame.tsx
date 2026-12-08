@@ -117,7 +117,7 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
             )}
           </div>
         </LayoutGroup>
-        {phase.kind !== 'finished' && (
+        {view.showPlayerScores && phase.kind !== 'finished' && (
           <Scoreboard
             players={view.players}
             chooserId={phase.kind === 'board' ? null : chooserId}
