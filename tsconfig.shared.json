@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/shared.tsbuildinfo"
+  },
+  "include": ["src/shared/**/*.ts"],
+  "exclude": ["src/shared/**/*.test.ts"]
+}

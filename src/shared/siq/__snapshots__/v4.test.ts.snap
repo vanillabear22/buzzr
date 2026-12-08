@@ -1,0 +1,644 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
+{
+  "media": [],
+  "pack": {
+    "authors": [],
+    "formatVersion": 1,
+    "name": "Грязный",
+    "rounds": [
+      {
+        "kind": "standard",
+        "name": "Странный",
+        "themes": [
+          {
+            "name": "Всякое",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "а",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Текст",
+                  },
+                ],
+                "price": 100,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "б",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Без картинки",
+                  },
+                ],
+                "price": 200,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "д",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Голограмма",
+                  },
+                ],
+                "price": 300,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "е",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кривой cost",
+                  },
+                ],
+                "price": 400,
+                "selectionMode": "exceptCurrent",
+                "sources": [],
+                "type": "secret",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [],
+  },
+  "report": {
+    "sourceVersion": 4,
+    "stats": {
+      "media": 0,
+      "questions": 4,
+      "rounds": 1,
+      "themes": 1,
+    },
+    "warnings": [
+      {
+        "code": "external_media",
+        "message": "Логотип пакета — внешняя ссылка, он пропущен: игра работает офлайн.",
+      },
+      {
+        "code": "unknown_round_type",
+        "location": {
+          "round": "Странный",
+        },
+        "message": "Неизвестный тип раунда «weird» в раунде «Странный», раунд играется как обычный.",
+      },
+      {
+        "code": "external_media",
+        "location": {
+          "question": 100,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Внешняя ссылка «http://example.com/a.jpg» пропущена: игра работает офлайн.",
+      },
+      {
+        "code": "missing_media",
+        "location": {
+          "question": 200,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Файл «нет.png» не найден в пакете (папка Images).",
+      },
+      {
+        "code": "empty_question_removed",
+        "location": {
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Пустой вопрос (цена -1) в теме «Всякое» пропущен.",
+      },
+      {
+        "code": "invalid_price",
+        "location": {
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Некорректная цена «10.5» в теме «Всякое», вопрос пропущен.",
+      },
+      {
+        "code": "unknown_content_type",
+        "location": {
+          "question": 300,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Неизвестный тип атома «hologram», атом пропущен.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 400,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Некорректное значение cost «много», параметр пропущен.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 400,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "Неподдерживаемый параметр «color» вопроса, он пропущен.",
+      },
+      {
+        "code": "empty_question_removed",
+        "location": {
+          "question": 500,
+          "round": "Странный",
+          "theme": "Всякое",
+        },
+        "message": "У вопроса за 500 в теме «Всякое» нет показываемого содержимого, вопрос пропущен.",
+      },
+      {
+        "code": "empty_theme_removed",
+        "location": {
+          "round": "Странный",
+          "theme": "Пустая",
+        },
+        "message": "Тема «Пустая» не содержит вопросов и удалена.",
+      },
+    ],
+  },
+}
+`;
+
+exports[`parseV4: снапшоты > классический пакет 1`] = `
+{
+  "media": [
+    "Images/Картинка кота.png",
+    "Images/ответ.jpg",
+    "Audio/мяу.mp3",
+    "Video/clip.mp4",
+  ],
+  "pack": {
+    "authors": [
+      "Иван",
+    ],
+    "comment": "Пакет для друзей",
+    "date": "01.02.2020",
+    "difficulty": 5,
+    "formatVersion": 1,
+    "language": "ru-RU",
+    "name": "Тест",
+    "publisher": "Клуб",
+    "restriction": "12+",
+    "rounds": [
+      {
+        "kind": "standard",
+        "name": "Раунд 1",
+        "themes": [
+          {
+            "comment": "Тема про зверей",
+            "name": "Животные",
+            "questions": [
+              {
+                "answerContent": [
+                  {
+                    "kind": "image",
+                    "placement": "screen",
+                    "src": "Images/ответ.jpg",
+                    "waitForFinish": true,
+                  },
+                ],
+                "answers": [
+                  "Барсик",
+                ],
+                "authors": [
+                  "Раундов",
+                ],
+                "comment": "Кот реальный",
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Как зовут кота?",
+                  },
+                  {
+                    "kind": "text",
+                    "placement": "replic",
+                    "text": "Подсказка: он рыжий",
+                  },
+                  {
+                    "kind": "image",
+                    "placement": "screen",
+                    "src": "Images/Картинка кота.png",
+                    "waitForFinish": true,
+                  },
+                ],
+                "price": 100,
+                "sources": [
+                  "Интернет",
+                ],
+                "type": "simple",
+                "wrongAnswers": [
+                  "Мурзик",
+                ],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Кошка",
+                  "Кот",
+                ],
+                "authors": [
+                  "Раундов",
+                ],
+                "content": [
+                  {
+                    "durationSec": 10,
+                    "kind": "audio",
+                    "placement": "background",
+                    "src": "Audio/мяу.mp3",
+                    "waitForFinish": true,
+                  },
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кто мяукает?",
+                  },
+                ],
+                "price": 200,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+          {
+            "name": "Города",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Москва",
+                ],
+                "authors": [
+                  "Темов",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Столица России?",
+                  },
+                ],
+                "price": 300,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Париж",
+                ],
+                "authors": [
+                  "Темов",
+                ],
+                "content": [
+                  {
+                    "kind": "video",
+                    "placement": "screen",
+                    "src": "Video/clip.mp4",
+                    "waitForFinish": true,
+                  },
+                ],
+                "price": 500,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        "kind": "standard",
+        "name": "Раунд 2",
+        "themes": [
+          {
+            "name": "Числа",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "4",
+                ],
+                "authors": [
+                  "Иван",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "2+2?",
+                  },
+                ],
+                "price": 100,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        "kind": "final",
+        "name": "Финал",
+        "themes": [
+          {
+            "name": "Космос",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Меркурий",
+                ],
+                "authors": [
+                  "Иван",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Первая планета?",
+                  },
+                ],
+                "price": 0,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+          {
+            "name": "Море",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Тихий",
+                ],
+                "authors": [
+                  "Иван",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Самый большой океан?",
+                  },
+                ],
+                "price": 0,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [
+      "животные",
+      "города",
+    ],
+  },
+  "report": {
+    "sourceVersion": 4,
+    "stats": {
+      "media": 4,
+      "questions": 7,
+      "rounds": 3,
+      "themes": 5,
+    },
+    "warnings": [],
+  },
+}
+`;
+
+exports[`parseV4: снапшоты > спецвопросы 1`] = `
+{
+  "media": [],
+  "pack": {
+    "authors": [],
+    "formatVersion": 1,
+    "name": "Тест",
+    "rounds": [
+      {
+        "kind": "standard",
+        "name": "Спец",
+        "themes": [
+          {
+            "name": "Особые",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Аукцион",
+                  },
+                ],
+                "price": 100,
+                "sources": [],
+                "type": "stake",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Спонсорский",
+                  },
+                ],
+                "price": 200,
+                "sources": [],
+                "type": "noRisk",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кот в мешке",
+                  },
+                ],
+                "price": 300,
+                "priceRange": {
+                  "max": 500,
+                  "min": 100,
+                  "step": 100,
+                },
+                "selectionMode": "exceptCurrent",
+                "sources": [],
+                "theme": "Кошки",
+                "type": "secret",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Bag after",
+                  },
+                ],
+                "price": 400,
+                "priceRange": {
+                  "max": 200,
+                  "min": 200,
+                  "step": 0,
+                },
+                "selectionMode": "any",
+                "sources": [],
+                "theme": "Собаки",
+                "type": "secret",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Bag before",
+                  },
+                ],
+                "price": 500,
+                "selectionMode": "exceptCurrent",
+                "sources": [],
+                "theme": "Птицы",
+                "type": "secretPublicPrice",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Bag never",
+                  },
+                ],
+                "price": 600,
+                "selectionMode": "any",
+                "sources": [],
+                "theme": "Рыбы",
+                "type": "secretNoQuestion",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "ответ",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Неизвестный",
+                  },
+                ],
+                "price": 700,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [],
+  },
+  "report": {
+    "sourceVersion": 4,
+    "stats": {
+      "media": 0,
+      "questions": 7,
+      "rounds": 1,
+      "themes": 1,
+    },
+    "warnings": [
+      {
+        "code": "unknown_question_type",
+        "location": {
+          "question": 700,
+          "round": "Спец",
+          "theme": "Особые",
+        },
+        "message": "Неизвестный тип вопроса «mystery», вопрос играется как обычный.",
+      },
+    ],
+  },
+}
+`;

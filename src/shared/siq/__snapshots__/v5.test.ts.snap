@@ -1,0 +1,796 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`parseV5: снапшоты > грязный пакет 1`] = `
+{
+  "media": [],
+  "pack": {
+    "authors": [],
+    "formatVersion": 1,
+    "name": "Тест",
+    "rounds": [
+      {
+        "kind": "standard",
+        "name": "Грязный",
+        "themes": [
+          {
+            "name": "Тема",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Пётр Петрович Сидоров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Нормальный",
+                  },
+                ],
+                "price": 100,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Пётр Петрович Сидоров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Текст остался",
+                  },
+                ],
+                "price": 200,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Пётр Петрович Сидоров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Неизвестный элемент",
+                  },
+                ],
+                "price": 500,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Пётр Петрович Сидоров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "С параметрами",
+                  },
+                ],
+                "price": 600,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [],
+  },
+  "report": {
+    "sourceVersion": 5,
+    "stats": {
+      "media": 0,
+      "questions": 4,
+      "rounds": 1,
+      "themes": 1,
+    },
+    "warnings": [
+      {
+        "code": "unknown_round_type",
+        "location": {
+          "round": "Грязный",
+        },
+        "message": "Неизвестный тип раунда «weird», раунд «Грязный» играется как обычный.",
+      },
+      {
+        "code": "external_media",
+        "location": {
+          "question": 100,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Внешняя ссылка «http://example.com/a.png» пропущена: игра работает без интернета.",
+      },
+      {
+        "code": "missing_media",
+        "location": {
+          "question": 200,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Файл «нет.png» не найден в пакете (папка Images).",
+      },
+      {
+        "code": "empty_question_removed",
+        "location": {
+          "question": -1,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Пустой вопрос (цена -1) пропущен.",
+      },
+      {
+        "code": "invalid_price",
+        "location": {
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Некорректная цена вопроса «3.5», вопрос пропущен.",
+      },
+      {
+        "code": "empty_question_removed",
+        "location": {
+          "question": 400,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "У вопроса нет показываемого содержимого (параметр «question» отсутствует или пуст), вопрос пропущен.",
+      },
+      {
+        "code": "unknown_content_type",
+        "location": {
+          "question": 500,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Неизвестный тип элемента контента «hologram» пропущен.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 600,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Параметр «answerOptions» пока не поддерживается и пропущен.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 600,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Неизвестный параметр «foo» пропущен.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 600,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Значение «sideways» параметра «selectionMode» не поддерживается.",
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 600,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "message": "Параметр «price» имеет неверный формат и пропущен.",
+      },
+      {
+        "code": "empty_theme_removed",
+        "location": {
+          "round": "Грязный",
+          "theme": "Пустая",
+        },
+        "message": "Тема «Пустая» не содержит вопросов и удалена.",
+      },
+    ],
+  },
+}
+`;
+
+exports[`parseV5: снапшоты > классический пакет 1`] = `
+{
+  "media": [
+    "Images/logo.png",
+    "Images/Фото кота.jpg",
+    "Audio/голос.mp3",
+    "Video/clip.mp4",
+  ],
+  "pack": {
+    "authors": [
+      "Иван Петров",
+    ],
+    "comment": "Пакет для вечеринки",
+    "date": "01.02.2024",
+    "difficulty": 5,
+    "formatVersion": 1,
+    "language": "ru-RU",
+    "logo": "Images/logo.png",
+    "name": "Классика",
+    "publisher": "Клуб",
+    "restriction": "12+",
+    "rounds": [
+      {
+        "comment": "Лёгкий раунд",
+        "kind": "standard",
+        "name": "Раунд 1",
+        "themes": [
+          {
+            "comment": "Про зверей",
+            "name": "Животные",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Кот",
+                ],
+                "authors": [
+                  "Анна Сидорова",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кто мяукает?",
+                  },
+                  {
+                    "kind": "text",
+                    "placement": "replic",
+                    "text": "Подсказка ведущего",
+                  },
+                ],
+                "price": 100,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [
+                  "Собака",
+                ],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Кот",
+                  "Кошка",
+                ],
+                "authors": [
+                  "Анна Сидорова",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кто это?",
+                  },
+                  {
+                    "kind": "image",
+                    "placement": "screen",
+                    "src": "Images/Фото кота.jpg",
+                    "waitForFinish": true,
+                  },
+                ],
+                "price": 200,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Анна Сидорова",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Угадайте голос",
+                  },
+                  {
+                    "durationSec": 10,
+                    "kind": "audio",
+                    "placement": "background",
+                    "src": "Audio/голос.mp3",
+                    "waitForFinish": false,
+                  },
+                ],
+                "price": 300,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Ответ",
+                ],
+                "authors": [
+                  "Анна Сидорова",
+                ],
+                "content": [
+                  {
+                    "kind": "video",
+                    "placement": "screen",
+                    "src": "Video/clip.mp4",
+                    "waitForFinish": true,
+                  },
+                ],
+                "price": 400,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вот что",
+                  },
+                  {
+                    "kind": "image",
+                    "placement": "screen",
+                    "src": "Images/Фото кота.jpg",
+                    "waitForFinish": true,
+                  },
+                ],
+                "answers": [
+                  "007",
+                ],
+                "authors": [
+                  "Анна Сидорова",
+                ],
+                "comment": "Комментарий вопроса",
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Что на картинке?",
+                  },
+                ],
+                "price": 500,
+                "sources": [
+                  "Свой источник",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+          {
+            "name": "Города",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Париж",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Столица Франции?",
+                  },
+                ],
+                "price": 100,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Токио",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Столица Японии?",
+                  },
+                ],
+                "price": 200,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        "kind": "standard",
+        "name": "Раунд 2",
+        "themes": [
+          {
+            "name": "Кино",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "Вачовски",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Режиссёр «Матрицы»?",
+                  },
+                ],
+                "price": 100,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "Киану Ривз",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Кто играл Нео?",
+                  },
+                ],
+                "price": 200,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        "kind": "final",
+        "name": "Финал",
+        "themes": [
+          {
+            "name": "Наука",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "H2O",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Формула воды?",
+                  },
+                ],
+                "price": 0,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+          {
+            "name": "Спорт",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "11",
+                ],
+                "authors": [
+                  "Иван Петров",
+                ],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Сколько игроков в футбольной команде?",
+                  },
+                ],
+                "price": 0,
+                "sources": [
+                  "Энциклопедия",
+                ],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [
+      "история",
+      "кино",
+    ],
+  },
+  "report": {
+    "sourceVersion": 5,
+    "stats": {
+      "media": 4,
+      "questions": 11,
+      "rounds": 3,
+      "themes": 5,
+    },
+    "warnings": [],
+  },
+}
+`;
+
+exports[`parseV5: снапшоты > спецвопросы 1`] = `
+{
+  "media": [],
+  "pack": {
+    "authors": [],
+    "formatVersion": 1,
+    "name": "Тест",
+    "rounds": [
+      {
+        "kind": "standard",
+        "name": "Спец",
+        "themes": [
+          {
+            "name": "Особые",
+            "questions": [
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-stake",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос stake",
+                  },
+                ],
+                "price": 100,
+                "sources": [],
+                "type": "stake",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-noRisk",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос noRisk",
+                  },
+                ],
+                "price": 200,
+                "sources": [],
+                "type": "noRisk",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-secret",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос secret",
+                  },
+                ],
+                "price": 300,
+                "priceRange": {
+                  "max": 500,
+                  "min": 100,
+                  "step": 100,
+                },
+                "selectionMode": "exceptCurrent",
+                "sources": [],
+                "theme": "Секретная тема",
+                "type": "secret",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-secretPublicPrice",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос secretPublicPrice",
+                  },
+                ],
+                "price": 400,
+                "priceRange": {
+                  "max": 200,
+                  "min": 200,
+                  "step": 0,
+                },
+                "selectionMode": "any",
+                "sources": [],
+                "type": "secretPublicPrice",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-secretNoQuestion",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос secretNoQuestion",
+                  },
+                ],
+                "price": 500,
+                "sources": [],
+                "theme": "Без вопроса",
+                "type": "secretNoQuestion",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-forYourself",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос forYourself",
+                  },
+                ],
+                "price": 600,
+                "sources": [],
+                "type": "noRisk",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-stakeAll",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос stakeAll",
+                  },
+                ],
+                "price": 700,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+              {
+                "answerContent": [],
+                "answers": [
+                  "А-zzz",
+                ],
+                "authors": [],
+                "content": [
+                  {
+                    "kind": "text",
+                    "placement": "screen",
+                    "text": "Вопрос zzz",
+                  },
+                ],
+                "price": 800,
+                "sources": [],
+                "type": "simple",
+                "wrongAnswers": [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    "tags": [],
+  },
+  "report": {
+    "sourceVersion": 5,
+    "stats": {
+      "media": 0,
+      "questions": 8,
+      "rounds": 1,
+      "themes": 1,
+    },
+    "warnings": [
+      {
+        "code": "unknown_question_type",
+        "location": {
+          "question": 700,
+          "round": "Спец",
+          "theme": "Особые",
+        },
+        "message": "Тип вопроса «stakeAll» пока не поддерживается, вопрос играется как обычный.",
+      },
+      {
+        "code": "unknown_question_type",
+        "location": {
+          "question": 800,
+          "round": "Спец",
+          "theme": "Особые",
+        },
+        "message": "Неизвестный тип вопроса «zzz», вопрос играется как обычный.",
+      },
+    ],
+  },
+}
+`;

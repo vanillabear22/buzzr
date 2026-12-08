@@ -1,0 +1,23 @@
+# Зависимости и сборка
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Пакеты и сохранения игр
+data/
+
+# Окружение и секреты
+.env
+.env.*
+!.env.example
+
+# Логи и системные файлы
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Реальные пакеты вопросов (лицензии авторов)
+fixtures/*.siq

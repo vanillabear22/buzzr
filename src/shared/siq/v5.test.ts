@@ -1,0 +1,292 @@
+import { describe, expect, it } from 'vitest';
+import { importSiq } from './import.ts';
+import { buildSiq } from './testing/buildSiq.ts';
+import type { SiqImportResult } from './types.ts';
+
+const NS = 'https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd';
+const BIN = new Uint8Array([1, 2, 3]);
+
+function snapshotOf(result: SiqImportResult): unknown {
+  return { pack: result.pack, report: result.report, media: result.media.map((file) => file.path) };
+}
+
+function q(price: number, body: string, attrs = '', tail = '<right><answer>Ответ</answer></right>'): string {
+  return `<question price="${price}"${attrs}><params><param name="question" type="content">${body}</param></params>${tail}</question>`;
+}
+
+function pkg(rounds: string, attrs = '', head = ''): string {
+  return `<?xml version="1.0" encoding="utf-8"?>
+<package name="Тест" version="5" xmlns="${NS}"${attrs}>${head}<rounds>${rounds}</rounds></package>`;
+}
+
+function run(contentXml: string, files: Record<string, Uint8Array | string> = {}): SiqImportResult {
+  return importSiq(buildSiq({ contentXml, files }));
+}
+
+function single(body: string, attrs = '', files: Record<string, Uint8Array | string> = {}): SiqImportResult {
+  return run(
+    pkg(`<round name="Р"><themes><theme name="Т"><questions>${q(100, body, attrs)}</questions></theme></themes></round>`),
+    files,
+  );
+}
+
+describe('parseV5: снапшоты', () => {
+  it('классический пакет', () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<package name="Классика" version="5" id="0d7ac1b2" restriction="12+" date="01.02.2024" publisher="Клуб" difficulty="5"
+  language="ru-RU" logo="@logo.png" xmlns="${NS}">
+  <tags><tag>история</tag><tag>кино</tag></tags>
+  <info>
+    <authors><author>Иван Петров</author></authors>
+    <sources><source>Энциклопедия</source></sources>
+    <comments>Пакет для вечеринки</comments>
+  </info>
+  <rounds>
+    <round name="Раунд 1">
+      <info><comments>Лёгкий раунд</comments></info>
+      <themes>
+        <theme name="Животные">
+          <info><authors><author>Анна Сидорова</author></authors><comments>Про зверей</comments></info>
+          <questions>
+            ${q(100, '<item>Кто мяукает?</item><item placement="replic">Подсказка ведущего</item>', '', '<right><answer>Кот</answer></right><wrong><answer>Собака</answer></wrong>')}
+            ${q(200, '<item>Кто это?</item><item type="image" isRef="True">Фото кота.jpg</item>', '', '<right><answer>Кот</answer><answer>Кошка</answer></right>')}
+            ${q(300, '<item>Угадайте голос</item><item type="audio" isRef="True" duration="00:00:10" waitForFinish="False">голос.mp3</item>', '')}
+            ${q(400, '<item type="video" isRef="True" placement="screen">clip.mp4</item>')}
+            <question price="500"><info><sources><source>Свой источник</source></sources><comments>Комментарий вопроса</comments></info>
+              <params>
+                <param name="question" type="content"><item>Что на картинке?</item></param>
+                <param name="answer" type="content"><item>Вот что</item><item type="image" isRef="true">Фото кота.jpg</item></param>
+              </params>
+              <right><answer>007</answer></right>
+            </question>
+          </questions>
+        </theme>
+        <theme name="Города">
+          <questions>
+            ${q(100, '<item>Столица Франции?</item>', '', '<right><answer>Париж</answer></right>')}
+            ${q(200, '<item>Столица Японии?</item>', '', '<right><answer>Токио</answer></right>')}
+          </questions>
+        </theme>
+      </themes>
+    </round>
+    <round name="Раунд 2" type="standart">
+      <themes>
+        <theme name="Кино">
+          <questions>
+            ${q(100, '<item>Режиссёр «Матрицы»?</item>', '', '<right><answer>Вачовски</answer></right>')}
+            ${q(200, '<item>Кто играл Нео?</item>', '', '<right><answer>Киану Ривз</answer></right>')}
+          </questions>
+        </theme>
+      </themes>
+    </round>
+    <round name="Финал" type="final">
+      <themes>
+        <theme name="Наука"><questions>${q(0, '<item>Формула воды?</item>', '', '<right><answer>H2O</answer></right>')}</questions></theme>
+        <theme name="Спорт"><questions>${q(0, '<item>Сколько игроков в футбольной команде?</item>', '', '<right><answer>11</answer></right>')}</questions></theme>
+      </themes>
+    </round>
+  </rounds>
+</package>`;
+    const result = run(xml, {
+      'Images/logo.png': BIN,
+      [`Images/${encodeURIComponent('Фото кота.jpg')}`]: BIN,
+      [`Audio/${encodeURIComponent('голос.mp3')}`]: BIN,
+      'Video/clip.mp4': BIN,
+    });
+    expect(snapshotOf(result)).toMatchSnapshot();
+  });
+
+  it('спецвопросы', () => {
+    const special = (price: number, type: string, extra = ''): string =>
+      `<question price="${price}" type="${type}"><params>${extra}<param name="question" type="content"><item>Вопрос ${type}</item></param></params><right><answer>А-${type}</answer></right></question>`;
+    const xml = pkg(`<round name="Спец"><themes><theme name="Особые"><questions>
+      ${special(100, 'stake')}
+      ${special(200, 'noRisk')}
+      ${special(300, 'secret', '<param name="theme">Секретная тема</param><param name="price" type="numberSet"><numberSet minimum="100" maximum="500" step="100"/></param><param name="selectionMode">exceptCurrent</param>')}
+      ${special(400, 'secretPublicPrice', '<param name="price" type="numberSet"><numberSet minimum="200" maximum="200" step="0"/></param><param name="selectionMode">any</param>')}
+      ${special(500, 'secretNoQuestion', '<param name="theme">Без вопроса</param>')}
+      ${special(600, 'forYourself')}
+      ${special(700, 'stakeAll')}
+      ${special(800, 'zzz')}
+    </questions></theme></themes></round>`);
+    expect(snapshotOf(run(xml))).toMatchSnapshot();
+  });
+
+  it('грязный пакет', () => {
+    const xml = pkg(
+      `<round name="Грязный" type="weird"><info><authors><author>@a1</author></authors></info><themes>
+      <theme name="Тема"><questions>
+        ${q(100, '<item>Нормальный</item><item type="image" isRef="false">http://example.com/a.png</item>')}
+        ${q(200, '<item type="image" isRef="true">нет.png</item><item>Текст остался</item>')}
+        ${q(-1, '<item>Пустой</item>')}
+        <question price="3.5"><params><param name="question" type="content"><item>x</item></param></params><right><answer>a</answer></right></question>
+        <question price="400"><params><param name="theme">Т</param></params><right><answer>a</answer></right></question>
+        ${q(500, '<item>Неизвестный элемент</item><item type="hologram">h</item>')}
+        <question price="600"><params>
+          <param name="question" type="content"><item>С параметрами</item></param>
+          <param name="answerOptions" type="group"><param name="A" type="content"><item>1</item></param></param>
+          <param name="foo">bar</param>
+          <param name="selectionMode">sideways</param>
+          <param name="price" type="numberSet"><numberSet minimum="x" maximum="5"/></param>
+        </params><right><answer>Ответ</answer></right></question>
+      </questions></theme>
+      <theme name="Пустая"><questions></questions></theme>
+    </themes></round>`,
+      '',
+      `<info><authors><author>@a2</author></authors></info>
+       <global><Authors><Author id="a1"><Name>Пётр</Name><SecondName>Петрович</SecondName><Surname>Сидоров</Surname></Author></Authors></global>`,
+    );
+    const result = run(xml);
+    expect(snapshotOf(result)).toMatchSnapshot();
+    expect(result.report.warnings.length).toBeGreaterThan(8);
+  });
+});
+
+describe('parseV5: правила', () => {
+  it('audio по умолчанию background, остальное screen', () => {
+    const { pack } = single(
+      '<item type="audio" isRef="true">a.mp3</item><item type="image" isRef="true">i.png</item>',
+      '',
+      { 'Audio/a.mp3': BIN, 'Images/i.png': BIN },
+    );
+    const content = pack.rounds[0]?.themes[0]?.questions[0]?.content;
+    expect(content?.map((i) => (i.kind === 'text' ? i.placement : i.placement))).toEqual(['background', 'screen']);
+  });
+
+  it('isRef регистронезависим', () => {
+    const { pack } = single(
+      '<item type="image" isRef="True">i.png</item><item type="image" isRef="true">i.png</item>',
+      '',
+      { 'Images/i.png': BIN },
+    );
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.content).toHaveLength(2);
+  });
+
+  it('один файл по двум ссылкам даёт один media', () => {
+    const result = single(
+      '<item type="image" isRef="true">i.png</item><item type="image" isRef="true">i.png</item>',
+      '',
+      { 'Images/i.png': BIN },
+    );
+    expect(result.media).toHaveLength(1);
+  });
+
+  it('ответ 007 остаётся строкой', () => {
+    const { pack } = run(
+      pkg(
+        `<round name="Р"><themes><theme name="Т"><questions>${q(100, '<item>?</item>', '', '<right><answer>007</answer></right>')}</questions></theme></themes></round>`,
+      ),
+    );
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.answers).toEqual(['007']);
+  });
+
+  it('авторы наследуются package → round → theme → question', () => {
+    const xml = pkg(
+      `<round name="Р1"><themes>
+        <theme name="Т1"><questions>${q(100, '<item>?</item>')}</questions></theme>
+        <theme name="Т2"><info><authors><author>Автор темы</author></authors></info><questions>
+          ${q(100, '<item>?</item>')}
+          <question price="200"><info><authors><author>Автор вопроса</author></authors></info><params><param name="question"><item>?</item></param></params><right><answer>a</answer></right></question>
+        </questions></theme></themes></round>
+       <round name="Р2"><info><authors><author>Автор раунда</author></authors></info><themes>
+        <theme name="Т3"><questions>${q(100, '<item>?</item>')}</questions></theme></themes></round>`,
+      '',
+      '<info><authors><author>Автор пакета</author></authors></info>',
+    );
+    const { pack } = run(xml);
+    expect(pack.authors).toEqual(['Автор пакета']);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.authors).toEqual(['Автор пакета']);
+    expect(pack.rounds[0]?.themes[1]?.questions.map((x) => x.authors)).toEqual([['Автор темы'], ['Автор вопроса']]);
+    expect(pack.rounds[1]?.themes[0]?.questions[0]?.authors).toEqual(['Автор раунда']);
+  });
+
+  it('разрешает @id#примечание из global; нет записи — отбрасывает', () => {
+    const xml = pkg(
+      `<round name="Р"><themes><theme name="Т"><questions>
+        <question price="100"><info><sources><source>@s1#стр. 5</source><source>@missing</source></sources></info><params><param name="question"><item>?</item></param></params><right><answer>a</answer></right></question>
+      </questions></theme></themes></round>`,
+      '',
+      '<global><Sources><Source id="s1"><Title>Книга</Title><Author>Автор</Author></Source></Sources></global>',
+    );
+    const { pack } = run(xml);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5']);
+  });
+
+  it('stakeAll даёт simple и unknown_question_type', () => {
+    const { pack, report } = single('<item>?</item>', ' type="stakeAll"');
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('simple');
+    expect(report.warnings.map((w) => w.code)).toEqual(['unknown_question_type']);
+  });
+
+  it('logo без @ не указывается', () => {
+    const xml = pkg(
+      `<round name="Р"><themes><theme name="Т"><questions>${q(100, '<item>?</item>')}</questions></theme></themes></round>`,
+      ' logo="http://x/y.png" difficulty="abc"',
+    );
+    const { pack, report } = run(xml);
+    expect(pack.logo).toBeUndefined();
+    expect(pack.difficulty).toBeUndefined();
+    expect(report.warnings.map((w) => w.code)).toContain('external_media');
+  });
+
+  it('ключи прототипа из XML не ломают импорт', () => {
+    for (const name of ['toString', 'constructor', '__proto__']) {
+      const xml = pkg(
+        `<round name="Р" type="${name}"><themes><theme name="Т"><questions>
+          <question price="100" type="${name}"><params>
+            <param name="${name}">x</param>
+            <param name="question"><item type="${name}">y</item><item>Текст</item></param>
+          </params><right><answer>a</answer></right></question>
+        </questions></theme></themes></round>`,
+      );
+      const { pack, report } = run(xml);
+      expect(pack.rounds[0]?.kind).toBe('standard');
+      expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('simple');
+      const codes = report.warnings.map((w) => w.code);
+      expect(codes).toContain('unknown_round_type');
+      expect(codes).toContain('unknown_question_type');
+      expect(codes).toContain('unknown_content_type');
+      expect(codes).toContain('unsupported_param');
+    }
+  });
+
+  it('тип раунда без учёта регистра', () => {
+    const round = (type: string): string =>
+      `<round name="${type}" type="${type}"><themes><theme name="Т"><questions>${q(100, '<item>?</item>')}</questions></theme></themes></round>`;
+    const { pack, report } = run(pkg(round('Final') + round('ThemeList') + round('STANDART')));
+    expect(pack.rounds.map((r) => r.kind)).toEqual(['final', 'final', 'standard']);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it('вопрос без показываемого содержимого удаляется', () => {
+    const xml = pkg(
+      `<round name="Р"><themes><theme name="Т"><questions>
+        ${q(100, '<item>Живой</item>')}
+        ${q(200, '')}
+        ${q(300, '<item type="image" isRef="false">http://x/a.png</item>')}
+        ${q(400, '<item type="image" isRef="true">нет.png</item>')}
+      </questions></theme></themes></round>`,
+    );
+    const { pack, report } = run(xml);
+    expect(pack.rounds[0]?.themes[0]?.questions.map((x) => x.price)).toEqual([100]);
+    expect(report.warnings.filter((w) => w.code === 'empty_question_removed').map((w) => w.location?.question)).toEqual([
+      200, 300, 400,
+    ]);
+  });
+
+  it('secretNoQuestion без содержимого остаётся в пакете', () => {
+    const xml = pkg(
+      `<round name="Р"><themes><theme name="Т"><questions>
+        <question price="100" type="secretNoQuestion"><params><param name="theme">Т1</param></params><right><answer>a</answer></right></question>
+        ${q(200, '', ' type="secretNoQuestion"')}
+      </questions></theme></themes></round>`,
+    );
+    const { pack, report } = run(xml);
+    const questions = pack.rounds[0]?.themes[0]?.questions;
+    expect(questions?.map((x) => [x.price, x.type, x.content])).toEqual([
+      [100, 'secretNoQuestion', []],
+      [200, 'secretNoQuestion', []],
+    ]);
+    expect(report.warnings).toEqual([]);
+  });
+});
