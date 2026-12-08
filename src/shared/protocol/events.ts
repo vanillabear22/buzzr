@@ -14,6 +14,24 @@ export const RoomCodeInput = z
 const Id = z.string().min(1).max(64);
 const Token = z.string().min(1).max(128);
 const Empty = z.object({});
+const Index = z.int().nonnegative().max(999);
+/** Счёт, который ведущий может выставить вручную. */
+const ScoreValue = z.int().min(-10_000_000).max(10_000_000);
+
+/** Намерения ведущего. Reducer-действия собирает сервер (время, случайность, пакет). */
+export const HostIntent = z.discriminatedUnion('type', [
+  /** Начать игру с выбранным пакетом. */
+  z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('pick'), themeIndex: Index, questionIndex: Index }),
+  z.object({ type: z.literal('openButtons') }),
+  z.object({ type: z.literal('judge'), correct: z.boolean() }),
+  z.object({ type: z.literal('reveal') }),
+  z.object({ type: z.literal('next') }),
+  z.object({ type: z.literal('adjustScore'), playerId: Id, score: ScoreValue }),
+  z.object({ type: z.literal('undo') }),
+  z.object({ type: z.literal('skipRound') }),
+]);
+export type HostIntent = z.infer<typeof HostIntent>;
 
 export const Address = z.object({
   /** IPv4. */
@@ -69,6 +87,12 @@ export const clientEvents = {
   'packs:list': { payload: Empty, ack: z.object({ packs: z.array(PackSummary) }) },
   /** Удаление пакета, выбранного в активной комнате → `pack_in_use`. */
   'packs:delete': { payload: z.object({ packId: PackId }), ack: Empty },
+  /** Действие ведущего в игре (только хост). */
+  'host:action': { payload: HostIntent, ack: Empty },
+  /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
+  'player:pick': { payload: z.object({ themeIndex: Index, questionIndex: Index }), ack: Empty },
+  /** Нажатие кнопки; время фиксирует сервер. */
+  'player:buzz': { payload: Empty, ack: Empty },
 } as const;
 
 export type ClientEventName = keyof typeof clientEvents;

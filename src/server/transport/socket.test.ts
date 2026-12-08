@@ -3,8 +3,9 @@ import type { AddressInfo } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from '../../shared/protocol/index.ts';
+import { samplePack } from '../../shared/game/testing.ts';
 import type { PackLibrary, SaveStore } from '../services/ports.ts';
-import { RoomService, cryptoRandom } from '../services/RoomService.ts';
+import { RoomService, cryptoRandom, realScheduler } from '../services/RoomService.ts';
 import { SocketBroadcaster } from './broadcaster.ts';
 import { registerSocket, type SocketData } from './socket.ts';
 import type { TypedServer } from './handle.ts';
@@ -25,7 +26,15 @@ const saves: SaveStore = {
 };
 const packs: PackLibrary = {
   list: () => Promise.resolve([]),
-  get: () => Promise.resolve(null),
+  get: (id) =>
+    Promise.resolve(
+      id === 'p1'
+        ? {
+            summary: { id, name: 'Пакет', rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5 as const, warnings: 0 },
+            pack: samplePack(),
+          }
+        : null,
+    ),
   remove: () => Promise.resolve(false),
   importSiq: () => Promise.reject(new Error('not used')),
 };
@@ -39,6 +48,7 @@ beforeEach(async () => {
     saves,
     now: Date.now,
     random: cryptoRandom,
+    scheduler: realScheduler,
     addresses: () => [{ address: '192.168.1.5', interfaceName: 'Wi-Fi' }],
     publicPort: 3000,
     logger,
@@ -208,5 +218,38 @@ describe('socket transport', () => {
     expect(a).toMatchObject({ ok: true });
     expect(b).toEqual(a);
     expect(rooms.hostView(created.data['code'] as string).players).toHaveLength(1);
+  });
+
+  it('игра по сокетам: start → pick → buzz; права на игровые события', async () => {
+    const host = await client();
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = created.data['code'];
+    const phone = await client();
+    const joined = await call(phone, 'player:join', { code, name: 'Аня' });
+    if (!joined.ok) throw new Error('join failed');
+    const spectator = await client();
+    await call(spectator, 'spectator:join', { code, name: 'Зритель' });
+
+    // права
+    expect(await call(host, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(host, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(spectator, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(phone, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(spectator, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+
+    // ошибки правил идут ack-ошибкой с кодом
+    expect(await call(host, 'host:action', { type: 'start' })).toMatchObject({ ok: false, error: { code: 'no_pack' } });
+    expect(await call(host, 'host:selectPack', { packId: 'p1' })).toEqual({ ok: true, data: {} });
+    expect(await call(host, 'host:action', { type: 'start' })).toEqual({ ok: true, data: {} });
+    expect(await call(host, 'host:action', { type: 'next' })).toEqual({ ok: true, data: {} });
+
+    expect(await call(phone, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toEqual({ ok: true, data: {} });
+    expect(rooms.playerView(code as string, joined.data['playerId'] as string).phase.kind).toBe('question');
+    expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: true });
+    expect(await call(host, 'host:action', { type: 'openButtons' })).toEqual({ ok: true, data: {} });
+    // нажал до открытия кнопок — штраф, ошибка правил приходит с кодом
+    expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'false_start' } });
+    expect(await call(phone, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toMatchObject({ ok: false });
   });
 });

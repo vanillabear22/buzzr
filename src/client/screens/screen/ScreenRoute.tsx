@@ -1,6 +1,9 @@
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
+import { useScreenSession } from '@/lib/hooks/use-screen-session';
+import { useGameStore } from '@/lib/store';
+import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
 /** `/screen` без кода: ввод кода комнаты. */
@@ -14,6 +17,15 @@ export function ScreenEntry() {
   );
 }
 
+/** Лобби до старта игры, дальше экран игры по `phase.kind`. Подключение к комнате одно на оба. */
+function ScreenStage({ code }: { code: string }) {
+  const session = useScreenSession(code);
+  const stored = useGameStore((s) => s.screen);
+  const view = stored?.code === code ? stored : null;
+  if (view && view.phase.kind !== 'lobby') return <ScreenGame view={view} phase={view.phase} />;
+  return <ScreenLobby code={code} session={session} view={view} />;
+}
+
 /** `/screen/:code`: общий экран комнаты. */
 export function ScreenRoute() {
   const { code } = useParams();
@@ -21,7 +33,7 @@ export function ScreenRoute() {
   return (
     <>
       <ConnectionBanner />
-      <ScreenLobby code={code.toUpperCase()} />
+      <ScreenStage code={code.toUpperCase()} />
     </>
   );
 }

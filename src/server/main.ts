@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import Fastify from 'fastify';
 import { listAddresses } from './services/network.ts';
 import { PackService } from './services/PackService.ts';
-import { cryptoRandom, RoomService } from './services/RoomService.ts';
+import { cryptoRandom, realScheduler, RoomService } from './services/RoomService.ts';
 import { PackRepository } from './storage/PackRepository.ts';
 import { SaveRepository } from './storage/SaveRepository.ts';
 import { SocketBroadcaster } from './transport/broadcaster.ts';
@@ -31,6 +31,7 @@ const rooms = new RoomService({
   saves: new SaveRepository(dataDir),
   now: Date.now,
   random: cryptoRandom,
+  scheduler: realScheduler,
   addresses: listAddresses,
   publicPort,
   logger: app.log,

@@ -6,7 +6,9 @@ import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
+import { PlayerGame } from './PlayerGame';
 import { PlayerWaiting } from './PlayerWaiting';
+import { SpectatorGame } from './SpectatorGame';
 
 /** Телефон: форма имени → ожидание в цвете игрока. Всю игровую логику ведёт сервер. */
 export function PlayerRoom({ code }: { code: string }) {
@@ -24,16 +26,11 @@ export function PlayerRoom({ code }: { code: string }) {
   }, [inRoom, location.pathname, code, navigate]);
 
   if (state.status === 'player') {
-    return player ? <PlayerWaiting me={player.me} players={player.players} /> : <Loading />;
+    if (!player) return <Loading />;
+    return player.phase.kind === 'lobby' ? <PlayerWaiting me={player.me} players={player.players} /> : <PlayerGame view={player} />;
   }
   if (state.status === 'spectator') {
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-6">
-        <h1 className="text-2xl font-semibold">Вы зритель</h1>
-        <p className="text-haze">Следите за игрой на общем экране. Начало игры ждёт ведущий.</p>
-        {spectator && <p className="text-sm text-haze">В комнате игроков: {spectator.players.length}</p>}
-      </main>
-    );
+    return spectator ? <SpectatorGame view={spectator} /> : <Loading />;
   }
   if (state.status === 'connecting') return <Loading />;
   if (state.status === 'error') {

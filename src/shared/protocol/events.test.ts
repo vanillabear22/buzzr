@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ackSchema, clientEvents, RoomCodeInput } from './events.ts';
+import { ackSchema, clientEvents, HostIntent, RoomCodeInput } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
 import { HttpErrorBody, MediaParams, PackSummary, UploadPackResponse } from './http.ts';
 
@@ -61,5 +61,32 @@ describe('http', () => {
     expect(HttpErrorBody.safeParse({ error: { code: 'x', message: 'm' } }).success).toBe(false);
     expect(MediaParams.safeParse({ packId: 'abc', '*': 'Images/a.jpg' }).success).toBe(true);
     expect(MediaParams.safeParse({ packId: 'a/b', '*': 'x' }).success).toBe(false);
+  });
+
+  it('HostIntent разбирает намерения и отклоняет плохие индексы и счёт', () => {
+    const payload = clientEvents['host:action'].payload;
+    expect(HostIntent.parse({ type: 'pick', themeIndex: 1, questionIndex: 2 })).toEqual({ type: 'pick', themeIndex: 1, questionIndex: 2 });
+    for (const type of ['start', 'openButtons', 'reveal', 'next', 'undo', 'skipRound']) {
+      expect(payload.safeParse({ type }).success).toBe(true);
+    }
+    expect(payload.safeParse({ type: 'judge', correct: true }).success).toBe(true);
+    expect(payload.safeParse({ type: 'judge' }).success).toBe(false);
+    expect(payload.safeParse({ type: 'pick', themeIndex: -1, questionIndex: 0 }).success).toBe(false);
+    expect(payload.safeParse({ type: 'pick', themeIndex: 0, questionIndex: 1.5 }).success).toBe(false);
+    expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: 1.5 }).success).toBe(false);
+    expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: -300 }).success).toBe(true);
+    expect(payload.safeParse({ type: 'nope' }).success).toBe(false);
+  });
+
+  it('player:pick и player:buzz', () => {
+    expect(clientEvents['player:pick'].payload.safeParse({ themeIndex: 0, questionIndex: 3 }).success).toBe(true);
+    expect(clientEvents['player:pick'].payload.safeParse({ themeIndex: 0 }).success).toBe(false);
+    expect(clientEvents['player:buzz'].payload.safeParse({}).success).toBe(true);
+  });
+
+  it('коды ошибок правил этапа 3 доступны в сокете', () => {
+    for (const code of ['not_playing', 'wrong_phase', 'not_your_turn', 'cannot_buzz', 'false_start', 'nothing_to_undo']) {
+      expect(ERROR_CODES).toContain(code);
+    }
   });
 });

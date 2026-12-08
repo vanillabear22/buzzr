@@ -3,6 +3,7 @@ import type { PlayerView } from '../../shared/game/index.ts';
 import { useGameStore } from './store.ts';
 
 const view: PlayerView = {
+  serverNow: 0,
   code: 'ABCD',
   me: { id: 'p1', name: 'Аня', color: 0, score: 0, connected: true },
   players: [],

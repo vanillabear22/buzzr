@@ -113,6 +113,30 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return joined;
     });
 
+    /** Игровые действия игрока: только сокет-игрок, id берётся из `socket.data`, а не из payload. */
+    function requirePlayer(): { code: RoomCode; playerId: string } {
+      const { code, role, id } = socket.data;
+      if (role !== 'player' || !code || !id) throw new AppError('forbidden', 'Действие доступно только игроку.');
+      return { code, playerId: id };
+    }
+
+    on('host:action', async (intent) => {
+      await rooms.hostAction(requireHost(), intent);
+      return {};
+    });
+
+    on('player:pick', ({ themeIndex, questionIndex }) => {
+      const { code, playerId } = requirePlayer();
+      rooms.pick(code, playerId, themeIndex, questionIndex);
+      return {};
+    });
+
+    on('player:buzz', () => {
+      const { code, playerId } = requirePlayer();
+      rooms.buzz(code, playerId);
+      return {};
+    });
+
     on('host:removePlayer', ({ playerId }) => {
       rooms.removePlayer(requireHost(), playerId);
       return {};

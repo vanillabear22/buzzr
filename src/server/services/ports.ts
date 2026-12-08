@@ -39,6 +39,12 @@ export interface SaveStore {
   remove(code: RoomCode): Promise<void>;
 }
 
+/** Планировщик таймеров (в тестах подменяется фейком). */
+export interface Scheduler {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
 /** Проверка прав ведущего для HTTP-маршрутов (реализует RoomService). */
 export interface HostAuth {
   /** `true`, если токен принадлежит ведущему какой-либо активной комнаты. */

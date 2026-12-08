@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLobby, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
+import { BUZZ_TIMEOUT_MS, createLobby, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type PackSummary } from '../../shared/protocol/index.ts';
-import type { Broadcaster, PackLibrary, RoomSave, SaveStore } from './ports.ts';
+import type { Broadcaster, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
+import { samplePack } from '../../shared/game/testing.ts';
 import { RoomService, type RoomRandom } from './RoomService.ts';
 
 class FakeBroadcaster implements Broadcaster {
@@ -51,7 +52,7 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
   return {
     removed,
     list: () => Promise.resolve(ids.map(summary)),
-    get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: {} as never } : null),
+    get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack() } : null),
     remove: (id) => {
       removed.push(id);
       return Promise.resolve(ids.includes(id));
@@ -60,19 +61,57 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
   };
 }
 
-function setup(saves = new FakeSaves()) {
+/** Фейковое время: `advance` двигает часы и запускает сработавшие таймеры по порядку. */
+class FakeClock implements Scheduler {
+  time = 1000;
+  private nextId = 1;
+  private tasks = new Map<number, { at: number; fn: () => void }>();
+  now = () => this.time;
+  get pending(): number {
+    return this.tasks.size;
+  }
+  setTimeout(fn: () => void, ms: number): number {
+    const id = this.nextId++;
+    this.tasks.set(id, { at: this.time + ms, fn });
+    return id;
+  }
+  clearTimeout(handle: unknown): void {
+    this.tasks.delete(handle as number);
+  }
+  /** Запускает все таймеры, не двигая время. */
+  fireAll(): void {
+    for (const [id, task] of [...this.tasks]) {
+      this.tasks.delete(id);
+      task.fn();
+    }
+  }
+  advance(ms: number): void {
+    const target = this.time + ms;
+    for (;;) {
+      const due = [...this.tasks.entries()].filter(([, task]) => task.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      this.tasks.delete(due[0]);
+      this.time = Math.max(this.time, due[1].at);
+      due[1].fn();
+    }
+    this.time = target;
+  }
+}
+
+function setup(saves = new FakeSaves(), clock = new FakeClock()) {
   const broadcaster = new FakeBroadcaster();
   const packs = fakePacks(['p1', 'p2']);
   let n = 0;
-  const random: RoomRandom = { int: (max) => (n++ * 7) % max, token: () => `tok${n++}` };
+  const random: RoomRandom = { int: (max) => (n++ * 7) % max, token: () => `tok${n++}`, fraction: () => 0 };
   const logger = { error: vi.fn() };
   const build = () =>
     new RoomService({
       broadcaster,
       packs,
       saves,
-      now: () => 1000,
+      now: clock.now,
       random,
+      scheduler: clock,
       addresses: () => [
         { address: '192.168.1.5', interfaceName: 'Wi-Fi' },
         { address: '10.0.0.2', interfaceName: 'Eth' },
@@ -80,7 +119,7 @@ function setup(saves = new FakeSaves()) {
       publicPort: 3000,
       logger,
     });
-  return { rooms: build(), build, broadcaster, packs, saves, logger };
+  return { rooms: build(), build, broadcaster, packs, saves, logger, clock };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -272,5 +311,191 @@ describe('RoomService', () => {
     const { rooms } = setup(saves);
     await rooms.restore();
     expect(rooms.isHostToken('h')).toBe(true);
+  });
+
+  describe('игра', () => {
+    async function inGame(env = setup(), players = 2) {
+      const { rooms } = env;
+      const { code } = rooms.createRoom();
+      await rooms.selectPack(code, 'p1');
+      const ids = Array.from({ length: players }, (_, i) => rooms.joinPlayer(code, `Игрок${i + 1}`).playerId);
+      await rooms.hostAction(code, { type: 'start' });
+      return { ...env, code, ids };
+    }
+
+    async function openQuestion(env: Awaited<ReturnType<typeof inGame>>) {
+      const { rooms, code, ids } = env;
+      await rooms.hostAction(code, { type: 'next' });
+      rooms.pick(code, ids[0] as string, 0, 0);
+      await rooms.hostAction(code, { type: 'openButtons' });
+    }
+
+    const stepOf = (rooms: RoomService, code: string) => {
+      const phase = rooms.hostView(code).phase;
+      return phase.kind === 'question' ? phase.step.kind : phase.kind;
+    };
+
+    it('start грузит пакет и запускает игру; нет пакета → no_pack, пакет пропал → not_found', async () => {
+      const env = setup();
+      const { code } = env.rooms.createRoom();
+      env.rooms.joinPlayer(code, 'Аня');
+      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'no_pack');
+      await env.rooms.selectPack(code, 'p1');
+      env.packs.get = () => Promise.resolve(null);
+      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'not_found');
+      const ok = await inGame();
+      expect(ok.rooms.hostView(ok.code).phase.kind).toBe('roundIntro');
+    });
+
+    it('buzz → окно 30 мс → таймер → answering', async () => {
+      const env = await inGame();
+      await openQuestion(env);
+      const { rooms, code, ids, clock } = env;
+      rooms.buzz(code, ids[1] as string);
+      expect(stepOf(rooms, code)).toBe('open');
+      clock.advance(29);
+      expect(stepOf(rooms, code)).toBe('open');
+      clock.advance(1);
+      expect(stepOf(rooms, code)).toBe('answering');
+      expect(rooms.hostView(code).phase).toMatchObject({ answeringId: ids[1] });
+    });
+
+    it('никто не нажал → reveal по таймеру', async () => {
+      const env = await inGame();
+      await openQuestion(env);
+      env.clock.advance(6999);
+      expect(stepOf(env.rooms, env.code)).toBe('open');
+      env.clock.advance(1);
+      expect(stepOf(env.rooms, env.code)).toBe('reveal');
+      expect(env.clock.pending).toBe(0);
+    });
+
+    it('при смене состояния прежний таймер заменяется (один на комнату)', async () => {
+      const env = await inGame();
+      await openQuestion(env);
+      expect(env.clock.pending).toBe(1);
+      env.rooms.buzz(env.code, env.ids[0] as string);
+      expect(env.clock.pending).toBe(1);
+      env.clock.advance(30);
+      expect(env.clock.pending).toBe(0);
+    });
+
+    it('штраф фальстарта: view переразсылается без action, когда он кончается', async () => {
+      const env = await inGame();
+      const { rooms, code, ids, clock, broadcaster } = env;
+      await rooms.hostAction(code, { type: 'next' });
+      rooms.pick(code, ids[0] as string, 0, 0);
+      rooms.buzz(code, ids[1] as string); // до открытия кнопок
+      await rooms.hostAction(code, { type: 'openButtons' });
+      const buttonOf = () => {
+        const view = broadcaster.players.filter((p) => p.playerId === ids[1]).at(-1)?.view.phase;
+        return view?.kind === 'question' ? view.button : null;
+      };
+      expect(buttonOf()).toBe('penalty');
+      clock.advance(999);
+      expect(buttonOf()).toBe('penalty');
+      clock.advance(1);
+      expect(buttonOf()).toBe('open');
+    });
+
+    it('тот же state → ни рассылки, ни записи', async () => {
+      const env = await inGame();
+      await openQuestion(env);
+      await flush();
+      env.broadcaster.clear();
+      const saved = vi.spyOn(env.saves, 'save');
+      env.clock.fireAll(); // таймер сработал раньше срока: reducer вернул тот же state
+      await flush();
+      expect(stepOf(env.rooms, env.code)).toBe('open');
+      expect(env.broadcaster.host).toEqual([]);
+      expect(saved).not.toHaveBeenCalled();
+      expect(env.clock.pending).toBe(1);
+      env.clock.advance(7000);
+      expect(stepOf(env.rooms, env.code)).toBe('reveal');
+    });
+
+    it('права и ошибки правил: pick не того игрока → not_your_turn', async () => {
+      const env = await inGame();
+      await env.rooms.hostAction(env.code, { type: 'next' });
+      expect(() => env.rooms.pick(env.code, env.ids[1] as string, 0, 0)).toThrowError(expect.objectContaining({ code: 'not_your_turn' }));
+    });
+
+    it('ошибка в обработчике таймера логируется и не падает', async () => {
+      const env = await inGame();
+      await openQuestion(env);
+      env.broadcaster.sendToHost = () => {
+        throw new Error('boom');
+      };
+      expect(() => env.clock.advance(7000)).not.toThrow();
+      expect(env.logger.error).toHaveBeenCalled();
+    });
+
+    it('deletePack: игра идёт → pack_in_use даже при отключённом ведущем', async () => {
+      const env = await inGame();
+      env.rooms.disconnect({ code: env.code, role: 'host' });
+      await expect(env.rooms.deletePack('p1')).rejects.toSatisfy((e) => codeOf(e) === 'pack_in_use');
+      expect(env.packs.removed).toEqual([]);
+    });
+
+    it('start: пакет сменился во время загрузки → ошибка, игра не стартует', async () => {
+      const env = setup();
+      const { code } = env.rooms.createRoom();
+      env.rooms.joinPlayer(code, 'Аня');
+      await env.rooms.selectPack(code, 'p1');
+      const get = env.packs.get;
+      env.packs.get = async (id) => {
+        const found = await get(id);
+        env.packs.get = get;
+        await env.rooms.selectPack(code, 'p2');
+        return found;
+      };
+      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
+      expect(env.rooms.hostView(code).phase.kind).toBe('lobby');
+    });
+
+    it('deletePack: завершённая игра не блокирует удаление', async () => {
+      const env = await inGame();
+      await env.rooms.hostAction(env.code, { type: 'skipRound' });
+      await env.rooms.hostAction(env.code, { type: 'skipRound' });
+      expect(env.rooms.hostView(env.code).phase.kind).toBe('finished');
+      env.rooms.disconnect({ code: env.code, role: 'host' });
+      await expect(env.rooms.deletePack('p1')).resolves.toBeUndefined();
+    });
+
+    it('restore: открытые кнопки отсчитываются заново от момента перезапуска', async () => {
+      const saves = new FakeSaves();
+      const first = await inGame(setup(saves));
+      await openQuestion(first);
+      await flush();
+      const second = setup(saves);
+      second.clock.time = first.clock.time + 60_000;
+      await second.rooms.restore();
+      expect(second.clock.pending).toBe(1);
+      second.clock.advance(BUZZ_TIMEOUT_MS - 1);
+      expect(stepOf(second.rooms, first.code)).toBe('open');
+      second.clock.advance(1);
+      expect(stepOf(second.rooms, first.code)).toBe('reveal');
+    });
+
+    it('сохранения: пока идёт запись, промежуточные состояния пропускаются, остаётся последнее', async () => {
+      const writes: RoomSave[] = [];
+      const gates: (() => void)[] = [];
+      const saves = new FakeSaves();
+      saves.save = (_code, data) => {
+        writes.push(data);
+        return new Promise<void>((resolve) => gates.push(resolve));
+      };
+      const { rooms } = setup(saves);
+      const { code } = rooms.createRoom(); // запись 1 стартует
+      for (let i = 0; i < 5; i++) rooms.joinPlayer(code, `И${i}`); // копятся
+      expect(writes).toHaveLength(1);
+      gates[0]?.();
+      await flush();
+      expect(writes).toHaveLength(2);
+      expect(writes[1]?.state.players).toHaveLength(5);
+      gates[1]?.();
+      await flush();
+      expect(writes).toHaveLength(2);
+    });
   });
 });

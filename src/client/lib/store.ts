@@ -14,6 +14,8 @@ export interface GameStore {
   spectator: SpectatorView | null;
   /** Хост удалил этого игрока. */
   removed: boolean;
+  /** Сдвиг часов: `serverNow` последнего view минус локальное время его получения, мс. */
+  clockOffset: number;
   setConnected: (connected: boolean) => void;
   setHost: (view: HostView) => void;
   setAddresses: (addresses: HostAddresses) => void;
@@ -25,6 +27,11 @@ export interface GameStore {
   clearRemoved: () => void;
 }
 
+/** Считается в момент получения view, а не в render. */
+function offsetOf(serverNow: number): number {
+  return serverNow - Date.now();
+}
+
 export const useGameStore = create<GameStore>()((set) => ({
   connected: false,
   host: null,
@@ -34,13 +41,14 @@ export const useGameStore = create<GameStore>()((set) => ({
   player: null,
   spectator: null,
   removed: false,
+  clockOffset: 0,
   setConnected: (connected) => set({ connected }),
-  setHost: (host) => set({ host }),
+  setHost: (host) => set({ host, clockOffset: offsetOf(host.serverNow) }),
   setAddresses: (addresses) => set({ addresses }),
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) => set({ screen, clockOffset: offsetOf(screen.serverNow) }),
   setJoinUrl: (joinUrl) => set({ joinUrl }),
-  setPlayer: (player) => set({ player, removed: false }),
-  setSpectator: (spectator) => set({ spectator }),
+  setPlayer: (player) => set({ player, removed: false, clockOffset: offsetOf(player.serverNow) }),
+  setSpectator: (spectator) => set({ spectator, clockOffset: offsetOf(spectator.serverNow) }),
   markRemoved: () => set({ removed: true, player: null }),
   /** Только снимает флаг: view:player приходит до ack входа, сбрасывать его нельзя. */
   clearRemoved: () => set({ removed: false }),

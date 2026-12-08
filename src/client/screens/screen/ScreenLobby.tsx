@@ -1,8 +1,9 @@
 import { QrCode } from '@/features/qr/QrCode';
 import { resolveJoinUrl } from '@/lib/format';
-import { useScreenSession } from '@/lib/hooks/use-screen-session';
+import type { ScreenView } from '../../../shared/game/index.ts';
 import { playerBg } from '@/lib/player-colors';
 import { useGameStore } from '@/lib/store';
+import type { ScreenSessionState } from '@/lib/hooks/use-screen-session';
 import { cn } from '@/lib/utils';
 
 /**
@@ -10,10 +11,7 @@ import { cn } from '@/lib/utils';
  * Ссылку входа присылает сервер (`screen:joinUrl`); до её прихода фолбэк от адреса страницы,
  * кроме localhost.
  */
-export function ScreenLobby({ code }: { code: string }) {
-  const session = useScreenSession(code);
-  const stored = useGameStore((s) => s.screen);
-  const view = stored?.code === code ? stored : null;
+export function ScreenLobby({ code, session, view }: { code: string; session: ScreenSessionState; view: ScreenView | null }) {
   const serverUrl = useGameStore((s) => s.joinUrl);
   const joinUrl = resolveJoinUrl(serverUrl, window.location, code);
 

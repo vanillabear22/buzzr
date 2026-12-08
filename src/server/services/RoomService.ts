@@ -1,9 +1,12 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   ROOM_CODE_ALPHABET,
+  FALSE_START_PENALTY_MS,
   ROOM_CODE_LENGTH,
   createLobby,
+  nextDeadline,
   reduce,
+  resumeAfterRestart,
   toHostView,
   toPlayerView,
   toScreenView,
@@ -16,8 +19,8 @@ import {
   type SpectatorView,
   type State,
 } from '../../shared/game/index.ts';
-import { AppError, type Address, type HostAddresses, type PackSummary } from '../../shared/protocol/index.ts';
-import type { Broadcaster, HostAuth, PackLibrary, RoomSave, SaveStore } from './ports.ts';
+import { AppError, type Address, type HostAddresses, type HostIntent, type PackSummary } from '../../shared/protocol/index.ts';
+import type { Broadcaster, HostAuth, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player' | 'spectator';
 
@@ -34,11 +37,19 @@ export interface RoomRandom {
   int(max: number): number;
   /** Непредсказуемая строка для токенов и id. */
   token(): string;
+  /** Дробное число в [0, 1) для игровых действий. */
+  fraction(): number;
 }
 
 export const cryptoRandom: RoomRandom = {
   int: (max) => randomInt(max),
   token: () => randomBytes(24).toString('base64url'),
+  fraction: () => randomInt(2 ** 32) / 2 ** 32,
+};
+
+export const realScheduler: Scheduler = {
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
 };
 
 export interface RoomLogger {
@@ -51,6 +62,7 @@ export interface RoomServiceDeps {
   saves: SaveStore;
   now: () => number;
   random: RoomRandom;
+  scheduler: Scheduler;
   /** Адреса этой машины, лучший первым (см. `listAddresses`). */
   addresses: () => Address[];
   /** Порт в ссылке входа (в dev — порт Vite). */
@@ -69,8 +81,13 @@ interface Room {
   connections: Map<string, number>;
   /** Число открытых сокетов ведущего; комната без ведущего считается брошенной. */
   hostConnections: number;
-  /** Очередь записи: сохранения одной комнаты идут строго по порядку. */
-  saving: Promise<void>;
+  /** Идущая запись; пока она не закончилась, новые состояния копятся в `pendingSave` (остаётся самое свежее). */
+  writing: Promise<void> | null;
+  pendingSave: RoomSave | null;
+  /** Таймер `nextDeadline` → действие `timeout`. */
+  deadlineTimer: unknown;
+  /** Таймер переразсылки views, когда у фальстартера кончается штраф. */
+  penaltyTimer: unknown;
 }
 
 export class RoomService implements HostAuth {
@@ -85,20 +102,29 @@ export class RoomService implements HostAuth {
       if (this.rooms.has(state.code)) continue;
       const addresses = this.deps.addresses();
       this.rooms.set(state.code, {
-        state: {
-          ...state,
-          players: state.players.map((player) => ({ ...player, connected: false })),
-          // у зрителей нет токена: после перезапуска они входят заново, старые записи не нужны
-          spectators: [],
-        },
+        // таймеры открытых кнопок и ответа отсчитываются заново: пока сервер лежал, никто не мог нажать
+        state: resumeAfterRestart(
+          {
+            ...state,
+            players: state.players.map((player) => ({ ...player, connected: false })),
+            // у зрителей нет токена: после перезапуска они входят заново, старые записи не нужны
+            spectators: [],
+          },
+          this.deps.now(),
+        ),
         hostToken: save.hostToken,
         playerTokens: new Map(Object.entries(save.playerTokens)),
         addresses,
         selected: addresses[0]?.address ?? 'localhost',
         connections: new Map(),
         hostConnections: 0,
-        saving: Promise.resolve(),
+        writing: null,
+        pendingSave: null,
+        deadlineTimer: null,
+        penaltyTimer: null,
       });
+      const room = this.rooms.get(state.code);
+      if (room) this.reschedule(room);
     }
   }
 
@@ -120,7 +146,10 @@ export class RoomService implements HostAuth {
       selected: addresses[0]?.address ?? 'localhost',
       connections: new Map(),
       hostConnections: 1,
-      saving: Promise.resolve(),
+      writing: null,
+      pendingSave: null,
+      deadlineTimer: null,
+      penaltyTimer: null,
     };
     this.rooms.set(code, room);
     this.persist(room);
@@ -198,6 +227,36 @@ export class RoomService implements HostAuth {
     this.publish(room);
   }
 
+  /** Действие ведущего. `start` подгружает пакет из библиотеки. */
+  async hostAction(code: RoomCode, intent: HostIntent): Promise<void> {
+    const room = this.requireRoom(code);
+    const at = this.deps.now();
+    switch (intent.type) {
+      case 'start': {
+        const ref = room.state.pack;
+        if (!ref) throw new AppError('no_pack', 'Сначала выберите пакет.');
+        const found = await this.deps.packs.get(ref.id);
+        if (!found) throw new AppError('not_found', 'Пакет не найден.');
+        if (room.state.pack?.id !== ref.id) throw new AppError('wrong_phase', 'Пакет изменился, попробуйте начать игру ещё раз.');
+        this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, random: this.deps.random.fraction() });
+        return;
+      }
+      case 'pick':
+        this.dispatch(room, { type: 'pick', at, themeIndex: intent.themeIndex, questionIndex: intent.questionIndex });
+        return;
+      default:
+        this.dispatch(room, { ...intent, at });
+    }
+  }
+
+  pick(code: RoomCode, playerId: string, themeIndex: number, questionIndex: number): void {
+    this.dispatch(this.requireRoom(code), { type: 'pick', at: this.deps.now(), playerId, themeIndex, questionIndex });
+  }
+
+  buzz(code: RoomCode, playerId: string): void {
+    this.dispatch(this.requireRoom(code), { type: 'buzz', at: this.deps.now(), playerId });
+  }
+
   setAddress(code: RoomCode, address: string): void {
     const room = this.requireRoom(code);
     if (!room.addresses.some((item) => item.address === address)) {
@@ -215,7 +274,12 @@ export class RoomService implements HostAuth {
 
   async deletePack(packId: string): Promise<void> {
     for (const room of this.rooms.values()) {
-      if (room.hostConnections > 0 && room.state.pack?.id === packId) {
+      if (room.state.pack?.id !== packId) continue;
+      // игра идёт — пакет нужен независимо от подключения ведущего; в лобби брошенная комната не блокирует
+      const { kind } = room.state.phase;
+      // у завершённой игры текст пакета уже в game.pack
+      if (kind === 'finished') continue;
+      if (kind !== 'lobby' || room.hostConnections > 0) {
         throw new AppError('pack_in_use', 'Пакет выбран в активной комнате, удалить его нельзя.');
       }
     }
@@ -247,19 +311,19 @@ export class RoomService implements HostAuth {
   }
 
   hostView(code: RoomCode): HostView {
-    return toHostView(this.requireRoom(code).state);
+    return toHostView(this.requireRoom(code).state, this.deps.now());
   }
 
   screenView(code: RoomCode): ScreenView {
-    return toScreenView(this.requireRoom(code).state);
+    return toScreenView(this.requireRoom(code).state, this.deps.now());
   }
 
   spectatorView(code: RoomCode): SpectatorView {
-    return toSpectatorView(this.requireRoom(code).state);
+    return toSpectatorView(this.requireRoom(code).state, this.deps.now());
   }
 
   playerView(code: RoomCode, playerId: string): PlayerView {
-    const view = toPlayerView(this.requireRoom(code).state, playerId);
+    const view = toPlayerView(this.requireRoom(code).state, playerId, this.deps.now());
     if (!view) throw notFound();
     return view;
   }
@@ -318,31 +382,105 @@ export class RoomService implements HostAuth {
     room.state = result.state;
   }
 
-  /** Сохраняет комнату и рассылает каждой роли её view. */
+  /** Применяет действие игры; если состояние не изменилось (та же ссылка) — ни записи, ни рассылки. */
+  private dispatch(room: Room, action: Action): void {
+    const before = room.state;
+    this.run(room, action);
+    if (room.state !== before) this.publish(room);
+  }
+
+  /** Сохраняет комнату, рассылает каждой роли её view и перепланирует таймеры. */
   private publish(room: Room): void {
     this.persist(room);
+    this.broadcast(room);
+    this.reschedule(room);
+  }
+
+  private broadcast(room: Room): void {
     const { state } = room;
     const { broadcaster } = this.deps;
-    broadcaster.sendToHost(state.code, toHostView(state));
-    broadcaster.sendToScreens(state.code, toScreenView(state));
-    broadcaster.sendToSpectators(state.code, toSpectatorView(state));
+    const now = this.deps.now();
+    broadcaster.sendToHost(state.code, toHostView(state, now));
+    broadcaster.sendToScreens(state.code, toScreenView(state, now));
+    broadcaster.sendToSpectators(state.code, toSpectatorView(state, now));
     for (const player of state.players) {
-      const view = toPlayerView(state, player.id);
+      const view = toPlayerView(state, player.id, now);
       if (view) broadcaster.sendToPlayer(state.code, player.id, view);
     }
   }
 
+  /** Один таймер по `nextDeadline` и один — на конец штрафа фальстарта. */
+  private reschedule(room: Room, minDelay = 0): void {
+    const { scheduler, now } = this.deps;
+    if (room.deadlineTimer !== null) scheduler.clearTimeout(room.deadlineTimer);
+    if (room.penaltyTimer !== null) scheduler.clearTimeout(room.penaltyTimer);
+    room.deadlineTimer = null;
+    room.penaltyTimer = null;
+
+    const deadline = nextDeadline(room.state);
+    if (deadline) {
+      room.deadlineTimer = scheduler.setTimeout(() => this.onDeadline(room), Math.max(minDelay, deadline.at - now()));
+    }
+    const penaltyEnd = this.penaltyEnd(room.state);
+    if (penaltyEnd !== null && penaltyEnd > now()) {
+      room.penaltyTimer = scheduler.setTimeout(() => this.onPenaltyEnd(room), penaltyEnd - now());
+    }
+  }
+
+  /** Момент, когда у фальстартера открытого шага кончается штраф (view зависит от времени). */
+  private penaltyEnd(state: State): number | null {
+    const { phase } = state;
+    if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
+    if (Object.keys(phase.step.falseStarts).length === 0) return null;
+    return phase.step.openedAt + FALSE_START_PENALTY_MS;
+  }
+
+  private onDeadline(room: Room): void {
+    room.deadlineTimer = null;
+    try {
+      const before = room.state;
+      this.dispatch(room, { type: 'timeout', at: this.deps.now(), random: this.deps.random.fraction() });
+      // таймер сработал раньше срока (Date.now против монотонных таймеров): ставим заново, минимум через 1 мс
+      if (room.state === before) this.reschedule(room, 1);
+    } catch (error) {
+      this.deps.logger.error({ err: error, code: room.state.code }, 'room timeout failed');
+    }
+  }
+
+  private onPenaltyEnd(room: Room): void {
+    room.penaltyTimer = null;
+    const end = this.penaltyEnd(room.state);
+    // таймер мог сработать на миллисекунду раньше срока: переставляем, а не рассылаем устаревший view
+    if (end !== null && end > this.deps.now()) {
+      room.penaltyTimer = this.deps.scheduler.setTimeout(() => this.onPenaltyEnd(room), end - this.deps.now());
+      return;
+    }
+    this.broadcast(room);
+  }
+
+  /** Запись «последнее побеждает»: пока идёт запись, промежуточные состояния пропускаются. Порядок сохраняется. */
   private persist(room: Room): void {
-    const data: RoomSave = {
+    room.pendingSave = {
       state: room.state,
       hostToken: room.hostToken,
       playerTokens: Object.fromEntries(room.playerTokens),
     };
-    room.saving = room.saving
-      .then(() => this.deps.saves.save(data.state.code, data))
-      .catch((error: unknown) => {
-        this.deps.logger.error({ err: error, code: data.state.code }, 'room save failed');
-      });
+    room.writing ??= this.drain(room);
+  }
+
+  private async drain(room: Room): Promise<void> {
+    try {
+      for (let data = room.pendingSave; data; data = room.pendingSave) {
+        room.pendingSave = null;
+        try {
+          await this.deps.saves.save(data.state.code, data);
+        } catch (error) {
+          this.deps.logger.error({ err: error, code: data.state.code }, 'room save failed');
+        }
+      }
+    } finally {
+      room.writing = null;
+    }
   }
 }
 
