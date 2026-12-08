@@ -3,6 +3,7 @@ import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerView, RoomCode, 
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
+import { MediaCommand, MediaStatus } from './media.ts';
 
 /** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
 export const RoomCodeInput = z
@@ -126,6 +127,8 @@ export const clientEvents = {
   'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
   /** Действие ведущего в игре (только хост). */
   'host:action': { payload: HostIntent, ack: Empty },
+  'host:mediaCommand': { payload: MediaCommand, ack: Empty },
+  'screen:mediaStatus': { payload: MediaStatus, ack: Empty },
   /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
   'player:pick': { payload: z.object({ themeIndex: Index, questionIndex: Index }), ack: Empty },
   /** Действие игрока в спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
@@ -166,6 +169,8 @@ export const serverEvents = {
   'view:player': PlayerView,
   'view:spectator': SpectatorView,
   'host:addresses': HostAddresses,
+  'screen:mediaCommand': MediaCommand,
+  'host:mediaStatus': MediaStatus,
   /** Хост удалил игрока: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
   'player:removed': Empty,
   /** Ссылка входа для QR на общем экране: после `screen:join` и при каждой смене адреса (`host:setAddress`). */

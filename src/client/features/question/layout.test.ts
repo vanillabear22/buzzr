@@ -27,10 +27,19 @@ describe('layoutContent', () => {
     expect(layout.visuals.map((v) => v.kind)).toEqual(['image', 'video']);
     expect(layout.audios).toHaveLength(1);
     expect(layout.backgroundAudios).toHaveLength(1);
-    expect(layout.hasSound).toBe(true);
+    expect(layout.visuals.map((v) => v.index)).toEqual([1, 5]);
+    expect(layout.audios[0]?.index).toBe(3);
+    expect(layout.backgroundAudios[0]?.index).toBe(4);
   });
 
-  it('без звука hasSound = false', () => {
-    expect(layoutContent([{ kind: 'text', text: 'a', placement: 'screen' }, media('image')]).hasSound).toBe(false);
+  it('при смене группы сохраняет неблокирующее аудио и его исходный индекс', () => {
+    const layout = layoutContent([
+      media('audio', 'background'),
+      { ...media('audio'), waitForFinish: true },
+      media('video'),
+    ], 2);
+    expect(layout.backgroundAudios[0]?.index).toBe(0);
+    expect(layout.audios).toHaveLength(0);
+    expect(layout.visuals[0]?.index).toBe(2);
   });
 });

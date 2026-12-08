@@ -209,6 +209,68 @@ describe('socket transport', () => {
     expect((await again).joinUrl).toContain('192.168.1.5');
   });
 
+  it('медиа-команды получают экраны своей комнаты, а ведущий получает прогресс первого экрана', async () => {
+    const [host, screen, secondScreen, phone, otherHost, otherScreen] = await Promise.all([
+      client(), client(), client(), client(), client(), client(),
+    ]);
+    const created = await call(host, 'room:create', {});
+    const otherRoom = await call(otherHost, 'room:create', {});
+    if (!created.ok || !otherRoom.ok) throw new Error('Комнаты не созданы');
+    const code = String(created.data['code']);
+    const otherCode = String(otherRoom.data['code']);
+    await call(screen, 'screen:join', { code });
+    await call(secondScreen, 'screen:join', { code });
+    await call(otherScreen, 'screen:join', { code: otherCode });
+    await call(phone, 'player:join', { code, name: 'Аня' });
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
+    await call(host, 'host:action', { type: 'start' });
+    await call(host, 'host:action', { type: 'next' });
+    await call(host, 'host:action', { type: 'pick', themeIndex: 0, questionIndex: 0 });
+    await call(host, 'host:action', { type: 'reveal' });
+    const context = rooms.screenView(code).mediaContext;
+    if (!context) throw new Error('В ответе ожидается аудио');
+
+    const command = { type: 'pause', context, index: 1 };
+    const status = { context, index: 1, position: 0.5, duration: 3, volume: 1, state: 'paused' };
+    const ok = { ok: true, data: {} };
+    const forbidden = { ok: false, error: { code: 'forbidden' } };
+    expect(await call(screen, 'host:mediaCommand', command)).toEqual(forbidden);
+    expect(await call(host, 'screen:mediaStatus', status)).toEqual(forbidden);
+    expect(await call(phone, 'screen:mediaStatus', status)).toEqual(forbidden);
+    expect(await call(otherScreen, 'screen:mediaStatus', status)).toMatchObject({ ok: false, error: { code: 'wrong_phase' } });
+
+    const unexpectedCommand = vi.fn();
+    phone.on('screen:mediaCommand', unexpectedCommand);
+    otherScreen.on('screen:mediaCommand', unexpectedCommand);
+    const firstCommand = once(screen, 'screen:mediaCommand');
+    const secondCommand = once(secondScreen, 'screen:mediaCommand');
+    expect(await call(host, 'host:mediaCommand', command)).toEqual(ok);
+    expect(await Promise.all([firstCommand, secondCommand])).toEqual([command, command]);
+    await Promise.all([call(otherScreen, 'screen:packPreview', {}), call(phone, 'host:packInfo', {})]);
+    expect(unexpectedCommand).not.toHaveBeenCalled();
+
+    const hostProgress = vi.fn();
+    const otherProgress = vi.fn();
+    host.on('host:mediaStatus', hostProgress);
+    otherHost.on('host:mediaStatus', otherProgress);
+    expect(await call(secondScreen, 'screen:mediaStatus', { ...status, position: 2 })).toEqual(ok);
+    const progress = once(host, 'host:mediaStatus');
+    expect(await call(screen, 'screen:mediaStatus', status)).toEqual(ok);
+    expect(await progress).toEqual(status);
+    expect(hostProgress.mock.calls).toEqual([[status]]);
+    await call(otherHost, 'host:packInfo', {});
+    expect(otherProgress).not.toHaveBeenCalled();
+
+    const firstScreen = io.sockets.sockets.get(screen.id ?? '');
+    if (!firstScreen) throw new Error('Первый экран должен быть подключён');
+    const disconnected = new Promise<void>((resolve) => firstScreen.once('disconnect', () => resolve()));
+    screen.disconnect();
+    await disconnected;
+    const backupProgress = once(host, 'host:mediaStatus');
+    expect(await call(secondScreen, 'screen:mediaStatus', { ...status, position: 2 })).toEqual(ok);
+    expect(await backupProgress).toEqual({ ...status, position: 2 });
+  });
+
   it('невалидный payload → invalid_payload', async () => {
     const socket = await client();
     const ack = await call(socket, 'player:join', { code: 'x', name: '' });

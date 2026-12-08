@@ -1,5 +1,5 @@
 import type { Pack } from '../../shared/pack/index.ts';
-import type { HostAddresses, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
+import type { HostAddresses, MediaCommand, MediaStatus, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { HostView, PlayerView, RoomCode, ScreenView, SpectatorView } from '../../shared/game/index.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 
@@ -19,6 +19,8 @@ export interface Broadcaster {
   notifyPlayerRemoved(code: RoomCode, playerId: string): void;
   /** Ссылка входа всем общим экранам комнаты (`screen:joinUrl`). */
   sendJoinUrlToScreens(code: RoomCode, joinUrl: string): void;
+  sendMediaCommandToScreens(code: RoomCode, command: MediaCommand): void;
+  sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void;
 }
 
 export interface PackLibrary {

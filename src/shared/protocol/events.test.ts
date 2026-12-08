@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../game/index.ts';
-import { ackSchema, clientEvents, HostIntent, RoomCodeInput } from './events.ts';
+import { ackSchema, clientEvents, HostIntent, RoomCodeInput, serverEvents } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
 import { ImportReport } from '../siq/report.ts';
 import { HttpErrorBody, MediaParams, PackSummary, UploadPackResponse } from './http.ts';
@@ -29,6 +29,30 @@ describe('clientEvents', () => {
     for (const code of ['room_full', 'invalid_payload', 'not_found', 'forbidden', 'internal']) {
       expect(ERROR_CODES).toContain(code);
     }
+  });
+
+  it('проверяет цель, позицию и громкость команд воспроизведения', () => {
+    const schema = clientEvents['host:mediaCommand'].payload;
+    const target = { context: 'ABCD:question:0:1:0:question:pk', index: 0 };
+    expect(serverEvents['screen:mediaCommand']).toBe(schema);
+    expect(schema.parse({ type: 'enableSound', context: target.context })).toEqual({ type: 'enableSound', context: target.context });
+    expect(schema.safeParse({ ...target, type: 'seek', position: 1.5 }).success).toBe(true);
+    expect(schema.safeParse({ ...target, type: 'volume', volume: 0 }).success).toBe(true);
+    expect(schema.safeParse({ ...target, type: 'volume', volume: 1.01 }).success).toBe(false);
+    expect(schema.safeParse({ ...target, type: 'seek', position: Infinity }).success).toBe(false);
+    expect(schema.safeParse({ ...target, type: 'pause', index: -1 }).success).toBe(false);
+    expect(schema.safeParse({ ...target, type: 'restart', context: '' }).success).toBe(false);
+    expect(schema.safeParse({ type: 'play', context: target.context }).success).toBe(false);
+  });
+
+  it('проверяет сообщения о состоянии медиаплеера', () => {
+    const schema = clientEvents['screen:mediaStatus'].payload;
+    const status = { context: 'ABCD:question:0:1:0:question:pk', index: 1, position: 0, duration: null, volume: 0.6, state: 'blocked' };
+    expect(serverEvents['host:mediaStatus']).toBe(schema);
+    expect(schema.parse(status)).toEqual(status);
+    expect(schema.safeParse({ ...status, duration: NaN }).success).toBe(false);
+    expect(schema.safeParse({ ...status, position: -0.5 }).success).toBe(false);
+    expect(schema.safeParse({ ...status, state: 'buffering' }).success).toBe(false);
   });
 });
 

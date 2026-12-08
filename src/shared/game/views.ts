@@ -201,6 +201,7 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     ...FinalBase,
     content: z.array(ContentItem),
     answers: z.array(z.string()),
+    answerContent: z.array(ContentItem),
     comment: z.string().optional(),
     /** Все ставки, ответы и вердикты (`null` — ещё не сдано/не проверено). */
     entries: z.array(FinalEntry),
@@ -226,6 +227,8 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
     content: z.array(ScreenContentItem),
     /** Правильные ответы: только на шаге reveal, иначе `null`. */
     answers: z.array(z.string()).nullable(),
+    /** Контент ответа на reveal; `null` сохраняет показ вопроса. */
+    answerContent: z.array(ScreenContentItem).nullable(),
   }),
   FinishedPhase,
 ]);
@@ -313,6 +316,7 @@ export const HostView = z.object({
   spectators: z.array(Spectator),
   pack: PackRef.nullable(),
   phase: HostPhaseView,
+  mediaContext: z.string().nullable(),
   canUndo: z.boolean(),
   settings: GameSettings,
   /** Время раунда: от `startedAt` на `durationMs`; `null`, если ограничения нет, раунд не начат или идёт финал. */
@@ -327,6 +331,7 @@ export const ScreenView = z.object({
   spectatorCount: z.number().int().nonnegative(),
   pack: PackRef.nullable(),
   phase: ScreenPhaseView,
+  mediaContext: z.string().nullable(),
 });
 export type ScreenView = z.infer<typeof ScreenView>;
 
@@ -462,6 +467,19 @@ function preparing(phase: QuestionPhase) {
   return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind);
 }
 
+function questionShowsAnswer(phase: QuestionPhase, question: Question): boolean {
+  return phase.step.kind === 'reveal' && question.type !== 'secretNoQuestion';
+}
+
+function finalQuestionVisible(phase: FinalPhase): boolean {
+  return phase.step.kind !== 'remove' && phase.step.kind !== 'stake';
+}
+
+function finalAnswerContent(phase: FinalPhase, question: Question | undefined): readonly ContentItem[] | null {
+  return phase.step.kind === 'reveal' && question?.answerContent.some(item => item.kind !== 'html')
+    ? question.answerContent : null;
+}
+
 function questionBase(state: State, phase: QuestionPhase, host = false) {
   const { question, themeName } = questionOf(state, phase);
   const known = host || phase.step.kind !== 'secretGive' || question.type === 'secretPublicPrice';
@@ -513,8 +531,7 @@ function finalData(state: State, phase: FinalPhase) {
       playerId, answer: phase.answers[playerId] ?? '', stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
     })),
   };
-  const visible = phase.step.kind !== 'remove' && phase.step.kind !== 'stake';
-  return { base, question, content: visible ? question?.content ?? [] : [],
+  return { base, question, content: finalQuestionVisible(phase) ? question?.content ?? [] : [],
     answers: phase.step.kind === 'reveal' ? question?.answers ?? [] : null };
 }
 
@@ -530,7 +547,7 @@ function hostPhase(state: State): HostPhaseView {
       return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
       const { base, question } = finalData(state, phase);
-      return { ...base, content: question?.content ?? [], answers: question?.answers ?? [],
+      return { ...base, content: question?.content ?? [], answers: question?.answers ?? [], answerContent: question?.answerContent ?? [],
         ...(question?.comment ? { comment: question.comment } : {}),
         entries: phase.participants.map(playerId => ({ playerId, stake: phase.stakes[playerId] ?? null,
           answer: phase.answers[playerId] ?? null, verdict: phase.verdicts[playerId] ?? null })) };
@@ -593,19 +610,46 @@ function publicTextSource(items: readonly ContentItem[], reveal: boolean): reado
 function screenPhase(state: State): ScreenPhaseView {
   const { phase } = state;
   if (phase.kind === 'final') {
-    const { base, content, answers } = finalData(state, phase);
-    return { ...base, content: withUrl(state.pack?.id ?? '', content), answers };
+    const { base, question, content, answers } = finalData(state, phase);
+    const packId = state.pack?.id ?? '';
+    const answerContent = finalAnswerContent(phase, question);
+    return { ...base, content: withUrl(packId, content), answers,
+      answerContent: answerContent === null ? null : withUrl(packId, answerContent) };
   }
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
   const packId = state.pack?.id ?? '';
-  const reveal = phase.step.kind === 'reveal';
+  const reveal = questionShowsAnswer(phase, question);
   return {
     ...questionBase(state, phase),
     content: preparing(phase) ? [] : withUrl(packId, question.content),
-    answers: reveal && question.type !== 'secretNoQuestion' ? [...question.answers] : null,
-    answerContent: reveal && question.type !== 'secretNoQuestion' ? withUrl(packId, question.answerContent) : null,
+    answers: reveal ? [...question.answers] : null,
+    answerContent: reveal ? withUrl(packId, question.answerContent) : null,
   };
+}
+
+/** Индексы команд воспроизведения указывают на элементы этой коллекции. */
+export function screenMediaContent(phase: ScreenPhaseView): readonly ScreenContentItem[] {
+  if (phase.kind === 'question' || phase.kind === 'final') return phase.answerContent ?? phase.content;
+  return [];
+}
+
+export function screenMediaTarget(state: State): { context: string; content: readonly ContentItem[] } | null {
+  const { phase, pack, game } = state;
+  if (!pack || !game || (phase.kind !== 'question' && phase.kind !== 'final')) return null;
+  if (phase.kind === 'question' ? preparing(phase) : !finalQuestionVisible(phase)) return null;
+  if (phase.themeIndex === null) return null;
+
+  const questionIndex = phase.kind === 'question' ? phase.questionIndex : 0;
+  const question = currentRound(game).themes[phase.themeIndex]?.questions[questionIndex];
+  if (!question) return null;
+
+  const answer = phase.kind === 'question' ? questionShowsAnswer(phase, question) : finalAnswerContent(phase, question) !== null;
+  const content = answer ? question.answerContent : question.content;
+  if (!content.some(item => item.kind === 'audio' || item.kind === 'video')) return null;
+
+  const section = answer ? 'answer' : 'question';
+  return { context: `${state.code}:${phase.kind}:${game.roundIndex}:${phase.themeIndex}:${questionIndex}:${section}:${pack.id}`, content };
 }
 
 function spectatorPhase(state: State): SpectatorPhaseView {
@@ -731,6 +775,7 @@ export function toHostView(state: State, now: number): HostView {
     spectators: state.spectators.map(publicSpectator),
     pack: packRef(state.pack),
     phase: hostPhase(state),
+    mediaContext: screenMediaTarget(state)?.context ?? null,
     canUndo: (state.game?.history.length ?? 0) > 0,
     settings: { ...state.settings },
     roundTimer: hostRoundTimer(state),
@@ -745,6 +790,7 @@ export function toScreenView(state: State, now: number): ScreenView {
     spectatorCount: state.spectators.length,
     pack: packRef(state.pack),
     phase: screenPhase(state),
+    mediaContext: screenMediaTarget(state)?.context ?? null,
   };
 }
 

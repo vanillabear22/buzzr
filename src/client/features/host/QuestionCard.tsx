@@ -52,6 +52,7 @@ function StepLine({ kind }: { kind: StepKind }) {
 export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionPhase }) {
   const answeringPlayer = view.players.find((player) => player.id === phase.answeringId);
   const kind = phase.step.kind;
+  const answerOnScreen = kind === 'reveal' && phase.questionType !== 'secretNoQuestion';
 
   return (
     <Card className="gap-4 py-4">
@@ -86,11 +87,13 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
 
         <section aria-label={m.host_question_section()} className="flex flex-col gap-1">
           <h3 className="text-sm font-medium text-muted-foreground">{m.host_question_section()}</h3>
-          <ContentList items={phase.content} packId={view.pack?.id} />
+          <ContentList items={phase.content} packId={view.pack?.id} mediaContext={answerOnScreen ? null : view.mediaContext} />
         </section>
 
         <AnswerBlock answers={phase.answers} wrongAnswers={phase.wrongAnswers} comment={phase.comment} sources={phase.sources}>
-          {phase.answerContent.length > 0 && <ContentList items={phase.answerContent} packId={view.pack?.id} />}
+          {phase.answerContent.length > 0 && (
+            <ContentList items={phase.answerContent} packId={view.pack?.id} mediaContext={answerOnScreen ? view.mediaContext : null} />
+          )}
         </AnswerBlock>
 
         <BuzzList

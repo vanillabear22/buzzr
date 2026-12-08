@@ -7,10 +7,11 @@ import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
 import { contentSequence, readingTimeMs } from './sequence.ts';
+import type { ScreenPlayback } from './use-media-playback.ts';
 
 type ContentProps = {
   items: readonly ScreenContentItem[];
-  soundOn: boolean;
+  media: ScreenPlayback;
   /** Колонка занимает свободную высоту: картинки и видео сжимаются, а не уходят под прокрутку. */
   fit?: boolean;
   /** Мелкий текст: комментарий под правильным ответом. */
@@ -19,10 +20,10 @@ type ContentProps = {
 
 export function Content(props: ContentProps) {
   // При обновлении счёта или таймера с сервера приходит новый массив с тем же контентом.
-  return <ContentPlayback key={JSON.stringify(props.items)} {...props} />;
+  return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, soundOn, fit = false, compact = false }: ContentProps) {
+function ContentPlayback({ items, media, fit = false, compact = false }: ContentProps) {
   const [start, setStart] = useState(0);
   const { end, waitingIndex } = contentSequence(items, start);
   const layout = layoutContent(items.slice(0, end), start);
@@ -59,7 +60,7 @@ function ContentPlayback({ items, soundOn, fit = false, compact = false }: Conte
       {layout.visuals.map((item) => item.kind === 'image' ? (
         <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={fit} />
       ) : (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} fit={fit} />
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} fit={fit} />
       ))}
       {layout.audios.map((item) => (
         <PlaybackBlock
@@ -67,12 +68,12 @@ function ContentPlayback({ items, soundOn, fit = false, compact = false }: Conte
           item={item}
           waiting={waitingIndex === item.index}
           onComplete={complete}
-          soundOn={soundOn}
+          media={media}
           showAudioLabel={item.index >= start}
         />
       ))}
       {layout.backgroundAudios.map((item) => (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} />
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} />
       ))}
     </div>
   );
@@ -107,11 +108,9 @@ export interface QuestionStageProps {
   layoutId: string;
   themeName: string;
   price: number;
-  content: readonly ScreenContentItem[];
+  items: readonly ScreenContentItem[];
   answers: readonly string[] | null;
-  answerContent: readonly ScreenContentItem[] | null;
-  soundOn: boolean;
-  onEnableSound: () => void;
+  media: ScreenPlayback;
   /** Строка статуса (кнопки открыты, таймер и т. п.), собирается экраном. */
   children?: React.ReactNode;
   /** Итог ответа («Борис +300») над правильным ответом, собирает экран. */
@@ -121,9 +120,7 @@ export interface QuestionStageProps {
 /** Экран вопроса: раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
-  const { answers } = props;
-  const displayedItems = answers ? props.answerContent ?? [] : props.content;
-  const needsSound = layoutContent(displayedItems).hasSound;
+  const { answers, items, media } = props;
   return (
     <motion.section
       layoutId={reduced ? undefined : props.layoutId}
@@ -135,7 +132,7 @@ export function QuestionStage(props: QuestionStageProps) {
         <p className="text-3xl font-black tabular-nums md:text-6xl [@media(max-height:600px)]:text-3xl">{props.price}</p>
       </header>
 
-      {needsSound && !props.soundOn && <SoundButton onEnable={props.onEnableSound} />}
+      {media.context && !media.soundOn && <SoundButton onEnable={media.enableSound} />}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {answers ? (
           <motion.div
@@ -151,10 +148,10 @@ export function QuestionStage(props: QuestionStageProps) {
                 {answer}
               </p>
             ))}
-            {displayedItems.length > 0 && <Content items={displayedItems} soundOn={props.soundOn} fit compact />}
+            {items.length > 0 && <Content items={items} media={media} fit compact />}
           </motion.div>
         ) : (
-          <Content key={props.layoutId} items={displayedItems} soundOn={props.soundOn} fit />
+          <Content key={props.layoutId} items={items} media={media} fit />
         )}
       </div>
 

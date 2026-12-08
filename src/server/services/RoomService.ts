@@ -6,6 +6,7 @@ import {
   createLobby,
   nextDeadline,
   reduce,
+  screenMediaTarget,
   toHostView,
   toPlayerView,
   toScreenView,
@@ -18,7 +19,7 @@ import {
   type SpectatorView,
   type State,
 } from '../../shared/game/index.ts';
-import { AppError, type Address, type HostAddresses, type HostIntent, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
+import { AppError, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { Broadcaster, HostPackUpload, PackLibrary, Scheduler } from './ports.ts';
 
@@ -133,6 +134,24 @@ export class RoomService implements HostPackUpload {
 
   joinScreen(code: RoomCode): void {
     this.requireRoom(code);
+  }
+
+  hostMediaCommand(code: RoomCode, command: MediaCommand): void {
+    this.requireMediaTarget(code, command.context, command.type === 'enableSound' ? undefined : command.index);
+    this.deps.broadcaster.sendMediaCommandToScreens(code, command);
+  }
+
+  screenMediaStatus(code: RoomCode, status: MediaStatus): void {
+    this.requireMediaTarget(code, status.context, status.index);
+    this.deps.broadcaster.sendMediaStatusToHost(code, status);
+  }
+
+  private requireMediaTarget(code: RoomCode, context: string, index?: number): void {
+    const target = screenMediaTarget(this.requireRoom(code).state);
+    if (target?.context !== context) throw new AppError('wrong_phase');
+    if (index === undefined) return;
+    const item = target.content[index];
+    if (item?.kind !== 'audio' && item?.kind !== 'video') throw notFound();
   }
 
   joinPlayer(code: RoomCode, name: string): { playerId: string; token: string } {

@@ -1,12 +1,12 @@
 import { m } from '@/i18n';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
-import type { ScreenView } from '../../../shared/game/index.ts';
+import { screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { AnsweringOverlay, StepStatus } from '@/features/question/BuzzPanel';
 import { AwaitRevealStatus } from '@/features/question/AwaitRevealStatus';
 import { Content, QuestionStage, SoundButton } from '@/features/question/QuestionStage';
+import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
 import { specialStatus } from '@/features/bids/status';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
@@ -21,8 +21,8 @@ const cellId = (themeIndex: number, questionIndex: number) => `cell-${themeIndex
 
 /** Общий экран во время игры: переключает заставку, табло, вопрос и итоги по `phase.kind`. */
 export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase }) {
-  // Одно действие пользователя разблокирует звук на всю сессию экрана
-  const [soundOn, setSoundOn] = useState(false);
+  const media = useScreenPlayback(view.mediaContext);
+  const items = screenMediaContent(phase);
   const reduced = useReducedMotion();
   const chooserId = phase.kind === 'finished' ? null : phase.chooserId;
   const chooser = view.players.find((p) => p.id === chooserId) ?? null;
@@ -69,9 +69,8 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                 <div className="my-auto flex w-full max-w-7xl">
                   <FinalScreen phase={phase} players={view.players}>
                     {phase.timer && <Timer timer={phase.timer} className="w-full max-w-4xl" />}
-                    <Content key={`${phase.round.index}:${phase.themeName}`} items={phase.content} soundOn={soundOn} />
-                    {!soundOn && phase.content.some(item => item.kind === 'audio' || item.kind === 'video') &&
-                      <SoundButton onEnable={() => setSoundOn(true)} />}
+                    <Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} />
+                    {media.context && !media.soundOn && <SoundButton onEnable={media.enableSound} />}
                   </FinalScreen>
                 </div>
               </section>
@@ -83,11 +82,9 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                   layoutId={cellId(phase.themeIndex, phase.questionIndex)}
                   themeName={phase.themeName}
                   price={phase.price}
-                  content={phase.content}
+                  items={items}
                   answers={phase.answers}
-                  answerContent={phase.answerContent}
-                  soundOn={soundOn}
-                  onEnableSound={() => setSoundOn(true)}
+                  media={media}
                   result={phase.step.kind === 'reveal' ? <ScoreChanges changes={changes} /> : null}
                 >
                   {phase.step.kind === 'awaitReveal' && (

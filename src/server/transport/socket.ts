@@ -61,6 +61,12 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return code;
     }
 
+    function requireScreen(): RoomCode {
+      const { code, role } = socket.data;
+      if (role !== 'screen' || !code) throw new AppError('forbidden');
+      return code;
+    }
+
     /** Ведущий входит в комнату и получает первое view и адреса. */
     function enterHost(code: RoomCode): void {
       enter({ code, role: 'host' }, roomNames.host(code));
@@ -96,10 +102,19 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
-    on('screen:packPreview', async () => {
-      const { role, code } = socket.data;
-      if (role !== 'screen' || !code) throw new AppError('forbidden');
-      return { preview: await rooms.screenPackPreview(code) };
+    on('screen:packPreview', async () => ({ preview: await rooms.screenPackPreview(requireScreen()) }));
+
+    on('host:mediaCommand', (command) => {
+      rooms.hostMediaCommand(requireHost(), command);
+      return {};
+    });
+
+    on('screen:mediaStatus', (status) => {
+      const code = requireScreen();
+      // Управляем всеми экранами, но прогресс показываем с первого подключённого.
+      const firstScreenId = io.sockets.adapter.rooms.get(roomNames.screen(code))?.values().next().value;
+      if (firstScreenId === socket.id) rooms.screenMediaStatus(code, status);
+      return {};
     });
 
     on('player:join', ({ code, name }) => {

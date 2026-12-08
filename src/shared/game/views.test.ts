@@ -4,7 +4,7 @@ import { FALSE_START_PENALTY_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
 import { inQuestion, lobbyWith, opened, run, samplePack, started } from './testing.ts';
-import { HostView, PlayerView, ScreenView, SpectatorView, mediaUrl } from './views.ts';
+import { HostView, PlayerView, ScreenView, SpectatorView, mediaUrl, screenMediaContent } from './views.ts';
 import { toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
 
 const NOW = 5000;
@@ -52,10 +52,10 @@ describe('views в лобби', () => {
     expect(JSON.stringify(view)).not.toContain('Зритель');
   });
 
-  it('зритель видит то же, что экран', () => {
+  it('зритель видит то же лобби, без контекста воспроизведения', () => {
     const view = toSpectatorView(sample(), NOW);
     expect(SpectatorView.parse(view)).toEqual(view);
-    expect(view).toEqual(toScreenView(sample(), NOW));
+    expect(toScreenView(sample(), NOW)).toEqual({ ...view, mediaContext: null });
   });
 
   it('игрок видит себя и список', () => {
@@ -309,6 +309,66 @@ describe('views в игре', () => {
   it('состояние в игре без game → ошибка', () => {
     const broken = { ...started(), game: null };
     expect(() => toHostView(broken, NOW)).toThrow();
+  });
+});
+
+describe('контекст воспроизведения', () => {
+  const clip = { kind: 'audio', src: 'Audio/clip.mp3', placement: 'screen', waitForFinish: true } as const;
+
+  it('различает вопрос и ответ с одинаковым клипом и не меняется вместе с таймером', () => {
+    const pack = samplePack();
+    const question = pack.rounds[0]!.themes[0]!.questions[0]!;
+    question.content.push(clip);
+    question.answerContent = [clip];
+    const reading = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+    const open = run(reading, { type: 'openButtons', at: 3 });
+    const reveal = run(open, { type: 'reveal', at: 4 });
+    const readingView = toScreenView(reading, NOW);
+    const revealView = toScreenView(reveal, NOW);
+
+    expect(readingView.mediaContext).not.toBeNull();
+    expect(toHostView(reading, NOW).mediaContext).toBe(readingView.mediaContext);
+    expect(toScreenView(open, NOW + 1000).mediaContext).toBe(readingView.mediaContext);
+    expect(screenMediaContent(readingView.phase)[2]).toMatchObject(clip);
+    expect(revealView.mediaContext).not.toBeNull();
+    expect(revealView.mediaContext).not.toBe(readingView.mediaContext);
+    expect(toHostView(reveal, NOW).mediaContext).toBe(revealView.mediaContext);
+    expect(screenMediaContent(revealView.phase)[0]).toMatchObject(clip);
+    expect(toSpectatorView(reveal, NOW)).not.toHaveProperty('mediaContext');
+    expect(toPlayerView(reveal, 'p1', NOW)).not.toHaveProperty('mediaContext');
+  });
+
+  it.each([{ answerContent: [] }, { answerContent: [clip] }])('управляет только показанным контентом финала ($answerContent)', ({ answerContent }) => {
+    const pack = samplePack();
+    const round = pack.rounds[0]!;
+    round.themes = [{ name: 'Тема', questions: [round.themes[0]!.questions[0]!] }];
+    const final = pack.rounds[1]!.themes[0]!.questions[0]!;
+    const questionClip = { ...clip, src: 'Audio/final-question.mp3' };
+    final.content = [questionClip];
+    final.answerContent = answerContent;
+    const stake = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'adjustScore', at: 1, playerId: 'p1', score: 100 }, { type: 'next', at: 2 },
+      { type: 'pick', at: 3, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 4 }, { type: 'next', at: 5 });
+    const answer = run(stake, { type: 'finalStake', at: 6, playerId: 'p1', amount: 10 });
+    const reveal = run(answer, { type: 'finalAnswer', at: 7, playerId: 'p1', text: 'Ответ' },
+      { type: 'finalJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
+    const answerView = toScreenView(answer, NOW);
+    const revealView = toScreenView(reveal, NOW);
+
+    expect(toScreenView(stake, NOW).mediaContext).toBeNull();
+    expect(answerView.mediaContext).not.toBeNull();
+    expect(answerView.phase).toMatchObject({ answerContent: null });
+    expect(toHostView(answer, NOW).phase).toMatchObject({ answerContent });
+    expect(screenMediaContent(answerView.phase)[0]).toMatchObject(questionClip);
+    expect(toHostView(reveal, NOW).mediaContext).toBe(revealView.mediaContext);
+    if (answerContent.length) {
+      expect(revealView.mediaContext).not.toBe(answerView.mediaContext);
+      expect(screenMediaContent(revealView.phase)[0]).toMatchObject(clip);
+    } else {
+      expect(revealView.mediaContext).toBe(answerView.mediaContext);
+      expect(screenMediaContent(revealView.phase)[0]).toMatchObject(questionClip);
+    }
   });
 });
 

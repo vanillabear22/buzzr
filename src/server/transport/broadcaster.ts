@@ -1,5 +1,5 @@
 import type { RoomCode } from '../../shared/game/index.ts';
-import type { HostAddresses } from '../../shared/protocol/index.ts';
+import type { HostAddresses, MediaCommand, MediaStatus } from '../../shared/protocol/index.ts';
 import type {
   HostView,
   PlayerView,
@@ -58,6 +58,14 @@ export class SocketBroadcaster implements Broadcaster {
 
   sendJoinUrlToScreens(code: RoomCode, joinUrl: string): void {
     this.io?.to(rooms.screen(code)).emit('screen:joinUrl', { joinUrl });
+  }
+
+  sendMediaCommandToScreens(code: RoomCode, command: MediaCommand): void {
+    this.io?.to(rooms.screen(code)).emit('screen:mediaCommand', command);
+  }
+
+  sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void {
+    this.io?.to(rooms.host(code)).emit('host:mediaStatus', status);
   }
 
   notifyPlayerRemoved(code: RoomCode, playerId: string): void {

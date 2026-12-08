@@ -1,7 +1,8 @@
 import { m } from '@/i18n';
 import { Volume2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MediaItem } from './media-item.ts';
+import { useMediaPlayback, type ScreenPlayback } from './use-media-playback.ts';
 
 interface MediaProps {
   item: MediaItem;
@@ -72,32 +73,17 @@ export function ImageBlock({ item, waiting, onComplete, fit = false }: MediaProp
 
 export function PlaybackBlock({
   item,
-  soundOn,
+  media,
   waiting,
   onComplete,
   showAudioLabel = true,
   fit = false,
-}: MediaProps & { soundOn: boolean; showAudioLabel?: boolean }) {
-  const audio = useRef<HTMLAudioElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+}: MediaProps & { item: MediaItem & { index: number }; media: ScreenPlayback; showAudioLabel?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const [needsPlay, setNeedsPlay] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const isVideo = item.kind === 'video';
   const showLabel = !isVideo && item.placement === 'screen' && showAudioLabel;
-
-  useEffect(() => {
-    const element = video.current ?? audio.current;
-    if (!element || !soundOn) return;
-    let active = true;
-    void element.play().catch(() => {
-      if (active && element.paused) setNeedsPlay(true);
-    });
-    return () => {
-      active = false;
-      element.pause();
-    };
-  }, [soundOn]);
+  const { mediaRef, needsPlay, play, pause } = useMediaPlayback(media, item.index, item.durationSec, !failed && !skipped);
 
   if (failed) {
     if (isVideo) return <Failed>{m.game_media_video_failed()}</Failed>;
@@ -109,7 +95,6 @@ export function PlaybackBlock({
     if (waiting) onComplete();
   };
   const events = {
-    onPlaying: () => setNeedsPlay(false),
     onEnded: complete,
     onError: () => {
       setFailed(true);
@@ -123,13 +108,8 @@ export function PlaybackBlock({
     },
   };
 
-  function play() {
-    const element = video.current ?? audio.current;
-    if (element) void element.play().catch(() => undefined);
-  }
-
   function skip() {
-    (video.current ?? audio.current)?.pause();
+    pause();
     setSkipped(true);
     complete();
   }
@@ -138,15 +118,15 @@ export function PlaybackBlock({
     <>
       {isVideo ? (
         <FitFrame fit={fit}>
-          <video ref={video} src={item.url} playsInline preload="auto" {...events} className={mediaClass(fit)} />
+          <video ref={mediaRef} src={item.url} playsInline preload="auto" {...events} className={mediaClass(fit)} />
         </FitFrame>
       ) : (
-        <audio ref={audio} src={item.url} preload="auto" {...events} />
+        <audio ref={mediaRef} src={item.url} preload="auto" {...events} />
       )}
       {showLabel && (
         <p className="flex items-center gap-4 rounded-2xl bg-ink px-8 py-5 text-3xl text-haze">
           <Volume2 className="size-10" aria-hidden="true" />
-          {soundOn ? m.game_media_audio() : m.game_media_audio_enable()}
+          {media.soundOn ? m.game_media_audio() : m.game_media_audio_enable()}
         </p>
       )}
       {(needsPlay || waiting) && (

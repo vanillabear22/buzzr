@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
-import { AppError, type HostAddresses, type PackSummary } from '../../shared/protocol/index.ts';
+import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
 import { RoomService, type RoomRandom } from './RoomService.ts';
@@ -19,6 +19,8 @@ class FakeBroadcaster implements Broadcaster {
   sendToSpectators = (_code: RoomCode, view: SpectatorView) => void this.spectators.push(view);
   sendAddressesToHost = (_code: RoomCode, addresses: HostAddresses) => void this.addresses.push(addresses);
   sendJoinUrlToScreens = (_code: RoomCode, joinUrl: string) => void this.joinUrls.push(joinUrl);
+  sendMediaCommandToScreens = vi.fn<(code: RoomCode, command: MediaCommand) => void>();
+  sendMediaStatusToHost = vi.fn<(code: RoomCode, status: MediaStatus) => void>();
   notifyPlayerRemoved = (_code: RoomCode, playerId: string) => void this.removed.push(playerId);
   clear() {
     this.host = [];
@@ -323,6 +325,42 @@ describe('RoomService', () => {
       clock.advance(1);
       expect(stepOf(rooms, code)).toBe('answering');
       expect(rooms.hostView(code).phase).toMatchObject({ answeringId: ids[1] });
+    });
+
+    it('медиа-команды и прогресс относятся только к отображаемому аудио или видео', async () => {
+      const env = await inGame();
+      const { rooms, code, clock, broadcaster } = env;
+      await openQuestion(env);
+      const command = { type: 'play', context: 'old', index: 1 } as const;
+      expect(() => rooms.hostMediaCommand(code, command)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
+
+      clock.advance(5000);
+      await rooms.hostAction(code, { type: 'reveal' });
+      const before = rooms.hostView(code);
+      const { mediaContext } = before;
+      if (!mediaContext) throw new Error('В ответе ожидается аудио');
+      broadcaster.clear();
+
+      const play = { ...command, context: mediaContext };
+      const enableSound = { type: 'enableSound', context: mediaContext } as const;
+      const status = { context: mediaContext, index: 1, position: 0.5, duration: 3, volume: 1, state: 'playing' } as const;
+      expect(() => rooms.hostMediaCommand(code, { ...play, index: 0 })).toThrowError(expect.objectContaining({ code: 'not_found' }));
+      expect(() => rooms.screenMediaStatus(code, { ...status, index: 2 })).toThrowError(expect.objectContaining({ code: 'not_found' }));
+      expect(() => rooms.screenMediaStatus(code, { ...status, context: 'old' })).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
+
+      rooms.hostMediaCommand(code, enableSound);
+      rooms.hostMediaCommand(code, play);
+      rooms.screenMediaStatus(code, status);
+      expect(broadcaster.sendMediaCommandToScreens.mock.calls).toEqual([[code, enableSound], [code, play]]);
+      expect(broadcaster.sendMediaStatusToHost.mock.calls).toEqual([[code, status]]);
+      expect(rooms.hostView(code)).toEqual(before);
+      expect(clock.pending).toBe(0);
+      expect(broadcaster.host).toEqual([]);
+      expect(broadcaster.screens).toEqual([]);
+
+      await rooms.hostAction(code, { type: 'next' });
+      expect(() => rooms.hostMediaCommand(code, play)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
+      expect(() => rooms.screenMediaStatus(code, status)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
     });
 
     it('никто не нажал → awaitReveal по таймеру (5 с по умолчанию)', async () => {
