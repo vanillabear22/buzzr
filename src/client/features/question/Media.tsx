@@ -1,8 +1,7 @@
+import { m } from '@/i18n';
 import { Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { ScreenContentItem } from '../../../shared/game/index.ts';
-
-type MediaItem = Exclude<ScreenContentItem, { kind: 'text' }>;
+import type { MediaItem } from './media-item.ts';
 
 interface MediaProps {
   item: MediaItem;
@@ -41,7 +40,7 @@ export function ImageBlock({ item, waiting, onComplete }: MediaProps) {
     return () => window.clearTimeout(timer);
   }, [waiting, loaded, durationSec, onComplete]);
 
-  if (failed) return <Failed>Не удалось загрузить изображение</Failed>;
+  if (failed) return <Failed>{m.game_media_image_failed()}</Failed>;
   return (
     <>
       <img
@@ -54,7 +53,7 @@ export function ImageBlock({ item, waiting, onComplete }: MediaProps) {
         }}
         className="max-h-[55vh] w-full object-contain"
       />
-      {waiting && !loaded && <MediaButton onClick={onComplete}>Пропустить изображение</MediaButton>}
+      {waiting && !loaded && <MediaButton onClick={onComplete}>{m.game_media_skip_image()}</MediaButton>}
     </>
   );
 }
@@ -88,8 +87,8 @@ export function PlaybackBlock({
   }, [soundOn]);
 
   if (failed) {
-    if (isVideo) return <Failed>Не удалось загрузить видео</Failed>;
-    return showLabel ? <Failed>Не удалось загрузить звук</Failed> : null;
+    if (isVideo) return <Failed>{m.game_media_video_failed()}</Failed>;
+    return showLabel ? <Failed>{m.game_media_audio_failed()}</Failed> : null;
   }
   if (skipped) return null;
 
@@ -132,13 +131,13 @@ export function PlaybackBlock({
       {showLabel && (
         <p className="flex items-center gap-4 rounded-2xl bg-ink px-8 py-5 text-3xl text-haze">
           <Volume2 className="size-10" aria-hidden="true" />
-          {soundOn ? 'Аудио' : 'Аудио: включите звук'}
+          {soundOn ? m.game_media_audio() : m.game_media_audio_enable()}
         </p>
       )}
       {(needsPlay || waiting) && (
         <div className="flex flex-wrap justify-center gap-3">
-          {needsPlay && <MediaButton onClick={play}>{isVideo ? 'Воспроизвести видео' : 'Воспроизвести аудио'}</MediaButton>}
-          {waiting && <MediaButton onClick={skip}>{isVideo ? 'Пропустить видео' : 'Пропустить аудио'}</MediaButton>}
+          {needsPlay && <MediaButton onClick={play}>{isVideo ? m.game_media_play_video() : m.game_media_play_audio()}</MediaButton>}
+          {waiting && <MediaButton onClick={skip}>{isVideo ? m.game_media_skip_video() : m.game_media_skip_audio()}</MediaButton>}
         </div>
       )}
     </>

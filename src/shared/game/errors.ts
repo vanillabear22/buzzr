@@ -21,6 +21,10 @@ export const RULE_ERROR_CODES = [
   'question_played',
   /** Игрок не может нажать кнопку (уже нажимал или ответил неверно). */
   'cannot_buzz',
+  /** Окно нажатия закрыто: никто не нажал за BUZZ_TIMEOUT_MS. */
+  'buzz_closed',
+  /** На вопрос отвечает один игрок (аукцион, кот в мешке): кнопка не нужна. */
+  'single_answerer',
   /** Штраф за фальстарт ещё действует. */
   'false_start',
   'no_pack',
@@ -40,8 +44,7 @@ export const RULE_ERROR_CODES = [
 export const RuleErrorCode = z.enum(RULE_ERROR_CODES);
 export type RuleErrorCode = z.infer<typeof RuleErrorCode>;
 
+/** Только код: текст для пользователя подбирает клиент. */
 export interface RuleError {
   code: RuleErrorCode;
-  /** Сообщение для пользователя, по-русски. */
-  message: string;
 }

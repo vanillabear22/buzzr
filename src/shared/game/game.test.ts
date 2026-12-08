@@ -18,7 +18,7 @@ describe('вопрос без риска', () => {
       { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0, playerId: 'p2' },
     );
     expect(answering.phase).toMatchObject({ step: { kind: 'answering', playerId: 'p2' }, solo: { win: 400, lose: 0 } });
-    expect(code(answering, { type: 'buzz', playerId: 'p1', at: 3 })).toBe('cannot_buzz');
+    expect(code(answering, { type: 'buzz', playerId: 'p1', at: 3 })).toBe('single_answerer');
     const judged = run(answering, { type: 'judge', at: 4, correct });
     expect(judged.phase).toMatchObject({ step: { kind: 'reveal' } });
     expect(score(judged, 'p2')).toBe(correct ? 400 : 0);
@@ -454,9 +454,9 @@ describe('сериализация', () => {
 });
 
 describe('правки ревью', () => {
-  it('buzz в open после BUZZ_TIMEOUT_MS без нажатий → wrong_phase', () => {
+  it('buzz в open после BUZZ_TIMEOUT_MS без нажатий → buzz_closed', () => {
     const state = opened();
-    expect(code(state, { type: 'buzz', at: 1000 + BUZZ_TIMEOUT_MS, playerId: 'p1' })).toBe('wrong_phase');
+    expect(code(state, { type: 'buzz', at: 1000 + BUZZ_TIMEOUT_MS, playerId: 'p1' })).toBe('buzz_closed');
     run(state, { type: 'buzz', at: 1000 + BUZZ_TIMEOUT_MS - 1, playerId: 'p1' });
   });
 

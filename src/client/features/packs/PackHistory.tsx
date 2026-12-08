@@ -1,43 +1,33 @@
-import { useEffect, useState } from 'react';
+import { m } from '@/i18n';
+import { useState } from 'react';
 import type { PackHistoryEntry } from '../../../shared/protocol/index.ts';
+import { formatBytes, formatDate, packStatsLine } from '@/lib/format';
+import { useAsyncAction } from '@/lib/hooks/use-async-action';
+import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { describeError } from '@/lib/ack';
-import { formatBytes, plural } from '@/lib/format';
 import { call } from '@/lib/socket';
 import { Button } from '@/ui/button';
 import { DisclosureSummary } from './Disclosure.tsx';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/ui/alert-dialog';
 
-const playedDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+const PLAYED_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 
 export function PackHistory({ ready, selectingDisabled }: { ready: boolean; selectingDisabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<PackHistoryEntry[] | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, busy, error: actionError } = useAsyncAction();
   const [refresh, setRefresh] = useState(0);
   const [deletion, setDeletion] = useState<PackHistoryEntry | 'all' | null>(null);
 
-  useEffect(() => {
-    if (!open || !ready) return;
-    let active = true;
-    call('host:packHistory', {}).then(
-      ({ entries }) => { if (active) { setEntries(entries); setError(''); } },
-      (error: unknown) => { if (active) setError(describeError(error)); },
-    );
-    return () => { active = false; };
-  }, [open, ready, refresh]);
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    setError('');
-    try {
-      await action();
-    } catch (error) {
-      setError(describeError(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useCallEffect(
+    () => (open && ready ? call('host:packHistory', {}) : null),
+    {
+      onResult: ({ entries }) => { setEntries(entries); setLoadError(null); },
+      onError: (error) => setLoadError(describeError(error)),
+    },
+    [open, ready, refresh],
+  );
 
   async function remove() {
     if (!deletion) return;
@@ -48,44 +38,45 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
 
   return (
     <details className="group rounded-xl border bg-card px-6 py-4" onToggle={event => setOpen(event.currentTarget.open)}>
-      <DisclosureSummary className="text-base leading-none font-semibold">История пакетов</DisclosureSummary>
+      <DisclosureSummary className="text-base leading-none font-semibold">{m.packs_history_title()}</DisclosureSummary>
       {open && <div className="mt-4 space-y-3">
-        {error && <div role="alert" className="flex items-center gap-3 text-sm">
-          {error}
-          <Button size="sm" variant="outline" disabled={!ready || busy} onClick={() => setRefresh(refresh + 1)}>Обновить</Button>
+        {loadError && <div role="alert" className="flex items-center gap-3 text-sm">
+          {loadError}
+          <Button size="sm" variant="outline" disabled={!ready || busy} onClick={() => { setLoadError(null); setRefresh(refresh + 1); }}>{m.packs_refresh()}</Button>
         </div>}
-        {!error && entries === null && <p role="status">Загружаем историю…</p>}
-        {entries?.length === 0 && <p className="text-sm text-muted-foreground">Здесь появятся пакеты, с которыми вы начали игру.</p>}
+        {actionError && <p role="alert" className="text-sm">{actionError}</p>}
+        {!loadError && entries === null && <p role="status">{m.packs_history_loading()}</p>}
+        {entries?.length === 0 && <p className="text-sm text-muted-foreground">{m.packs_history_empty()}</p>}
         {entries && entries.length > 0 && <>
           <ul className="divide-y border-y">
             {entries.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div className="min-w-0">
                 <h3 className="font-semibold wrap-anywhere">{entry.name}</h3>
                 <p className="text-sm text-muted-foreground">
-                  {formatBytes(entry.sizeBytes)} · {entry.rounds} {plural(entry.rounds, ['раунд', 'раунда', 'раундов'])} · {entry.questions} {plural(entry.questions, ['вопрос', 'вопроса', 'вопросов'])}
+                  {formatBytes(entry.sizeBytes)} · {packStatsLine({ rounds: entry.rounds, questions: entry.questions })}
                 </p>
-                <p className="text-sm text-muted-foreground">Последняя игра · <time dateTime={entry.lastPlayedAt}>{playedDate.format(new Date(entry.lastPlayedAt))}</time></p>
+                <p className="text-sm text-muted-foreground">{m.packs_last_played()} · <time dateTime={entry.lastPlayedAt}>{formatDate(entry.lastPlayedAt, PLAYED_DATE)}</time></p>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={!ready || busy || selectingDisabled} onClick={() => void run(() => call('host:selectHistoryPack', { id: entry.id }))}>Выбрать пакет</Button>
-                <Button size="sm" variant="ghost" disabled={!ready || busy} onClick={() => setDeletion(entry)}>Удалить</Button>
+                <Button size="sm" variant="outline" disabled={!ready || busy || selectingDisabled} onClick={() => void run(() => call('host:selectHistoryPack', { id: entry.id }))}>{m.packs_select()}</Button>
+                <Button size="sm" variant="ghost" disabled={!ready || busy} onClick={() => setDeletion(entry)}>{m.packs_delete()}</Button>
               </div>
             </li>)}
           </ul>
-          <Button size="sm" variant="outline" disabled={!ready || busy} onClick={() => setDeletion('all')}>Очистить всё</Button>
+          <Button size="sm" variant="outline" disabled={!ready || busy} onClick={() => setDeletion('all')}>{m.packs_clear_all()}</Button>
         </>}
       </div>}
       <AlertDialog open={deletion !== null} onOpenChange={open => { if (!open) setDeletion(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{deletion === 'all' ? 'Очистить историю пакетов?' : 'Удалить пакет из истории?'}</AlertDialogTitle>
+            <AlertDialogTitle>{deletion === 'all' ? m.packs_clear_title() : m.packs_delete_title()}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deletion === 'all' ? 'Buzzr удалит все архивы из истории.' : `Buzzr удалит «${deletion?.name ?? ''}» из истории.`} Исходные файлы и пакет текущей комнаты сохранятся.
+              {deletion === 'all' ? m.packs_clear_body() : m.packs_delete_body({ name: deletion?.name ?? '' })} {m.packs_delete_note()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Отмена</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void run(remove)}>{deletion === 'all' ? 'Очистить историю' : 'Удалить пакет'}</AlertDialogAction>
+            <AlertDialogCancel>{m.packs_cancel()}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void run(remove)}>{deletion === 'all' ? m.packs_clear_confirm() : m.packs_delete_confirm()}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

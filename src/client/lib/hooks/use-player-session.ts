@@ -1,9 +1,12 @@
+import { m } from '../../i18n/index.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CallError, describeError } from '../ack.ts';
+import { describeError, isCallError } from '../ack.ts';
 import { joinAsPlayer, startPlayer } from '../session.ts';
 import { call } from '../socket.ts';
 import { useGameStore } from '../store.ts';
 import { tokens } from '../token-store.ts';
+import { useAsyncAction } from './use-async-action.ts';
+import { useCallEffect } from './use-call-effect.ts';
 
 export type PlayerSessionState =
   /** Ждём соединения или ответа на resume. */
@@ -16,7 +19,8 @@ export type PlayerSessionState =
   | { status: 'closed' }
   | { status: 'error'; message: string };
 
-export interface PlayerSession {
+/** Результат `usePlayerSession` (не путать с `PlayerSession` из `lib/tokens.ts` — токенами сессии). */
+export interface PlayerSessionControls {
   state: PlayerSessionState;
   submitting: boolean;
   join: (name: string) => Promise<void>;
@@ -27,47 +31,39 @@ export interface PlayerSession {
  * Телефон: есть токен — resume, иначе форма имени. После переподключения роль восстанавливается:
  * игрок — по токену, зритель — повторным входом (токена у зрителя нет).
  */
-export function usePlayerSession(code: string): PlayerSession {
+export function usePlayerSession(code: string): PlayerSessionControls {
   const connected = useGameStore((s) => s.connected);
   const removed = useGameStore((s) => s.removed);
   const [state, setState] = useState<PlayerSessionState>({ status: 'connecting' });
-  const [submitting, setSubmitting] = useState(false);
+  // один вход за раз: двойной тап не отправляет форму дважды
+  const { run, busy: submitting } = useAsyncAction();
   const spectatorName = useRef<string | null>(null);
-  /** Синхронная защита от двойного тапа: state обновляется только после рендера. */
-  const inFlight = useRef(false);
 
-  useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    const name = spectatorName.current;
-    const start = name
-      ? call('spectator:join', { code, name }).then(() => ({ status: 'spectator' }) as PlayerSessionState)
-      : startPlayer(call, tokens, code).then(
-          (result): PlayerSessionState =>
-            result.kind === 'joined'
-              ? { status: 'player' }
-              : result.kind === 'room_closed'
-                ? { status: 'closed' }
-                : {
+  useCallEffect(
+    () => {
+      if (!connected) return null;
+      const name = spectatorName.current;
+      if (name) return call('spectator:join', { code, name }).then((): PlayerSessionState => ({ status: 'spectator' }));
+      return startPlayer(call, tokens, code).then(
+        (result): PlayerSessionState =>
+          result.kind === 'joined'
+            ? { status: 'player' }
+            : result.kind === 'room_closed'
+              ? { status: 'closed' }
+              : {
                   status: 'form',
                   roomFull: false,
-                  notice: result.reason === 'token_rejected' ? 'Вас нет в этой комнате. Введите имя, чтобы войти снова.' : null,
+                  notice: result.reason === 'token_rejected' ? m.play_notice_token_rejected() : null,
                 },
-        );
-    start.then(
-      (next) => active && setState(next),
-      (error: unknown) =>
-        active &&
-        setState(
-          error instanceof CallError && error.code === 'room_not_found'
-            ? { status: 'closed' }
-            : { status: 'error', message: describeError(error) },
-        ),
-    );
-    return () => {
-      active = false;
-    };
-  }, [connected, code]);
+      );
+    },
+    {
+      onResult: setState,
+      onError: (error) =>
+        setState(isCallError(error, 'room_not_found') ? { status: 'closed' } : { status: 'error', message: describeError(error) }),
+    },
+    [connected, code],
+  );
 
   // Ведущий удалил игрока: токен больше не действует, форма показывается поверх прежнего состояния.
   useEffect(() => {
@@ -76,54 +72,42 @@ export function usePlayerSession(code: string): PlayerSession {
 
   const join = useCallback(
     async (name: string) => {
-      if (inFlight.current) return;
-      inFlight.current = true;
-      setSubmitting(true);
-      try {
-        await joinAsPlayer(call, tokens, code, name);
+      const result = await run(() => joinAsPlayer(call, tokens, code, name));
+      if (result.ok) {
         useGameStore.getState().clearRemoved();
         setState({ status: 'player' });
-      } catch (error) {
-        if (error instanceof CallError && error.code === 'room_not_found') {
+      } else if (!result.ignored) {
+        if (isCallError(result.error, 'room_not_found')) {
           setState({ status: 'closed' });
-        } else if (error instanceof CallError && error.code === 'room_full') {
-          setState({ status: 'form', roomFull: true, notice: 'В комнате все места заняты. Можно войти зрителем.' });
+        } else if (isCallError(result.error, 'room_full')) {
+          setState({ status: 'form', roomFull: true, notice: m.play_notice_room_full() });
         } else {
-          setState({ status: 'form', roomFull: false, notice: describeError(error) });
+          setState({ status: 'form', roomFull: false, notice: describeError(result.error) });
         }
-      } finally {
-        inFlight.current = false;
-        setSubmitting(false);
       }
     },
-    [code],
+    [code, run],
   );
 
   const joinAsSpectator = useCallback(
     async (name: string) => {
-      if (inFlight.current) return;
-      inFlight.current = true;
-      setSubmitting(true);
-      try {
-        await call('spectator:join', { code, name });
+      const result = await run(() => call('spectator:join', { code, name }));
+      if (result.ok) {
         spectatorName.current = name;
         setState({ status: 'spectator' });
-      } catch (error) {
+      } else if (!result.ignored) {
         setState(
-          error instanceof CallError && error.code === 'room_not_found'
+          isCallError(result.error, 'room_not_found')
             ? { status: 'closed' }
-            : { status: 'form', roomFull: false, notice: describeError(error) },
+            : { status: 'form', roomFull: false, notice: describeError(result.error) },
         );
-      } finally {
-        inFlight.current = false;
-        setSubmitting(false);
       }
     },
-    [code],
+    [code, run],
   );
 
   const effective: PlayerSessionState = removed
-    ? { status: 'form', roomFull: false, notice: 'Ведущий удалил вас из комнаты. Введите имя, чтобы войти снова.' }
+    ? { status: 'form', roomFull: false, notice: m.play_notice_removed() }
     : state;
 
   return { state: effective, submitting, join, joinAsSpectator };

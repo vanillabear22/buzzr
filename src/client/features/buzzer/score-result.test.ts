@@ -8,6 +8,10 @@ describe('describeScoreResult', () => {
   it('неверный — «Неверно» с минусом', () => {
     expect(describeScoreResult({ correct: false, delta: -300 })).toEqual({ kind: 'wrong', text: 'Неверно −300' });
   });
+  it('крупные суммы с неразрывным пробелом', () => {
+    expect(describeScoreResult({ correct: true, delta: 1500 }).text).toBe('Верно! +1 500');
+    expect(describeScoreResult({ correct: false, delta: -1500 }).text).toBe('Неверно −1 500');
+  });
   it('нулевой штраф — без «−0»', () => {
     expect(describeScoreResult({ correct: false, delta: 0 })).toEqual({ kind: 'wrong', text: 'Неверно, без штрафа' });
   });

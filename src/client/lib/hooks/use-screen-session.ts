@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { CallError, describeError } from '../ack.ts';
+import { useState } from 'react';
+import { describeError, isCallError } from '../ack.ts';
 import { call } from '../socket.ts';
 import { useGameStore } from '../store.ts';
+import { useCallEffect } from './use-call-effect.ts';
 
 export type ScreenSessionState =
   | { status: 'connecting' }
@@ -15,23 +16,15 @@ export function useScreenSession(code: string): ScreenSessionState {
   const connected = useGameStore((s) => s.connected);
   const [state, setState] = useState<ScreenSessionState>({ status: 'connecting' });
 
-  useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    call('screen:join', { code }).then(
-      () => active && setState({ status: 'ready' }),
-      (error: unknown) =>
-        active &&
-        setState(
-          error instanceof CallError && error.code === 'room_not_found'
-            ? { status: 'closed' }
-            : { status: 'error', message: describeError(error) },
-        ),
-    );
-    return () => {
-      active = false;
-    };
-  }, [connected, code]);
+  useCallEffect(
+    () => (connected ? call('screen:join', { code }) : null),
+    {
+      onResult: () => setState({ status: 'ready' }),
+      onError: (error) =>
+        setState(isCallError(error, 'room_not_found') ? { status: 'closed' } : { status: 'error', message: describeError(error) }),
+    },
+    [connected, code],
+  );
 
   return state;
 }

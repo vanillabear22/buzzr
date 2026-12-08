@@ -14,13 +14,9 @@ export const RoomCodeInput = z
 const Id = z.string().min(1).max(64);
 const Token = z.string().min(1).max(128);
 const Empty = z.object({});
-const ScreenPackPreview = z.object({
+const ScreenPackPreview = PackInfo.pick({ authors: true, tags: true, difficulty: true, logoUrl: true }).extend({
   id: PackId,
-  authors: z.array(z.string()),
-  tags: z.array(z.string()).default([]),
-  difficulty: z.int().nonnegative().optional(),
   description: z.string().optional(),
-  logoUrl: z.string().optional(),
   rounds: z.int().nonnegative(),
   themes: z.int().nonnegative(),
   questions: z.int().nonnegative(),

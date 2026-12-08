@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { m } from '@/i18n';
+import { useState } from 'react';
 import { QrCode } from '@/features/qr/QrCode';
-import { plural, resolveJoinUrl } from '@/lib/format';
+import { packStatsLine, resolveJoinUrl } from '@/lib/format';
+import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { call } from '@/lib/socket';
 import type { ScreenView } from '../../../shared/game/index.ts';
 import type { ScreenPackPreview } from '../../../shared/protocol/index.ts';
@@ -11,14 +13,14 @@ import { cn } from '@/lib/utils';
 
 function PackPreview({ pack, session }: { pack: NonNullable<ScreenView['pack']>; session: ScreenSessionState }) {
   const [preview, setPreview] = useState<ScreenPackPreview | null>(null);
-  useEffect(() => {
-    if (session.status !== 'ready') return;
-    let active = true;
-    call('screen:packPreview', {}).then(({ preview }) => {
-      if (active && preview?.id === pack.id) setPreview(preview);
-    }).catch(() => { /* Название доступно из view даже без дополнительных сведений. */ });
-    return () => { active = false; };
-  }, [pack.id, session]);
+  useCallEffect(
+    () => (session.status === 'ready' ? call('screen:packPreview', {}) : null),
+    {
+      onResult: ({ preview }) => { if (preview?.id === pack.id) setPreview(preview); },
+      onError: () => { /* Название доступно из view даже без дополнительных сведений. */ },
+    },
+    [pack.id, session],
+  );
 
   return (
     <header className={cn(
@@ -35,15 +37,13 @@ function PackPreview({ pack, session }: { pack: NonNullable<ScreenView['pack']>;
       {preview && (
         <>
           <p className="text-lg text-paper/80 lg:text-2xl">
-            {preview.rounds} {plural(preview.rounds, ['раунд', 'раунда', 'раундов'])} ·{' '}
-            {preview.themes} {plural(preview.themes, ['тема', 'темы', 'тем'])} ·{' '}
-            {preview.questions} {plural(preview.questions, ['вопрос', 'вопроса', 'вопросов'])}
+            {packStatsLine(preview)}
           </p>
           {preview.description && <p className="line-clamp-2 text-xl wrap-anywhere">{preview.description}</p>}
           {preview.tags.length > 0 && <p className="line-clamp-2 text-lg wrap-anywhere">{preview.tags.join(' · ')}</p>}
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-lg text-paper/80">
-            {preview.authors.length > 0 && <p className="truncate">{preview.authors.length === 1 ? 'Автор' : 'Авторы'} · {preview.authors.join(', ')}</p>}
-            {preview.difficulty !== undefined && <p>Сложность · {preview.difficulty}</p>}
+            {preview.authors.length > 0 && <p className="truncate">{preview.authors.length === 1 ? m.screen_author() : m.screen_authors()} · {preview.authors.join(', ')}</p>}
+            {preview.difficulty !== undefined && <p>{m.screen_difficulty()} · {preview.difficulty}</p>}
           </div>
         </>
       )}
@@ -72,16 +72,16 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-[100rem] content-center items-start gap-8 p-5 md:grid-cols-[min(46%,67dvh,43rem)_minmax(0,1fr)] md:gap-12 lg:gap-16 lg:p-10">
-      <section aria-label="Вход в комнату" className="mx-auto flex w-full max-w-[min(100%,60dvh)] flex-col gap-4 md:max-w-none">
-        {joinUrl && <QrCode value={joinUrl} label={`QR-код для входа в комнату ${code}`} />}
+      <section aria-label={m.screen_join_aria()} className="mx-auto flex w-full max-w-[min(100%,60dvh)] flex-col gap-4 md:max-w-none">
+        {joinUrl && <QrCode value={joinUrl} label={m.screen_qr_label({ code })} />}
         <p className="text-center font-mono text-[clamp(3rem,5.5vw,7rem)] leading-none font-bold tracking-wider">
-          <span className="sr-only">Код комнаты </span>{code}
+          <span className="sr-only">{m.screen_room_code()}{' '}</span>{code}
         </p>
         {joinUrl && (
           <>
-            <p className="text-center text-xl font-semibold lg:text-3xl">Сканируйте QR, чтобы играть</p>
+            <p className="text-center text-xl font-semibold lg:text-3xl">{m.screen_scan()}</p>
             <p className="text-center text-base text-paper/80 lg:text-xl">
-              Или откройте в браузере телефона:{' '}
+              {m.screen_open_in_browser()}{' '}
               <span className="block font-mono font-semibold break-all text-paper">{joinUrl.replace(/^https?:\/\//, '')}</span>
             </p>
           </>
@@ -89,17 +89,17 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
       </section>
 
       <div className="grid min-w-0 gap-6 lg:gap-9">
-        <section aria-label="Пакет">
+        <section aria-label={m.screen_pack_aria()}>
           {view?.pack ? (
             <PackPreview key={view.pack.id} pack={view.pack} session={session} />
           ) : (
-            <p className="text-xl text-paper/70 lg:text-2xl">Пакет не выбран</p>
+            <p className="text-xl text-paper/70 lg:text-2xl">{m.screen_no_pack()}</p>
           )}
         </section>
 
         <section className="border-t border-white/15 pt-6 lg:pt-9">
           <h2 className="flex items-baseline gap-3 text-2xl font-semibold lg:text-3xl">
-            Игроки <span className="font-mono text-paper/65">{view?.players.length ?? 0}</span>
+            {m.screen_players()} <span className="font-mono text-paper/65">{view?.players.length ?? 0}</span>
           </h2>
           {view && view.players.length > 0 && (
             <ul className="mt-5 grid grid-cols-2 gap-3">
@@ -113,7 +113,7 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
                   )}
                 >
                   <span className="text-xl leading-tight font-bold wrap-anywhere lg:text-3xl">{player.name}</span>
-                  {!player.connected && <span className="text-sm font-semibold lg:text-base">нет связи</span>}
+                  {!player.connected && <span className="text-sm font-semibold lg:text-base">{m.screen_disconnected()}</span>}
                 </li>
               ))}
             </ul>

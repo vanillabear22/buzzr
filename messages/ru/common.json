@@ -1,0 +1,204 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_unit_bytes": "Б",
+  "common_unit_kilobytes": "КБ",
+  "common_unit_megabytes": "МБ",
+  "common_unit_gigabytes": "ГБ",
+  "common_lag_seconds": "+{value} с",
+  "common_round_number": "Раунд {number}",
+  "packs_stat_rounds": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} раунд",
+        "countPlural=few": "{count} раунда",
+        "countPlural=*": "{count} раундов"
+      }
+    }
+  ],
+  "packs_stat_themes": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} тема",
+        "countPlural=few": "{count} темы",
+        "countPlural=*": "{count} тем"
+      }
+    }
+  ],
+  "packs_stat_questions": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} вопрос",
+        "countPlural=few": "{count} вопроса",
+        "countPlural=*": "{count} вопросов"
+      }
+    }
+  ],
+  "packs_stat_media": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} медиафайл",
+        "countPlural=few": "{count} медиафайла",
+        "countPlural=*": "{count} медиафайлов"
+      }
+    }
+  ],
+  "packs_stat_warnings": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} предупреждение",
+        "countPlural=few": "{count} предупреждения",
+        "countPlural=*": "{count} предупреждений"
+      }
+    }
+  ],
+  "error_room_full": "В комнате нет свободных мест.",
+  "error_not_in_lobby": "Игра уже началась.",
+  "error_player_not_found": "Игрок не найден.",
+  "error_participant_not_found": "Участник не найден.",
+  "error_already_joined": "Вы уже в этой комнате.",
+  "error_not_playing": "Игра ещё не началась.",
+  "error_wrong_phase": "Сейчас это действие недоступно.",
+  "error_not_your_turn": "Сейчас не ваш ход.",
+  "error_question_not_found": "Такого вопроса нет.",
+  "error_question_played": "Этот вопрос уже сыгран.",
+  "error_cannot_buzz": "Вы уже не можете нажать кнопку.",
+  "error_buzz_closed": "Время на нажатие вышло.",
+  "error_single_answerer": "На этот вопрос отвечает один игрок.",
+  "error_false_start": "Фальстарт: подождите секунду.",
+  "error_no_pack": "Сначала выберите пакет.",
+  "error_no_players": "Нужен хотя бы один игрок.",
+  "error_nothing_to_undo": "Нечего отменять.",
+  "error_invalid_target": "Этому игроку вопрос отдать нельзя.",
+  "error_invalid_price": "Такой цены нет.",
+  "error_invalid_bid": "Такая ставка недопустима.",
+  "error_invalid_stake": "Ставка должна быть от 1 до вашего счёта.",
+  "error_not_participant": "Вы не участвуете в финале.",
+  "error_invalid_payload": "Данные не подошли. Проверьте ввод.",
+  "error_not_found": "Не найдено. Обновите страницу.",
+  "error_pack_not_found": "Пакет не найден.",
+  "error_address_not_found": "Такого адреса нет в списке.",
+  "error_pack_importing": "Дождитесь окончания загрузки пакета.",
+  "error_pack_changed": "Пакет загружается или изменился, попробуйте начать игру ещё раз.",
+  "error_pack_history_failed": "Игра началась, но сохранить пакет в историю не удалось.",
+  "error_host_not_local": "Пульт ведущего открывается на компьютере, где запущена игра.",
+  "error_room_not_found": "Комната не найдена или закрыта. Попросите у ведущего новый код.",
+  "error_forbidden": "Нет прав на это действие.",
+  "error_internal": "Ошибка сервера. Попробуйте ещё раз.",
+  "error_timeout": "Нет ответа от сервера. Проверьте соединение.",
+  "error_bad_response": "Сервер прислал непонятный ответ. Обновите страницу.",
+  "upload_too_large": "Файл слишком большой. Предел 512 МБ.",
+  "upload_invalid_file": "Не удалось прочитать файл. Выберите файл .siq.",
+  "upload_not_zip": "Это не пакет SIGame: файл не является архивом .siq.",
+  "upload_no_content_xml": "В архиве нет content.xml. Это не пакет SIGame.",
+  "upload_invalid_xml": "Не удалось прочитать content.xml. Пакет повреждён.",
+  "upload_no_package_root": "В content.xml нет корневого элемента package.",
+  "upload_unsupported_version": "Эта версия формата пакета не поддерживается.",
+  "upload_invalid_package": "Структура пакета неверна. Проверьте его в SIGame.",
+  "upload_empty_package": "В пакете нет ни одного вопроса.",
+  "upload_forbidden": "Нет прав на загрузку. Обновите страницу пульта.",
+  "upload_pack_conflict": "Пакет можно заменить в лобби после завершения текущей загрузки.",
+  "upload_not_found": "Сервер не нашёл адрес загрузки. Обновите страницу.",
+  "upload_internal": "Ошибка сервера при загрузке. Попробуйте ещё раз.",
+  "upload_network": "Не удалось связаться с сервером. Проверьте соединение.",
+  "upload_bad_response": "Сервер прислал непонятный ответ. Обновите страницу.",
+  "common_color_1": "алый",
+  "common_color_2": "янтарный",
+  "common_color_3": "лимонный",
+  "common_color_4": "зелёный",
+  "common_color_5": "мятный",
+  "common_color_6": "индиго",
+  "common_color_7": "сиреневый",
+  "common_color_8": "розовый",
+  "common_player_fallback": "игрок",
+  "common_player_color": "Цвет: {name}",
+  "import_unknown_question_type": "Неизвестный тип вопроса «{type}», вопрос играется как обычный.",
+  "import_unsupported_question_type": "Тип вопроса «{type}» пока не поддерживается, вопрос играется как обычный.",
+  "import_unknown_round_type": "Неизвестный тип раунда «{type}» в раунде «{round}», раунд играется как обычный.",
+  "import_param_invalid_value": "Некорректное значение «{value}» параметра «{name}», параметр пропущен.",
+  "import_param_invalid_format": "Параметр «{name}» имеет неверный формат и пропущен.",
+  "import_param_unsupported": "Параметр «{name}» пока не поддерживается и пропущен.",
+  "import_param_unknown": "Неизвестный параметр «{name}» пропущен.",
+  "import_missing_media": "Файл «{file}» не найден в пакете (папка {folder}).",
+  "import_external_logo": "Логотип пакета — внешняя ссылка, он пропущен: игра работает офлайн.",
+  "import_external_media": "Внешняя ссылка «{value}» пропущена: игра работает офлайн.",
+  "import_unknown_content_type": "Неизвестный тип содержимого «{type}» пропущен.",
+  "import_invalid_price": "Некорректная цена «{price}», вопрос пропущен.",
+  "import_empty_question_negative": "Пустой вопрос (цена -1) пропущен.",
+  "import_empty_question": "У вопроса нет показываемого содержимого, вопрос пропущен.",
+  "import_empty_theme_removed": "Тема не содержит вопросов и удалена.",
+  "import_empty_round_removed": "Раунд не содержит тем с вопросами и удалён.",
+  "import_unsafe_media_path": "Недопустимое имя медиафайла «{file}», файл пропущен.",
+  "import_location_question": "Вопрос за {price}",
+  "packs_history_title": "История пакетов",
+  "packs_refresh": "Обновить",
+  "packs_history_loading": "Загружаем историю…",
+  "packs_history_empty": "Здесь появятся пакеты, с которыми вы начали игру.",
+  "packs_last_played": "Последняя игра",
+  "packs_select": "Выбрать пакет",
+  "packs_delete": "Удалить",
+  "packs_clear_all": "Очистить всё",
+  "packs_clear_title": "Очистить историю пакетов?",
+  "packs_delete_title": "Удалить пакет из истории?",
+  "packs_clear_body": "Buzzr удалит все архивы из истории.",
+  "packs_delete_body": "Buzzr удалит «{name}» из истории.",
+  "packs_delete_note": "Исходные файлы и пакет текущей комнаты сохранятся.",
+  "packs_cancel": "Отмена",
+  "packs_clear_confirm": "Очистить историю",
+  "packs_delete_confirm": "Удалить пакет",
+  "packs_info_failed": "Не удалось получить сведения о пакете.",
+  "packs_info_loading": "Загружаем сведения о пакете…",
+  "packs_retry": "Повторить",
+  "packs_file_label": "Файл пакета .siq",
+  "packs_uploading": "Загружаем…",
+  "packs_replace": "Заменить пакет",
+  "packs_upload": "Загрузить .siq",
+  "packs_upload_progress": "Загружаем пакет, это может занять несколько секунд…",
+  "packs_meta_authors": "Авторы",
+  "packs_meta_publisher": "Издатель",
+  "packs_meta_date": "Дата пакета",
+  "packs_meta_language": "Язык",
+  "packs_meta_difficulty": "Сложность",
+  "packs_meta_restriction": "Ограничение",
+  "packs_meta_tags": "Теги",
+  "packs_meta_format": "Формат",
+  "packs_meta_uploaded": "Загружен",
+  "packs_details_title": "Сведения о пакете",
+  "packs_rounds_title": "Раунды и темы",
+  "packs_final": "Финал",
+  "packs_warnings_suffix": "при импорте"
+}

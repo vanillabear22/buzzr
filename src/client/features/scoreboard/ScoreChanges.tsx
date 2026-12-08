@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { formatChange, type ScoreChange } from './standings.ts';
@@ -6,7 +7,7 @@ import { formatChange, type ScoreChange } from './standings.ts';
 export function ScoreChanges({ changes, className }: { changes: readonly ScoreChange[]; className?: string }) {
   if (changes.length === 0) return null;
   return (
-    <ul aria-label="Изменение счёта" className={cn('flex flex-wrap justify-center gap-x-8 gap-y-2', className)}>
+    <ul aria-label={m.game_changes_aria()} className={cn('flex flex-wrap justify-center gap-x-8 gap-y-2', className)}>
       {changes.map((change) => {
         const { player } = change;
         return (

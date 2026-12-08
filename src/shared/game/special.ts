@@ -16,7 +16,7 @@ export function initialStep(state: State, question: Question, chooserId: string,
 }
 
 export function playSpecial(state: State, phase: QuestionPhase, game: Game, action: SpecialAction): ReduceResult {
-  const wrong: ReduceResult = { ok: false, error: { code: 'wrong_phase', message: 'Сейчас это действие недоступно.' } };
+  const wrong: ReduceResult = { ok: false, error: { code: 'wrong_phase' } };
   const question = game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.questionIndex];
   if (!question) return wrong;
   const { step } = phase;
@@ -31,17 +31,17 @@ export function playSpecial(state: State, phase: QuestionPhase, game: Game, acti
   };
   const turn = step.kind === 'secretGive' ? game.chooserId : step.kind === 'secretPrice' ? step.playerId : step.kind === 'stake' ? step.turnId : null;
   if ('by' in action && action.by !== undefined && action.by !== turn)
-    return { ok: false, error: { code: 'not_your_turn', message: 'Сейчас не ваш ход.' } };
+    return { ok: false, error: { code: 'not_your_turn' } };
   if (step.kind === 'secretGive' && action.type === 'giveSecret') {
     if (!secretTargets(state.players, question, game.chooserId).includes(action.targetId))
-      return { ok: false, error: { code: 'invalid_target', message: 'Этому игроку нельзя передать вопрос.' } };
+      return { ok: false, error: { code: 'invalid_target' } };
     const range = secretPriceRange(question);
     return range.min === range.max ? assign(action.targetId, range.min)
       : change({ ...phase, step: { kind: 'secretPrice', playerId: action.targetId } });
   }
   if (step.kind === 'secretPrice' && action.type === 'choosePrice') {
     if (!acceptsPrice(secretPriceRange(question), action.price))
-      return { ok: false, error: { code: 'invalid_price', message: 'Выберите допустимую цену.' } };
+      return { ok: false, error: { code: 'invalid_price' } };
     return assign(step.playerId, action.price);
   }
   if (step.kind !== 'stake' || (action.type !== 'stake' && action.type !== 'timeout')) return wrong;
@@ -52,7 +52,7 @@ export function playSpecial(state: State, phase: QuestionPhase, game: Game, acti
   const scoreOf = (id: string) => state.players.find(p => p.id === id)?.score ?? 0;
   const score = scoreOf(step.turnId);
   const opts = stakeOptions(score, step.bid, question.price);
-  const invalid: ReduceResult = { ok: false, error: { code: 'invalid_bid', message: 'Недопустимая ставка.' } };
+  const invalid: ReduceResult = { ok: false, error: { code: 'invalid_bid' } };
   let bid = step.bid;
   const passed = [...step.passed];
   if (offer.kind === 'pass') {

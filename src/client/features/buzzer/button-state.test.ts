@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ButtonState } from '../../../shared/game/index.ts';
 import { describeButton } from './button-state.ts';
-import { placeOf } from './place.ts';
+import { placeOf } from '../../lib/ranking.ts';
 
 describe('describeButton', () => {
   it('задаёт подпись для каждого состояния', () => {

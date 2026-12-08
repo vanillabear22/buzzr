@@ -45,7 +45,7 @@ async function setup(opts: { maxUploadBytes?: number; withClient?: boolean; allo
       hostPacks: {
         isHostToken: (t) => t === TOKEN,
         replacePack: async (_token, bytes) => {
-          if (opts.busy) throw new AppError('not_in_lobby', 'Игра уже началась.');
+          if (opts.busy) throw new AppError('not_in_lobby');
           const { summary, report } = await packs.importSiq(bytes);
           return { pack: summary, report };
         },
@@ -99,7 +99,7 @@ describe('POST /api/packs', () => {
     for (const token of [null, 'wrong']) {
       const res = await upload(siq(), token);
       expect(res.statusCode).toBe(403);
-      expect(res.json()).toEqual({ error: { code: 'forbidden', message: expect.any(String) } });
+      expect(res.json()).toEqual({ error: { code: 'forbidden' } });
     }
   });
 

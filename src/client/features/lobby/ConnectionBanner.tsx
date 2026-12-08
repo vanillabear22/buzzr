@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { WifiOff } from 'lucide-react';
 import { useGameStore } from '@/lib/store';
 
@@ -11,7 +12,7 @@ export function ConnectionBanner() {
       className="sticky inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-sm font-medium text-ink"
     >
       <WifiOff className="size-4" aria-hidden="true" />
-      Нет соединения. Пробуем подключиться снова.
+      {m.game_offline_banner()}
     </div>
   );
 }

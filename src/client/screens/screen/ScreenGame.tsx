@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import type { ScreenView } from '../../../shared/game/index.ts';
@@ -88,7 +89,7 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                   {special && <div className="text-center text-2xl lg:text-4xl"><p>{special}</p>{timer}</div>}
                   {phase.solo && phase.step.kind === 'answering' && (
                     <p role="status" className="text-center text-xl font-semibold lg:text-3xl">
-                      Отвечает {answering?.name} · за верный ответ +{phase.solo.win}
+                      {m.screen_answering({ name: answering?.name ?? '', win: phase.solo.win })}
                     </p>
                   )}
                   {(phase.step.kind === 'reading' || phase.step.kind === 'open') && (

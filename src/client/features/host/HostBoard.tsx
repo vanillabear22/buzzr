@@ -1,8 +1,9 @@
 import type { BoardView, PlayerPublic } from '../../../shared/game/index.ts';
+import { m } from '@/i18n';
+import { formatScore } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/ui/card';
-import { formatScore } from './format.ts';
-import { PlayerTag } from './PlayerTag.tsx';
+import { PlayerName } from '@/ui/player-dot';
 
 interface HostBoardProps {
   board: BoardView;
@@ -22,10 +23,10 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
       <CardContent className="flex flex-col gap-3 px-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p role="status" className="flex items-center gap-2 text-base font-semibold">
-            Выбирает <PlayerTag player={chooser} />
+            {m.host_board_chooses()} <PlayerName withDot player={chooser} className="text-muted-foreground" />
           </p>
           <p className="text-xs text-muted-foreground">
-            Сыграно {played} из {total}. Клик по цене выберет вопрос за игрока.
+            {m.host_board_progress({ played, total })}
           </p>
         </div>
         <div className="flex flex-col divide-y divide-border">
@@ -43,7 +44,7 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
                     key={cell.questionIndex}
                     type="button"
                     disabled={cell.played || disabled}
-                    aria-label={cell.played ? `${theme.name}, ${cell.price}: сыгран` : `${theme.name}, ${cell.price}`}
+                    aria-label={cell.played ? m.host_board_cell_played({ theme: theme.name, price: cell.price }) : m.host_board_cell({ theme: theme.name, price: cell.price })}
                     onClick={() => onPick(themeIndex, cell.questionIndex)}
                     className={cn(
                       'h-9 w-full rounded-md border px-3 font-mono text-sm tabular-nums outline-none transition-colors',

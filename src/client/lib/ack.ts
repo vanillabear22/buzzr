@@ -1,3 +1,4 @@
+import { m } from '../i18n/index.ts';
 import { ackSchema, type AckData, type ClientEventName, type ClientPayload, type ErrorCode } from '../../shared/protocol/index.ts';
 
 /** Ошибка вызова события: код из протокола либо локальный (нет ответа, неверный ответ). */
@@ -18,39 +19,47 @@ export type Send = (event: ClientEventName, payload: unknown) => Promise<unknown
 
 export type Caller = <E extends ClientEventName>(event: E, payload: ClientPayload<E>) => Promise<AckData<E>>;
 
-/** Тексты по-русски: сообщение сервера не показываем, оно может быть техническим. */
-const MESSAGES: Record<CallErrorCode, string> = {
-  room_full: 'В комнате нет свободных мест.',
-  not_in_lobby: 'Игра уже началась.',
-  player_not_found: 'Игрок не найден.',
-  participant_not_found: 'Участник не найден.',
-  already_joined: 'Вы уже в этой комнате.',
-  not_playing: 'Игра ещё не началась.',
-  wrong_phase: 'Сейчас это действие недоступно.',
-  not_your_turn: 'Сейчас не ваш ход.',
-  question_not_found: 'Такого вопроса нет.',
-  question_played: 'Этот вопрос уже сыгран.',
-  cannot_buzz: 'Вы уже не можете нажать кнопку.',
-  false_start: 'Фальстарт: подождите секунду.',
-  no_pack: 'Сначала загрузите пакет.',
-  no_players: 'Нужен хотя бы один игрок.',
-  nothing_to_undo: 'Нечего отменять.',
-  invalid_target: 'Этому игроку вопрос отдать нельзя.',
-  invalid_price: 'Такой цены нет.',
-  invalid_bid: 'Такая ставка недопустима.',
-  invalid_stake: 'Такая ставка недопустима.',
-  not_participant: 'Вы не участвуете в финале.',
-  invalid_payload: 'Данные не подошли. Проверьте ввод.',
-  not_found: 'Не найдено. Обновите страницу.',
-  room_not_found: 'Комната не найдена или закрыта. Попросите у ведущего новый код.',
-  forbidden: 'Нет прав на это действие.',
-  internal: 'Ошибка сервера. Попробуйте ещё раз.',
-  timeout: 'Нет ответа от сервера. Проверьте соединение.',
-  bad_response: 'Сервер прислал непонятный ответ. Обновите страницу.',
+/** Тексты ошибок по коду: сервер присылает только код. */
+const MESSAGES: Record<CallErrorCode, () => string> = {
+  room_full: m.error_room_full,
+  not_in_lobby: m.error_not_in_lobby,
+  player_not_found: m.error_player_not_found,
+  participant_not_found: m.error_participant_not_found,
+  already_joined: m.error_already_joined,
+  not_playing: m.error_not_playing,
+  wrong_phase: m.error_wrong_phase,
+  not_your_turn: m.error_not_your_turn,
+  question_not_found: m.error_question_not_found,
+  question_played: m.error_question_played,
+  cannot_buzz: m.error_cannot_buzz,
+  buzz_closed: m.error_buzz_closed,
+  single_answerer: m.error_single_answerer,
+  false_start: m.error_false_start,
+  no_pack: m.error_no_pack,
+  no_players: m.error_no_players,
+  nothing_to_undo: m.error_nothing_to_undo,
+  invalid_target: m.error_invalid_target,
+  invalid_price: m.error_invalid_price,
+  invalid_bid: m.error_invalid_bid,
+  invalid_stake: m.error_invalid_stake,
+  not_participant: m.error_not_participant,
+  invalid_payload: m.error_invalid_payload,
+  not_found: m.error_not_found,
+  pack_not_found: m.error_pack_not_found,
+  address_not_found: m.error_address_not_found,
+  pack_importing: m.error_pack_importing,
+  pack_changed: m.error_pack_changed,
+  pack_history_failed: m.error_pack_history_failed,
+  host_not_local: m.error_host_not_local,
+  room_not_found: m.error_room_not_found,
+  forbidden: m.error_forbidden,
+  internal: m.error_internal,
+  timeout: m.error_timeout,
+  bad_response: m.error_bad_response,
 };
 
 export function errorMessage(code: CallErrorCode): string {
-  return MESSAGES[code];
+  return MESSAGES[code]();
 }
 
 export function describeError(error: unknown): string {
@@ -75,4 +84,9 @@ export function createCaller(send: Send): Caller {
     if (!parsed.data.ok) throw new CallError(parsed.data.error.code, errorMessage(parsed.data.error.code));
     return parsed.data.data as never;
   };
+}
+
+/** Ошибка вызова с этим кодом: `isCallError(e, 'room_not_found')`. */
+export function isCallError(error: unknown, code: CallErrorCode): boolean {
+  return error instanceof CallError && error.code === code;
 }

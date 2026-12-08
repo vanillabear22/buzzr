@@ -18,7 +18,7 @@ import {
   type SpectatorView,
   type State,
 } from '../../shared/game/index.ts';
-import { AppError, type Address, type HostAddresses, type HostIntent, type PackInfo, type UploadPackResponse } from '../../shared/protocol/index.ts';
+import { AppError, type Address, type HostAddresses, type HostIntent, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { Broadcaster, HostPackUpload, PackLibrary, Scheduler } from './ports.ts';
 
@@ -179,9 +179,27 @@ export class RoomService implements HostPackUpload {
     return room.state.pack ? this.deps.packs.info(room.state.pack.id) : null;
   }
 
+  /** Краткие сведения о пакете для общего экрана: без списка тем и отчёта об импорте. */
+  async screenPackPreview(code: RoomCode): Promise<ScreenPackPreview | null> {
+    const pack = await this.packInfo(code);
+    if (!pack) return null;
+    const { rounds, themes, questions } = pack.report.stats;
+    return {
+      id: pack.summary.id,
+      authors: pack.authors,
+      tags: pack.tags,
+      difficulty: pack.difficulty,
+      description: pack.comment,
+      logoUrl: pack.logoUrl,
+      rounds,
+      themes,
+      questions,
+    };
+  }
+
   async replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse> {
     const room = this.roomByHostToken(token);
-    if (!room) throw new AppError('forbidden', 'Загружать пакеты может только ведущий.');
+    if (!room) throw new AppError('forbidden');
     return this.installPack(room, () => this.deps.packs.importSiq(bytes));
   }
 
@@ -197,8 +215,8 @@ export class RoomService implements HostPackUpload {
   }
 
   private async installPack(room: Room, load: () => ReturnType<PackLibrary['importSiq']>): Promise<UploadPackResponse> {
-    if (room.state.phase.kind !== 'lobby') throw new AppError('not_in_lobby', 'Пакет можно заменить только в лобби.');
-    if (room.importingPack) throw new AppError('wrong_phase', 'Дождитесь окончания загрузки пакета.');
+    if (room.state.phase.kind !== 'lobby') throw new AppError('not_in_lobby');
+    if (room.importingPack) throw new AppError('pack_importing');
 
     room.importingPack = true;
     const previous = room.state.pack?.id;
@@ -224,20 +242,20 @@ export class RoomService implements HostPackUpload {
     const at = this.deps.now();
     switch (intent.type) {
       case 'start': {
-        if (room.importingPack) throw new AppError('wrong_phase', 'Дождитесь окончания загрузки пакета.');
+        if (room.importingPack) throw new AppError('pack_importing');
         const ref = room.state.pack;
-        if (!ref) throw new AppError('no_pack', 'Сначала выберите пакет.');
+        if (!ref) throw new AppError('no_pack');
         const found = await this.deps.packs.get(ref.id);
-        if (!found) throw new AppError('not_found', 'Пакет не найден.');
+        if (!found) throw new AppError('pack_not_found');
         if (room.importingPack || room.state.pack?.id !== ref.id) {
-          throw new AppError('wrong_phase', 'Пакет загружается или изменился, попробуйте начать игру ещё раз.');
+          throw new AppError('pack_changed');
         }
         this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, random: this.deps.random.fraction() });
         try {
           await this.deps.packs.recordPlayed(found.summary, at);
         } catch (error) {
           this.deps.logger.error({ err: error }, 'pack history write failed');
-          throw new AppError('internal', 'Игра началась, но сохранить пакет в историю не удалось.');
+          throw new AppError('pack_history_failed');
         }
         return;
       }
@@ -276,7 +294,7 @@ export class RoomService implements HostPackUpload {
   setAddress(code: RoomCode, address: string): void {
     const room = this.requireRoom(code);
     if (!room.addresses.some((item) => item.address === address)) {
-      throw new AppError('not_found', 'Такого адреса нет в списке.');
+      throw new AppError('address_not_found');
     }
     room.selected = address;
     const addresses = this.hostAddresses(code);
@@ -355,7 +373,7 @@ export class RoomService implements HostPackUpload {
 
   private requireRoom(code: RoomCode): Room {
     const room = this.rooms.get(code);
-    if (!room) throw new AppError('room_not_found', 'Комната не найдена.');
+    if (!room) throw new AppError('room_not_found');
     return room;
   }
 
@@ -390,7 +408,7 @@ export class RoomService implements HostPackUpload {
   /** Применяет действие к состоянию; ошибка правил становится `AppError`. Рассылка — в `publish`. */
   private run(room: Room, action: Action): void {
     const result = reduce(room.state, action);
-    if (!result.ok) throw new AppError(result.error.code, result.error.message);
+    if (!result.ok) throw new AppError(result.error.code);
     room.state = result.state;
   }
 
@@ -472,7 +490,7 @@ export class RoomService implements HostPackUpload {
 }
 
 function notFound(): AppError {
-  return new AppError('not_found', 'Комната или участник не найдены.');
+  return new AppError('not_found');
 }
 
 function safeEqual(a: string, b: string): boolean {

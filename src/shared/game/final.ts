@@ -31,7 +31,7 @@ export function enterFinal(round: Round, players: Player[], at: number): Phase {
 type FinalAction = Extract<Action, { type: 'removeTheme' | 'finalStake' | 'finalAnswer' | 'finalJudge' | 'next' | 'timeout' }>;
 
 export function playFinal(state: State, phase: FinalPhase, game: Game, action: FinalAction): ReduceResult {
-  const wrong: ReduceResult = { ok: false, error: { code: 'wrong_phase', message: 'Сейчас это действие недоступно.' } };
+  const wrong: ReduceResult = { ok: false, error: { code: 'wrong_phase' } };
   const change = (updates: Partial<FinalPhase>): ReduceResult =>
     ({ ok: true, state: { ...state, game, phase: { ...phase, ...updates } } });
   const { step, participants } = phase;
@@ -40,13 +40,13 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   if (action.type === 'timeout' && !expired) return { ok: true, state };
   if (action.type !== 'timeout' && expired) return wrong;
   if ('playerId' in action && !participants.includes(action.playerId)) {
-    return { ok: false, error: { code: 'not_participant', message: 'Игрок не участвует в финале.' } };
+    return { ok: false, error: { code: 'not_participant' } };
   }
   switch (step.kind) {
     case 'remove': {
       if (action.type !== 'timeout' && action.type !== 'removeTheme') return wrong;
       if (action.type === 'removeTheme' && action.by !== undefined && action.by !== step.turnId)
-        return { ok: false, error: { code: 'not_your_turn', message: 'Сейчас не ваш ход.' } };
+        return { ok: false, error: { code: 'not_your_turn' } };
       const round = game.pack.rounds[game.roundIndex];
       if (!round) return wrong;
       const themes = remainingThemes(round, phase.removed);
@@ -63,7 +63,7 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
       if (action.type === 'finalStake') {
         const score = phase.stakeLimits[action.playerId] ?? state.players.find(p => p.id === action.playerId)?.score ?? 0;
         if (!Number.isInteger(action.amount) || action.amount < 1 || action.amount > score)
-          return { ok: false, error: { code: 'invalid_stake', message: 'Ставка должна быть от 1 до вашего счёта.' } };
+          return { ok: false, error: { code: 'invalid_stake' } };
         stakes[action.playerId] = action.amount;
       } else for (const id of participants) stakes[id] ??= 1;
       return change({ stakes, step: participants.every(id => stakes[id] !== undefined) ? { kind: 'answer', startedAt: action.at } : step });

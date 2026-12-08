@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { roundOverline, roundTitle } from '@/lib/format';
 
@@ -17,7 +18,7 @@ export function RoundIntro({ name, index, themes }: { name: string; index: numbe
         {roundTitle(name, index)}
       </h1>
       {themes.length > 0 && (
-        <ul aria-label="Темы раунда" className="mt-2 grid w-full grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+        <ul aria-label={m.game_round_themes_aria()} className="mt-2 grid w-full grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
           {themes.map((theme, i) => (
             <li
               key={i}

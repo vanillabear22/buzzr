@@ -110,14 +110,19 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
     "warnings": [
       {
         "code": "external_media",
-        "message": "Логотип пакета — внешняя ссылка, он пропущен: игра работает офлайн.",
+        "params": {
+          "target": "logo",
+        },
       },
       {
         "code": "unknown_round_type",
         "location": {
           "round": "Странный",
         },
-        "message": "Неизвестный тип раунда «weird» в раунде «Странный», раунд играется как обычный.",
+        "params": {
+          "round": "Странный",
+          "type": "weird",
+        },
       },
       {
         "code": "external_media",
@@ -126,7 +131,9 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Внешняя ссылка «http://example.com/a.jpg» пропущена: игра работает офлайн.",
+        "params": {
+          "value": "http://example.com/a.jpg",
+        },
       },
       {
         "code": "missing_media",
@@ -135,7 +142,10 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Файл «нет.png» не найден в пакете (папка Images).",
+        "params": {
+          "file": "нет.png",
+          "folder": "Images",
+        },
       },
       {
         "code": "empty_question_removed",
@@ -143,7 +153,9 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Пустой вопрос (цена -1) в теме «Всякое» пропущен.",
+        "params": {
+          "reason": "negative_price",
+        },
       },
       {
         "code": "invalid_price",
@@ -151,7 +163,9 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Некорректная цена «10.5» в теме «Всякое», вопрос пропущен.",
+        "params": {
+          "price": "10.5",
+        },
       },
       {
         "code": "unknown_content_type",
@@ -160,7 +174,9 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Неизвестный тип атома «hologram», атом пропущен.",
+        "params": {
+          "type": "hologram",
+        },
       },
       {
         "code": "unsupported_param",
@@ -169,7 +185,11 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Некорректное значение cost «много», параметр пропущен.",
+        "params": {
+          "name": "cost",
+          "reason": "invalid_value",
+          "value": "много",
+        },
       },
       {
         "code": "unsupported_param",
@@ -178,7 +198,10 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "Неподдерживаемый параметр «color» вопроса, он пропущен.",
+        "params": {
+          "name": "color",
+          "reason": "unsupported",
+        },
       },
       {
         "code": "empty_question_removed",
@@ -187,7 +210,9 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Всякое",
         },
-        "message": "У вопроса за 500 в теме «Всякое» нет показываемого содержимого, вопрос пропущен.",
+        "params": {
+          "reason": "no_content",
+        },
       },
       {
         "code": "empty_theme_removed",
@@ -195,7 +220,6 @@ exports[`parseV4: снапшоты > «грязный» пакет 1`] = `
           "round": "Странный",
           "theme": "Пустая",
         },
-        "message": "Тема «Пустая» не содержит вопросов и удалена.",
       },
     ],
   },
@@ -654,7 +678,9 @@ exports[`parseV4: снапшоты > спецвопросы 1`] = `
           "round": "Спец",
           "theme": "Особые",
         },
-        "message": "Неизвестный тип вопроса «mystery», вопрос играется как обычный.",
+        "params": {
+          "type": "mystery",
+        },
       },
     ],
   },

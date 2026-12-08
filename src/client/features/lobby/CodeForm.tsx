@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { useState, type FormEvent } from 'react';
 import { ROOM_CODE_LENGTH } from '../../../shared/game/index.ts';
 import { normalizeCode } from '@/lib/format';
@@ -23,7 +24,7 @@ export function CodeForm({ onSubmit, submitLabel }: CodeFormProps) {
   return (
     <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="room-code">Код комнаты</Label>
+        <Label htmlFor="room-code">{m.game_room_code()}</Label>
         <Input
           id="room-code"
           value={value}
@@ -33,7 +34,7 @@ export function CodeForm({ onSubmit, submitLabel }: CodeFormProps) {
           autoCapitalize="characters"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="Код из 4 букв"
+          placeholder={m.game_room_code_placeholder()}
           className="h-14 text-center font-mono text-3xl tracking-[0.4em] uppercase placeholder:text-base placeholder:tracking-normal placeholder:normal-case md:text-3xl"
         />
       </div>

@@ -35,8 +35,8 @@ export interface HttpOptions {
 const NON_SPA_PREFIXES = ['/api', '/media', '/socket.io'];
 const MEDIA_CACHE = { maxAge: '365d', immutable: true } as const;
 
-function fail(reply: FastifyReply, status: number, code: HttpErrorCode, message: string): FastifyReply {
-  const body: HttpErrorBody = { error: { code, message } };
+function fail(reply: FastifyReply, status: number, code: HttpErrorCode): FastifyReply {
+  const body: HttpErrorBody = { error: { code } };
   return reply.code(status).send(body);
 }
 
@@ -75,7 +75,7 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
     if (hasClient && request.method === 'GET' && isSpaPath(request.url)) {
       return reply.sendFile('index.html');
     }
-    return fail(reply, 404, 'not_found', 'Не найдено.');
+    return fail(reply, 404, 'not_found');
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -84,11 +84,11 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
       request.log.warn({ err: error }, 'http client error');
       const isUpload = request.url.split('?')[0] === '/api/packs';
       return isUpload
-        ? fail(reply, status, 'invalid_file', 'Не удалось прочитать загруженный файл.')
-        : fail(reply, status, 'not_found', 'Не найдено.');
+        ? fail(reply, status, 'invalid_file')
+        : fail(reply, status, 'not_found');
     }
     request.log.error({ err: error }, 'unhandled http error');
-    return fail(reply, 500, 'internal', 'Внутренняя ошибка сервера.');
+    return fail(reply, 500, 'internal');
   });
 
   const route = app.withTypeProvider<ZodTypeProvider>();
@@ -111,55 +111,55 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
     async (request, reply) => {
       const token = request.headers[HOST_TOKEN_HEADER];
       if (!options.allowRemoteHost && !isLocalMachine(request.socket.remoteAddress ?? '')) {
-        return fail(reply, 403, 'forbidden', 'Загружать пакеты можно только с компьютера ведущего.');
+        return fail(reply, 403, 'forbidden');
       }
       if (typeof token !== 'string' || !hostPacks.isHostToken(token)) {
-        return fail(reply, 403, 'forbidden', 'Загружать пакеты может только ведущий.');
+        return fail(reply, 403, 'forbidden');
       }
 
       let bytes: Uint8Array;
       try {
         const part = await request.file();
         if (!part || part.fieldname !== 'file') {
-          return fail(reply, 400, 'invalid_file', 'Выберите файл пакета .siq.');
+          return fail(reply, 400, 'invalid_file');
         }
         bytes = await part.toBuffer();
       } catch (error) {
         const code = errorCodeOf(error);
         if (code === 'FST_REQ_FILE_TOO_LARGE') {
-          return fail(reply, 413, 'too_large', 'Файл слишком большой.');
+          return fail(reply, 413, 'too_large');
         }
         if (code?.startsWith('FST_')) {
-          return fail(reply, 400, 'invalid_file', 'Не удалось прочитать загруженный файл.');
+          return fail(reply, 400, 'invalid_file');
         }
         request.log.error({ err: error }, 'upload read failed');
-        return fail(reply, 500, 'internal', 'Внутренняя ошибка сервера.');
+        return fail(reply, 500, 'internal');
       }
 
       try {
         return await hostPacks.replacePack(token, bytes);
       } catch (error) {
-        if (error instanceof SiqImportError) return fail(reply, 422, error.code, error.message);
+        if (error instanceof SiqImportError) return fail(reply, 422, error.code);
         if (error instanceof AppError) {
-          if (error.code === 'forbidden') return fail(reply, 403, 'forbidden', error.message);
-          if (error.code === 'not_in_lobby' || error.code === 'wrong_phase') {
-            return fail(reply, 409, 'pack_conflict', error.message);
+          if (error.code === 'forbidden') return fail(reply, 403, 'forbidden');
+          if (error.code === 'not_in_lobby' || error.code === 'pack_importing') {
+            return fail(reply, 409, 'pack_conflict');
           }
         }
         request.log.error({ err: error }, 'pack import failed');
-        return fail(reply, 500, 'internal', 'Внутренняя ошибка сервера.');
+        return fail(reply, 500, 'internal');
       }
     },
   );
 
   route.get('/media/:packId/*', async (request, reply) => {
     const params = MediaParams.safeParse(request.params);
-    if (!params.success) return fail(reply, 404, 'not_found', 'Не найдено.');
+    if (!params.success) return fail(reply, 404, 'not_found');
     const src = params.data['*'];
-    if (!MediaPath.safeParse(src).success) return fail(reply, 404, 'not_found', 'Не найдено.');
+    if (!MediaPath.safeParse(src).success) return fail(reply, 404, 'not_found');
 
     const file = await packs.resolveMedia(params.data.packId, src);
-    if (!file) return fail(reply, 404, 'not_found', 'Не найдено.');
+    if (!file) return fail(reply, 404, 'not_found');
     return reply.sendFile(file.filePath, file.root, MEDIA_CACHE);
   });
 }

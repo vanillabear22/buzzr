@@ -50,32 +50,41 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     /** Ведущий работает только на компьютере, где запущен сервер (если не разрешено иное). */
     function requireLocal(): void {
       if (!allowRemoteHost && !isLocalMachine(socket.handshake.address)) {
-        throw new AppError('forbidden', 'Пульт ведущего открывается на компьютере, где запущена игра.');
+        throw new AppError('host_not_local');
       }
     }
 
     function requireHost(): RoomCode {
       requireLocal();
       const { code, role } = socket.data;
-      if (role !== 'host' || !code) throw new AppError('forbidden', 'Действие доступно только ведущему.');
+      if (role !== 'host' || !code) throw new AppError('forbidden');
       return code;
+    }
+
+    /** Ведущий входит в комнату и получает первое view и адреса. */
+    function enterHost(code: RoomCode): void {
+      enter({ code, role: 'host' }, roomNames.host(code));
+      socket.emit('view:host', rooms.hostView(code));
+      socket.emit('host:addresses', rooms.hostAddresses(code));
+    }
+
+    /** Игрок входит в комнату и получает первое view. */
+    function enterPlayer(code: RoomCode, playerId: string): void {
+      enter({ code, role: 'player', id: playerId }, roomNames.player(code, playerId));
+      socket.emit('view:player', rooms.playerView(code, playerId));
     }
 
     on('room:create', () => {
       requireLocal();
       const { code, hostToken } = rooms.createRoom();
-      enter({ code, role: 'host' }, roomNames.host(code));
-      socket.emit('view:host', rooms.hostView(code));
-      socket.emit('host:addresses', rooms.hostAddresses(code));
+      enterHost(code);
       return { code, hostToken };
     });
 
     on('host:resume', ({ code, hostToken }) => {
       requireLocal();
       rooms.resumeHost(code, hostToken);
-      enter({ code, role: 'host' }, roomNames.host(code));
-      socket.emit('view:host', rooms.hostView(code));
-      socket.emit('host:addresses', rooms.hostAddresses(code));
+      enterHost(code);
       return {};
     });
 
@@ -89,19 +98,8 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
 
     on('screen:packPreview', async () => {
       const { role, code } = socket.data;
-      if (role !== 'screen' || !code) throw new AppError('forbidden', 'Предпросмотр доступен на общем экране.');
-      const pack = await rooms.packInfo(code);
-      if (!pack) return { preview: null };
-      const { rounds, themes, questions } = pack.report.stats;
-      return { preview: {
-        id: pack.summary.id,
-        authors: pack.authors,
-        tags: pack.tags,
-        difficulty: pack.difficulty,
-        description: pack.comment,
-        logoUrl: pack.logoUrl,
-        rounds, themes, questions,
-      } };
+      if (role !== 'screen' || !code) throw new AppError('forbidden');
+      return { preview: await rooms.screenPackPreview(code) };
     });
 
     on('player:join', ({ code, name }) => {
@@ -111,15 +109,13 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
         return { playerId: currentId, token: rooms.playerToken(code, currentId) };
       }
       const joined = rooms.joinPlayer(code, name);
-      enter({ code, role: 'player', id: joined.playerId }, roomNames.player(code, joined.playerId));
-      socket.emit('view:player', rooms.playerView(code, joined.playerId));
+      enterPlayer(code, joined.playerId);
       return joined;
     });
 
     on('player:resume', ({ code, token }) => {
       const resumed = rooms.resumePlayer(code, token);
-      enter({ code, role: 'player', id: resumed.playerId }, roomNames.player(code, resumed.playerId));
-      socket.emit('view:player', rooms.playerView(code, resumed.playerId));
+      enterPlayer(code, resumed.playerId);
       return resumed;
     });
 
@@ -133,7 +129,7 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     /** Игровые действия игрока: только сокет-игрок, id берётся из `socket.data`, а не из payload. */
     function requirePlayer(): { code: RoomCode; playerId: string } {
       const { code, role, id } = socket.data;
-      if (role !== 'player' || !code || !id) throw new AppError('forbidden', 'Действие доступно только игроку.');
+      if (role !== 'player' || !code || !id) throw new AppError('forbidden');
       return { code, playerId: id };
     }
 

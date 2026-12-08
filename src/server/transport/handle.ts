@@ -51,7 +51,7 @@ export function handle<E extends ClientEventName, D>(
 
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
-      ack?.(ackError('invalid_payload', 'Некорректные данные запроса.'));
+      ack?.(ackError('invalid_payload'));
       return;
     }
 
@@ -61,11 +61,11 @@ export function handle<E extends ClientEventName, D>(
         ack?.(ackOk(data));
       } catch (error) {
         if (error instanceof AppError) {
-          ack?.(ackError(error.code, error.message));
+          ack?.(ackError(error.code));
           return;
         }
         logger.error({ err: error, event }, 'socket handler failed');
-        ack?.(ackError('internal', 'Внутренняя ошибка сервера.'));
+        ack?.(ackError('internal'));
       }
     })();
   };

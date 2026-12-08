@@ -17,8 +17,8 @@ import type { Game, Phase, PlayerStats, Snapshot, State, Step } from './state.ts
 import type { ReduceResult } from './result.ts';
 export type { ReduceResult } from './result.ts';
 
-function fail(code: RuleError['code'], message: string): ReduceResult {
-  return { ok: false, error: { code, message } };
+function fail(code: RuleError['code']): ReduceResult {
+  return { ok: false, error: { code } };
 }
 
 function ok(state: State): ReduceResult {
@@ -48,7 +48,6 @@ export function uniqueName(name: string, taken: readonly string[]): string {
   }
 }
 
-const NOT_IN_LOBBY = 'Это действие доступно только в лобби.';
 
 export function reduce(state: State, action: Action): ReduceResult {
   if (state.phase.kind === 'final' && state.game) {
@@ -67,14 +66,14 @@ export function reduce(state: State, action: Action): ReduceResult {
   }
   switch (action.type) {
     case 'playerJoin': {
-      if (state.players.length >= MAX_PLAYERS) return fail('room_full', 'В комнате уже максимум игроков.');
-      if (isKnownId(state, action.playerId)) return fail('already_joined', 'Участник уже в комнате.');
+      if (state.players.length >= MAX_PLAYERS) return fail('room_full');
+      if (isKnownId(state, action.playerId)) return fail('already_joined');
       const name = uniqueName(action.name, state.players.map((player) => player.name));
       const player = { id: action.playerId, name, color: firstFreeColor(state), score: 0, connected: true };
       return ok({ ...state, players: [...state.players, player] });
     }
     case 'spectatorJoin': {
-      if (isKnownId(state, action.spectatorId)) return fail('already_joined', 'Участник уже в комнате.');
+      if (isKnownId(state, action.spectatorId)) return fail('already_joined');
       const spectator = { id: action.spectatorId, name: action.name, connected: true };
       return ok({ ...state, spectators: [...state.spectators, spectator] });
     }
@@ -92,24 +91,24 @@ export function reduce(state: State, action: Action): ReduceResult {
           spectators: state.spectators.map((spectator) => (spectator.id === id ? { ...spectator, connected } : spectator)),
         });
       }
-      return fail('participant_not_found', 'Участник не найден.');
+      return fail('participant_not_found');
     }
     case 'removeSpectator': {
       if (!state.spectators.some((spectator) => spectator.id === action.spectatorId)) {
-        return fail('participant_not_found', 'Зритель не найден.');
+        return fail('participant_not_found');
       }
       return ok({ ...state, spectators: state.spectators.filter((spectator) => spectator.id !== action.spectatorId) });
     }
     case 'removePlayer': {
-      if (!isLobby(state)) return fail('not_in_lobby', NOT_IN_LOBBY);
+      if (!isLobby(state)) return fail('not_in_lobby');
       if (!state.players.some((player) => player.id === action.playerId)) {
-        return fail('player_not_found', 'Игрок не найден.');
+        return fail('player_not_found');
       }
       return ok({ ...state, players: state.players.filter((player) => player.id !== action.playerId) });
     }
     case 'renamePlayer': {
       if (!state.players.some((player) => player.id === action.playerId)) {
-        return fail('player_not_found', 'Игрок не найден.');
+        return fail('player_not_found');
       }
       const others = state.players.filter((player) => player.id !== action.playerId).map((player) => player.name);
       const name = uniqueName(action.name, others);
@@ -119,7 +118,7 @@ export function reduce(state: State, action: Action): ReduceResult {
       });
     }
     case 'selectPack': {
-      if (!isLobby(state)) return fail('not_in_lobby', NOT_IN_LOBBY);
+      if (!isLobby(state)) return fail('not_in_lobby');
       return ok({ ...state, pack: action.pack });
     }
     case 'startGame':
@@ -131,7 +130,7 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'openButtons': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
-      if (q.phase.step.kind !== 'reading') return fail('wrong_phase', WRONG_PHASE);
+      if (q.phase.step.kind !== 'reading') return fail('wrong_phase');
       const step: Step = { kind: 'open', openedAt: action.at, falseStarts: q.phase.step.falseStarts, buzzes: [] };
       return ok(withHistory(state, q.game, { ...q.phase, step }));
     }
@@ -146,14 +145,14 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'reveal': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
-      if (!['reading', 'open', 'answering'].includes(q.phase.step.kind)) return fail('wrong_phase', WRONG_PHASE);
+      if (!['reading', 'open', 'answering'].includes(q.phase.step.kind)) return fail('wrong_phase');
       return ok(withHistory(state, q.game, { ...q.phase, step: { kind: 'reveal' } }));
     }
     case 'adjustScore': {
       const game = state.game;
-      if (!game || state.phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
+      if (!game || state.phase.kind === 'lobby') return fail('not_playing');
       if (!state.players.some((player) => player.id === action.playerId)) {
-        return fail('player_not_found', 'Игрок не найден.');
+        return fail('player_not_found');
       }
       const players = state.players.map((player) =>
         player.id === action.playerId ? { ...player, score: action.score } : player,
@@ -162,8 +161,8 @@ export function reduce(state: State, action: Action): ReduceResult {
     }
     case 'skipRound': {
       const game = state.game;
-      if (!game || state.phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
-      if (state.phase.kind === 'finished') return fail('wrong_phase', WRONG_PHASE);
+      if (!game || state.phase.kind === 'lobby') return fail('not_playing');
+      if (state.phase.kind === 'finished') return fail('wrong_phase');
       return ok(advanceRound(state, pushHistory(state, game), action.at));
     }
     case 'undo':
@@ -174,14 +173,14 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'stake':
       if (state.phase.kind === 'question' && state.game)
         return playSpecial(state, state.phase, pushHistory(state, state.game), action);
-      return fail('wrong_phase', WRONG_PHASE);
+      return fail('wrong_phase');
     case 'removeTheme':
     case 'finalStake':
     case 'finalAnswer':
     case 'finalJudge':
-      return fail('wrong_phase', WRONG_PHASE);
+      return fail('wrong_phase');
     case 'resetToLobby':
-      if (state.phase.kind !== 'finished') return fail('wrong_phase', WRONG_PHASE);
+      if (state.phase.kind !== 'finished') return fail('wrong_phase');
       return ok({
         ...state,
         phase: { kind: 'lobby' },
@@ -192,8 +191,6 @@ export function reduce(state: State, action: Action): ReduceResult {
   }
 }
 
-const NOT_PLAYING = 'Игра ещё не началась.';
-const WRONG_PHASE = 'Сейчас это действие недоступно.';
 
 type QuestionPhase = Extract<Phase, { kind: 'question' }>;
 type StartGameAction = Extract<Action, { type: 'startGame' }>;
@@ -250,8 +247,8 @@ type QuestionContext =
 /** Игра в фазе вопроса, иначе ошибка (`not_playing` в лобби, `wrong_phase` в остальных фазах). */
 function questionOf(state: State): QuestionContext {
   const { game, phase } = state;
-  if (!game || phase.kind === 'lobby') return { ok: false, result: fail('not_playing', NOT_PLAYING) };
-  if (phase.kind !== 'question') return { ok: false, result: fail('wrong_phase', WRONG_PHASE) };
+  if (!game || phase.kind === 'lobby') return { ok: false, result: fail('not_playing') };
+  if (phase.kind !== 'question') return { ok: false, result: fail('wrong_phase') };
   return { ok: true, game, phase };
 }
 
@@ -264,10 +261,10 @@ function zeroStats(state: State): Record<string, PlayerStats> {
 }
 
 function startGame(state: State, action: StartGameAction): ReduceResult {
-  if (state.phase.kind !== 'lobby') return fail('not_in_lobby', NOT_IN_LOBBY);
-  if (!state.pack) return fail('no_pack', 'Сначала выберите пакет.');
+  if (state.phase.kind !== 'lobby') return fail('not_in_lobby');
+  if (!state.pack) return fail('no_pack');
   const count = state.players.length;
-  if (count === 0) return fail('no_players', 'Нужен хотя бы один игрок.');
+  if (count === 0) return fail('no_players');
   const chooser = state.players[Math.min(count - 1, Math.floor(action.random * count))];
   const first = nextPlayableRound(action.pack, -1);
   const game: Game = {
@@ -300,9 +297,9 @@ function advanceRound(state: State, game: Game, at: number): State {
 
 function next(state: State, at: number): ReduceResult {
   const { game, phase } = state;
-  if (!game || phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
+  if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind === 'roundIntro') return ok(withHistory(state, game, { kind: 'board' }));
-  if (phase.kind !== 'question' || phase.step.kind !== 'reveal') return fail('wrong_phase', WRONG_PHASE);
+  if (phase.kind !== 'question' || phase.step.kind !== 'reveal') return fail('wrong_phase');
   const played = [...game.played, cellKey(phase.themeIndex, phase.questionIndex)];
   const round = game.pack.rounds[game.roundIndex];
   const updated: Game = { ...game, played, history: pushHistory(state, game).history };
@@ -312,15 +309,15 @@ function next(state: State, at: number): ReduceResult {
 
 function pick(state: State, action: PickAction): ReduceResult {
   const { game, phase } = state;
-  if (!game || phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
-  if (phase.kind !== 'board') return fail('wrong_phase', WRONG_PHASE);
+  if (!game || phase.kind === 'lobby') return fail('not_playing');
+  if (phase.kind !== 'board') return fail('wrong_phase');
   if (action.playerId !== undefined && action.playerId !== game.chooserId) {
-    return fail('not_your_turn', 'Сейчас не ваш ход.');
+    return fail('not_your_turn');
   }
   const question = game.pack.rounds[game.roundIndex]?.themes[action.themeIndex]?.questions[action.questionIndex];
-  if (!question) return fail('question_not_found', 'Такого вопроса нет.');
+  if (!question) return fail('question_not_found');
   if (game.played.includes(cellKey(action.themeIndex, action.questionIndex))) {
-    return fail('question_played', 'Этот вопрос уже сыгран.');
+    return fail('question_played');
   }
   const solo = question.type === 'noRisk' && game.chooserId !== null
     ? { playerId: game.chooserId, win: 2 * question.price, lose: 0 }
@@ -342,10 +339,10 @@ function pick(state: State, action: PickAction): ReduceResult {
 
 function buzz(state: State, action: BuzzAction): ReduceResult {
   const { phase } = state;
-  if (phase.kind !== 'question') return fail('wrong_phase', WRONG_PHASE);
+  if (phase.kind !== 'question') return fail('wrong_phase');
   const { playerId, at } = action;
-  if (!state.players.some((player) => player.id === playerId)) return fail('player_not_found', 'Игрок не найден.');
-  if (phase.solo) return fail('cannot_buzz', 'На этот вопрос отвечает один игрок.');
+  if (!state.players.some((player) => player.id === playerId)) return fail('player_not_found');
+  if (phase.solo) return fail('single_answerer');
   const { step } = phase;
   switch (step.kind) {
     case 'reading': {
@@ -355,20 +352,20 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
     }
     case 'open': {
       if (step.buzzes.length === 0 && at >= step.openedAt + BUZZ_TIMEOUT_MS) {
-        return fail('wrong_phase', 'Время на нажатие вышло.');
+        return fail('buzz_closed');
       }
       if (phase.excluded.includes(playerId) || step.buzzes.some((item) => item.playerId === playerId)) {
-        return fail('cannot_buzz', 'Вы уже не можете нажать кнопку.');
+        return fail('cannot_buzz');
       }
       if (playerId in step.falseStarts && at < step.openedAt + FALSE_START_PENALTY_MS) {
-        return fail('false_start', 'Фальстарт: подождите секунду.');
+        return fail('false_start');
       }
       const buzzes = [...step.buzzes, { playerId, at }];
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
     }
     case 'answering': {
       if (phase.excluded.includes(playerId) || step.buzzes.some((item) => item.playerId === playerId)) {
-        return fail('cannot_buzz', 'Вы уже не можете нажать кнопку.');
+        return fail('cannot_buzz');
       }
       const buzzes = [...step.buzzes, { playerId, at }];
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
@@ -378,7 +375,7 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
-      return fail('wrong_phase', WRONG_PHASE);
+      return fail('wrong_phase');
   }
 }
 
@@ -404,7 +401,7 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   const q = questionOf(state);
   if (!q.ok) return q.result;
   const { game, phase } = q;
-  if (phase.step.kind !== 'answering') return fail('wrong_phase', WRONG_PHASE);
+  if (phase.step.kind !== 'answering') return fail('wrong_phase');
   const who = phase.step.playerId;
   const price = questionPrice(game, phase);
   // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении
@@ -431,9 +428,9 @@ function judge(state: State, action: JudgeAction): ReduceResult {
 
 function undo(state: State, at: number): ReduceResult {
   const { game } = state;
-  if (!game || state.phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
+  if (!game || state.phase.kind === 'lobby') return fail('not_playing');
   const snapshot = game.history[game.history.length - 1];
-  if (!snapshot) return fail('nothing_to_undo', 'Нечего отменять.');
+  if (!snapshot) return fail('nothing_to_undo');
   let phase = restartTurn(snapshot.phase, at);
   if (phase.kind === 'question' && phase.step.kind === 'open') {
     // иначе таймер сработал бы сразу: окно и тайм-аут считаются от новой точки отсчёта

@@ -1,4 +1,5 @@
 import type { HostView } from '../../../shared/game/index.ts';
+import { m } from '@/i18n';
 import { roundOverline, roundTitle } from '@/lib/format';
 import { useGameStore } from '@/lib/store';
 import { Card, CardContent } from '@/ui/card';
@@ -49,8 +50,8 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
                   </h2>
                 </div>
                 {phase.board.themes.length > 0 && (
-                  <section aria-label="Темы раунда" className="flex flex-col gap-2">
-                    <h3 className="text-sm font-medium text-muted-foreground">Темы раунда</h3>
+                  <section aria-label={m.host_game_themes()} className="flex flex-col gap-2">
+                    <h3 className="text-sm font-medium text-muted-foreground">{m.host_game_themes()}</h3>
                     <ul className="flex flex-wrap gap-2">
                       {phase.board.themes.map((theme, index) => (
                         <li key={index} className="rounded-md border border-border px-3 py-1 text-sm wrap-anywhere">

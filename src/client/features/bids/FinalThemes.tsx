@@ -1,11 +1,9 @@
+import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
+import type { ScreenPhaseView } from '../../../shared/game/index.ts';
 import { cn } from '@/lib/utils';
 
-export interface FinalTheme {
-  index: number;
-  name: string;
-  removed: boolean;
-}
+export type FinalTheme = Extract<ScreenPhaseView, { kind: 'final' }>['themes'][number];
 
 /**
  * Темы финала карточками как ячейки табло. Вычеркнутая гаснет до `haze`, поверх неё прорисовывается линия
@@ -16,7 +14,7 @@ export function FinalThemes({ themes, size = 'screen' }: { themes: readonly Fina
   const big = size === 'screen';
   return (
     <ul
-      aria-label="Темы финала"
+      aria-label={m.game_final_themes_aria()}
       className={cn('grid w-full gap-3', big ? 'grid-cols-2 lg:grid-cols-3 lg:gap-4' : 'grid-cols-1')}
     >
       {themes.map((theme) => (
@@ -31,7 +29,7 @@ export function FinalThemes({ themes, size = 'screen' }: { themes: readonly Fina
           )}
         >
           <span className="line-clamp-3">{theme.name}</span>
-          {theme.removed && <span className="sr-only"> — вычеркнута</span>}
+          {theme.removed && <span className="sr-only"> {m.game_theme_removed_sr()}</span>}
           <motion.span
             aria-hidden="true"
             className="absolute inset-x-4 top-1/2 h-0.5 origin-left rounded-full bg-haze lg:h-1"

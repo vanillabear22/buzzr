@@ -265,10 +265,10 @@ describe('parseV5: правила', () => {
     expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5']);
   });
 
-  it('stakeAll даёт simple и unknown_question_type', () => {
+  it('stakeAll даёт simple и unsupported_question_type', () => {
     const { pack, report } = single('<item>?</item>', ' type="stakeAll"');
     expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('simple');
-    expect(report.warnings.map((w) => w.code)).toEqual(['unknown_question_type']);
+    expect(report.warnings.map((w) => w.code)).toEqual(['unsupported_question_type']);
   });
 
   it('logo без @ не указывается', () => {

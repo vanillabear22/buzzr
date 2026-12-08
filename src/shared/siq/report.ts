@@ -2,17 +2,29 @@ import { z } from 'zod';
 
 /** Коды предупреждений импорта. Предупреждение не прерывает импорт. */
 export const IMPORT_WARNING_CODES = [
+  /** params: type. */
   'unknown_question_type',
+  /** Тип известен формату, но v1 его не поддерживает. params: type. */
+  'unsupported_question_type',
+  /** params: type, round. */
   'unknown_round_type',
-  /** Параметр или возможность формата, которые v1 не поддерживает (в т. ч. stakeAll → simple). */
+  /** params: name, reason (invalid_value | invalid_format | unsupported | unknown), value? (при invalid_value). */
   'unsupported_param',
+  /** params: file, folder. */
   'missing_media',
+  /** params: value? (адрес), target? ('logo' для логотипа). */
   'external_media',
+  /** params: type. */
   'unknown_content_type',
+  /** params: price (как в пакете). */
   'invalid_price',
+  /** params: reason ('negative_price' | 'no_content'). */
   'empty_question_removed',
+  /** location: round, theme. */
   'empty_theme_removed',
+  /** location: round. */
   'empty_round_removed',
+  /** params: file. */
   'unsafe_media_path',
 ] as const;
 export const ImportWarningCode = z.enum(IMPORT_WARNING_CODES);
@@ -24,8 +36,10 @@ export const SIQ_IMPORT_ERROR_CODES = [
   'too_large',
   'no_content_xml',
   'invalid_xml',
+  'no_package_root',
   'unsupported_version',
   'invalid_package',
+  'empty_package',
 ] as const;
 export const SiqImportErrorCode = z.enum(SIQ_IMPORT_ERROR_CODES);
 export type SiqImportErrorCode = z.infer<typeof SiqImportErrorCode>;
@@ -38,11 +52,17 @@ export const WarningLocation = z.object({
 });
 export type WarningLocation = z.infer<typeof WarningLocation>;
 
+/** Значения, подставляемые в текст предупреждения; состав зависит от кода (см. IMPORT_WARNING_CODES). */
+export const WarningParams = z.record(z.string(), z.union([z.string(), z.number()]));
+export type WarningParams = z.infer<typeof WarningParams>;
+
+/** Текст предупреждения подбирает клиент по коду и параметрам. */
 export const ImportWarning = z.object({
   code: ImportWarningCode,
-  /** Сообщение для пользователя, по-русски. */
-  message: z.string(),
+  params: WarningParams.optional(),
   location: WarningLocation.optional(),
+  /** Legacy: готовый текст из старых отчётов в data/. Только для чтения, новые отчёты его не пишут. */
+  message: z.string().optional(),
 });
 export type ImportWarning = z.infer<typeof ImportWarning>;
 

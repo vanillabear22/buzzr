@@ -79,7 +79,7 @@ export type HttpErrorCode = z.infer<typeof HttpErrorCode>;
 
 /** Тело ответа при любой ошибке HTTP API. */
 export const HttpErrorBody = z.object({
-  error: z.object({ code: HttpErrorCode, message: z.string() }),
+  error: z.object({ code: HttpErrorCode }),
 });
 export type HttpErrorBody = z.infer<typeof HttpErrorBody>;
 

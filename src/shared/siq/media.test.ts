@@ -47,11 +47,11 @@ describe('createParseSession', () => {
 
   it('warn добавляет предупреждение с локацией и без', () => {
     const s = session({});
-    s.ctx.warn('external_media', 'Внешняя ссылка', { theme: 'Т' });
-    s.ctx.warn('invalid_price', 'Цена');
+    s.ctx.warn('external_media', { value: 'http://x' }, { theme: 'Т' });
+    s.ctx.warn('invalid_price', { price: 'x' });
     expect(s.warnings).toEqual([
-      { code: 'external_media', message: 'Внешняя ссылка', location: { theme: 'Т' } },
-      { code: 'invalid_price', message: 'Цена' },
+      { code: 'external_media', params: { value: 'http://x' }, location: { theme: 'Т' } },
+      { code: 'invalid_price', params: { price: 'x' } },
     ]);
   });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AnswerResultView } from '../../../shared/game/index.ts';
+import { formatDelta } from '../../lib/format.ts';
+import { m } from '../../i18n/index.ts';
 
 export interface ScoreResult {
   kind: 'correct' | 'wrong';
@@ -10,9 +12,9 @@ export interface ScoreResult {
 /** Текст плашки по итогу ответа. */
 export function describeScoreResult(result: Pick<AnswerResultView, 'correct' | 'delta'>): ScoreResult {
   const amount = Math.abs(result.delta);
-  if (result.correct) return { kind: 'correct', text: amount === 0 ? 'Верно!' : `Верно! +${amount}` };
+  if (result.correct) return { kind: 'correct', text: amount === 0 ? m.game_result_correct() : m.game_result_correct_delta({ delta: formatDelta(amount) }) };
   // вопрос без риска: за неверный ответ не списывают
-  return { kind: 'wrong', text: amount === 0 ? 'Неверно, без штрафа' : `Неверно −${amount}` };
+  return { kind: 'wrong', text: amount === 0 ? m.game_result_wrong_free() : m.game_result_wrong({ delta: formatDelta(-amount) }) };
 }
 
 /** Итоги ответов этого игрока в текущем вопросе, по порядку. */

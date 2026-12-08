@@ -18,10 +18,7 @@ function detectVersion(root: XmlNode): 4 | 5 {
   const version = raw ? Number(raw) : Number.NaN;
   if (Number.isFinite(version)) {
     if (version > 5) {
-      throw new SiqImportError(
-        'unsupported_version',
-        `Версия формата пакета (${raw}) не поддерживается. Обновите Buzzr или пересохраните пакет в SIGame.`,
-      );
+      throw new SiqImportError('unsupported_version');
     }
     return version < 5 ? 4 : 5;
   }
@@ -36,7 +33,6 @@ function removeEmpty(rounds: Round[], warnings: ImportWarning[]): Round[] {
       if (theme.questions.length > 0) return true;
       warnings.push({
         code: 'empty_theme_removed',
-        message: `Тема «${theme.name}» не содержит вопросов и удалена.`,
         location: { round: round.name, theme: theme.name },
       });
       return false;
@@ -44,7 +40,6 @@ function removeEmpty(rounds: Round[], warnings: ImportWarning[]): Round[] {
     if (themes.length === 0) {
       warnings.push({
         code: 'empty_round_removed',
-        message: `Раунд «${round.name}» не содержит тем с вопросами и удалён.`,
         location: { round: round.name },
       });
       continue;
@@ -69,14 +64,12 @@ function usedPaths(pack: Pack): Set<string> {
   return paths;
 }
 
-const INVALID_PACKAGE_MESSAGE = 'Пакет повреждён или содержит неподдерживаемые данные.';
-
 function runParser(parse: (doc: XmlNode, ctx: ParseContext) => Pack, root: XmlNode, ctx: ParseContext): Pack {
   try {
     return parse(root, ctx);
   } catch (error) {
     if (error instanceof SiqImportError) throw error;
-    throw new SiqImportError('invalid_package', INVALID_PACKAGE_MESSAGE);
+    throw new SiqImportError('invalid_package');
   }
 }
 
@@ -89,19 +82,19 @@ export function importSiq(bytes: Uint8Array, options: OpenZipOptions = {}): SiqI
 
   const contentEntry = zip.findRoot('content.xml');
   if (!contentEntry) {
-    throw new SiqImportError('no_content_xml', 'В архиве нет файла content.xml: это не пакет SIGame.');
+    throw new SiqImportError('no_content_xml');
   }
 
   let doc: XmlNode;
   try {
     doc = parseXml(strFromU8(contentEntry.data));
   } catch {
-    throw new SiqImportError('invalid_xml', 'Файл content.xml повреждён: не удалось разобрать XML.');
+    throw new SiqImportError('invalid_xml');
   }
 
   const root = child(doc, 'package');
   if (!root) {
-    throw new SiqImportError('invalid_xml', 'В content.xml нет корневого элемента package.');
+    throw new SiqImportError('no_package_root');
   }
 
   const sourceVersion = detectVersion(root);
@@ -110,11 +103,11 @@ export function importSiq(bytes: Uint8Array, options: OpenZipOptions = {}): SiqI
 
   const rounds = removeEmpty(parsed.rounds, warnings);
   if (rounds.length === 0) {
-    throw new SiqImportError('invalid_package', 'В пакете нет ни одного вопроса.');
+    throw new SiqImportError('empty_package');
   }
   const validated = Pack.safeParse({ ...parsed, rounds });
   if (!validated.success) {
-    throw new SiqImportError('invalid_package', INVALID_PACKAGE_MESSAGE);
+    throw new SiqImportError('invalid_package');
   }
   const pack = validated.data;
 

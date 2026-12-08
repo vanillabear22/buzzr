@@ -80,8 +80,8 @@ describe('importSiq: фатальные ошибки', () => {
     expect(codeOf(() => importSiq(buildSiq({ contentXml: '<package><round></package>' })))).toBe('invalid_xml');
   });
 
-  it('нет корня package → invalid_xml', () => {
-    expect(codeOf(() => importSiq(buildSiq({ contentXml: '<other/>' })))).toBe('invalid_xml');
+  it('нет корня package → no_package_root', () => {
+    expect(codeOf(() => importSiq(buildSiq({ contentXml: '<other/>' })))).toBe('no_package_root');
   });
 
   it('version="6" → unsupported_version', () => {
@@ -105,9 +105,9 @@ describe('importSiq: фатальные ошибки', () => {
 
   it('SiqImportError из парсера пробрасывается как есть', () => {
     vi.mocked(parseV4).mockImplementation(() => {
-      throw new SiqImportError('invalid_package', 'нет rounds');
+      throw new SiqImportError('invalid_package');
     });
-    expect(() => importSiq(buildSiq({ contentXml: xml('version="4"') }))).toThrow('нет rounds');
+    expect(() => importSiq(buildSiq({ contentXml: xml('version="4"') }))).toThrow(SiqImportError);
   });
 
   it('невалидный Pack от парсера → invalid_package', () => {
@@ -173,9 +173,9 @@ describe('importSiq: пост-обработка', () => {
     expect(report.warnings[0]?.location).toEqual({ round: 'Р1', theme: 'Пустая' });
   });
 
-  it('ничего не осталось → invalid_package', () => {
+  it('ничего не осталось → empty_package', () => {
     vi.mocked(parseV5).mockReturnValue(pack([round('Р', [{ name: 'Т', questions: [] }])]));
-    expect(codeOf(run)).toBe('invalid_package');
+    expect(codeOf(run)).toBe('empty_package');
   });
 
   it('в media только использованные в итоговом Pack файлы, без дублей', () => {

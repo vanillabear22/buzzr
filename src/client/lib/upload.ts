@@ -1,3 +1,4 @@
+import { m } from '../i18n/index.ts';
 import {
   HOST_TOKEN_HEADER,
   HttpErrorBody,
@@ -12,30 +13,32 @@ export class UploadError extends Error {
   readonly code: UploadErrorCode;
 
   constructor(code: UploadErrorCode) {
-    super(UPLOAD_MESSAGES[code]);
+    super(UPLOAD_MESSAGES[code]());
     this.name = 'UploadError';
     this.code = code;
   }
 }
 
-const UPLOAD_MESSAGES: Record<UploadErrorCode, string> = {
-  too_large: 'Файл слишком большой. Предел 512 МБ.',
-  invalid_file: 'Не удалось прочитать файл. Выберите файл .siq.',
-  not_zip: 'Это не пакет SIGame: файл не является архивом .siq.',
-  no_content_xml: 'В архиве нет content.xml. Это не пакет SIGame.',
-  invalid_xml: 'Не удалось прочитать content.xml. Пакет повреждён.',
-  unsupported_version: 'Эта версия формата пакета не поддерживается.',
-  invalid_package: 'Структура пакета неверна. Проверьте его в SIGame.',
-  forbidden: 'Нет прав на загрузку. Обновите страницу пульта.',
-  pack_conflict: 'Пакет можно заменить в лобби после завершения текущей загрузки.',
-  not_found: 'Сервер не нашёл адрес загрузки. Обновите страницу.',
-  internal: 'Ошибка сервера при загрузке. Попробуйте ещё раз.',
-  network: 'Не удалось связаться с сервером. Проверьте соединение.',
-  bad_response: 'Сервер прислал непонятный ответ. Обновите страницу.',
+const UPLOAD_MESSAGES: Record<UploadErrorCode, () => string> = {
+  too_large: m.upload_too_large,
+  invalid_file: m.upload_invalid_file,
+  not_zip: m.upload_not_zip,
+  no_content_xml: m.upload_no_content_xml,
+  invalid_xml: m.upload_invalid_xml,
+  no_package_root: m.upload_no_package_root,
+  unsupported_version: m.upload_unsupported_version,
+  invalid_package: m.upload_invalid_package,
+  empty_package: m.upload_empty_package,
+  forbidden: m.upload_forbidden,
+  pack_conflict: m.upload_pack_conflict,
+  not_found: m.upload_not_found,
+  internal: m.upload_internal,
+  network: m.upload_network,
+  bad_response: m.upload_bad_response,
 };
 
 export function uploadErrorMessage(code: UploadErrorCode): string {
-  return UPLOAD_MESSAGES[code];
+  return UPLOAD_MESSAGES[code]();
 }
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;

@@ -68,7 +68,7 @@ interface Inherited {
 function readLogo(value: string | undefined, ctx: ParseContext): string | undefined {
   if (!value) return undefined;
   if (value.startsWith('@')) return ctx.resolveMedia('image', value.slice(1)) ?? undefined;
-  ctx.warn('external_media', 'Логотип пакета — внешняя ссылка, он пропущен: игра работает офлайн.');
+  ctx.warn('external_media', { target: 'logo' });
   return undefined;
 }
 
@@ -80,7 +80,7 @@ function parseRound(node: XmlNode, parent: Inherited, ctx: ParseContext): Round 
   if (type === 'final' || type === 'themelist') {
     kind = 'final';
   } else if (type !== undefined && type !== '' && type !== 'standart' && type !== 'table') {
-    ctx.warn('unknown_round_type', `Неизвестный тип раунда «${rawType}» в раунде «${name}», раунд играется как обычный.`, {
+    ctx.warn('unknown_round_type', { type: rawType ?? '', round: name }, {
       round: name,
     });
   }
@@ -128,11 +128,11 @@ function parseQuestion(
   const rawPrice = attr(node, 'price');
   const price = parseInteger(rawPrice);
   if (price === -1) {
-    ctx.warn('empty_question_removed', `Пустой вопрос (цена -1) в теме «${where.theme}» пропущен.`, where);
+    ctx.warn('empty_question_removed', { reason: 'negative_price' }, where);
     return null;
   }
   if (price === undefined || price < 0) {
-    ctx.warn('invalid_price', `Некорректная цена «${rawPrice ?? ''}» в теме «${where.theme}», вопрос пропущен.`, where);
+    ctx.warn('invalid_price', { price: rawPrice ?? '' }, where);
     return null;
   }
   const location: WarningLocation = { ...where, question: price };
@@ -158,7 +158,7 @@ function parseQuestion(
         type = 'secret';
         break;
       default:
-        ctx.warn('unknown_question_type', `Неизвестный тип вопроса «${typeName}», вопрос играется как обычный.`, location);
+        ctx.warn('unknown_question_type', { type: typeName }, location);
     }
   }
 
@@ -172,7 +172,7 @@ function parseQuestion(
       case 'cost': {
         const set = parseNumberSet(value);
         if (set) priceRange = set;
-        else ctx.warn('unsupported_param', `Некорректное значение cost «${value}», параметр пропущен.`, location);
+        else ctx.warn('unsupported_param', { name: 'cost', reason: 'invalid_value', value }, location);
         break;
       }
       case 'self':
@@ -182,7 +182,7 @@ function parseQuestion(
         if (value === 'before' || value === 'never' || value === 'after') knows = value;
         break;
       default:
-        ctx.warn('unsupported_param', `Неподдерживаемый параметр «${name ?? ''}» вопроса, он пропущен.`, location);
+        ctx.warn('unsupported_param', { name: name ?? '', reason: 'unsupported' }, location);
     }
   }
 
@@ -196,7 +196,7 @@ function parseQuestion(
   if (content.length === 0 && type !== 'secretNoQuestion') {
     ctx.warn(
       'empty_question_removed',
-      `У вопроса за ${price} в теме «${where.theme}» нет показываемого содержимого, вопрос пропущен.`,
+      { reason: 'no_content' },
       location,
     );
     return null;
@@ -256,12 +256,12 @@ function parseScenario(
 
     const kind = Object.hasOwn(ATOM_MEDIA, type) ? ATOM_MEDIA[type] : undefined;
     if (!kind) {
-      ctx.warn('unknown_content_type', `Неизвестный тип атома «${type}», атом пропущен.`, location);
+      ctx.warn('unknown_content_type', { type }, location);
       continue;
     }
     if (!value) continue;
     if (!value.startsWith('@')) {
-      ctx.warn('external_media', `Внешняя ссылка «${value}» пропущена: игра работает офлайн.`, location);
+      ctx.warn('external_media', { value }, location);
       continue;
     }
     const src = ctx.resolveMedia(kind, value.slice(1), location);

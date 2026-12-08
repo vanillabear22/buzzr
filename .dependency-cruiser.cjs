@@ -129,6 +129,8 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // Генерированный Paraglide-код (src/client/i18n/paraglide) не анализируем.
+    exclude: { path: '^src/client/i18n/paraglide/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.client.json' },
     enhancedResolveOptions: {

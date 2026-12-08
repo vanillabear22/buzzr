@@ -1,6 +1,6 @@
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
+import type { MediaItem } from './media-item.ts';
 
-type MediaItem = Exclude<ScreenContentItem, { kind: 'text' }>;
 type VisualItem = MediaItem & { kind: 'image' | 'video' };
 type AudioItem = MediaItem & { kind: 'audio' };
 type Indexed<T extends MediaItem> = T & { index: number };

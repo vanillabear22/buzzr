@@ -231,7 +231,7 @@ describe('RoomService', () => {
     expect(broadcaster.addresses.at(-1)?.joinUrl).toBe(`http://10.0.0.2:3000/join/${code}`);
     expect(broadcaster.joinUrls).toEqual([`http://10.0.0.2:3000/join/${code}`]);
     expect(rooms.joinUrl(code)).toBe(`http://10.0.0.2:3000/join/${code}`);
-    expect(() => rooms.setAddress(code, '1.2.3.4')).toThrowError(expect.objectContaining({ code: 'not_found' }));
+    expect(() => rooms.setAddress(code, '1.2.3.4')).toThrowError(expect.objectContaining({ code: 'address_not_found' }));
   });
 
   it('загрузка выбирает пакет для комнаты, ошибка импорта сохраняет прежний', async () => {
@@ -245,6 +245,24 @@ describe('RoomService', () => {
     await rooms.replacePack(hostToken, Uint8Array.of(2));
     expect(await rooms.packInfo(code)).toMatchObject({ summary: { id: 'p2' } });
     expect(packs.removed).toEqual(['p1']);
+  });
+
+  it('screenPackPreview: null без пакета, иначе краткие сведения со статистикой отчёта', async () => {
+    const { rooms } = setup();
+    const { code, hostToken } = rooms.createRoom();
+    expect(await rooms.screenPackPreview(code)).toBeNull();
+    await rooms.replacePack(hostToken, Uint8Array.of(1));
+    expect(await rooms.screenPackPreview(code)).toEqual({
+      id: 'p1',
+      authors: [],
+      tags: [],
+      difficulty: undefined,
+      description: undefined,
+      logoUrl: undefined,
+      rounds: 1,
+      themes: 1,
+      questions: 1,
+    });
   });
 
   it('playerToken возвращает токен игрока', () => {
@@ -282,14 +300,14 @@ describe('RoomService', () => {
       return phase.kind === 'question' ? phase.step.kind : phase.kind;
     };
 
-    it('start грузит пакет и запускает игру; нет пакета → no_pack, пакет пропал → not_found', async () => {
+    it('start грузит пакет и запускает игру; нет пакета → no_pack, пакет пропал → pack_not_found', async () => {
       const env = setup();
       const { code, hostToken } = env.rooms.createRoom();
       env.rooms.joinPlayer(code, 'Аня');
       await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'no_pack');
       await env.rooms.replacePack(hostToken, Uint8Array.of(1));
       env.packs.get = () => Promise.resolve(null);
-      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'not_found');
+      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_not_found');
       const ok = await inGame();
       expect(ok.rooms.hostView(ok.code).phase.kind).toBe('roundIntro');
     });
@@ -391,7 +409,7 @@ describe('RoomService', () => {
         await env.rooms.replacePack(hostToken, Uint8Array.of(2));
         return found;
       };
-      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
+      await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_changed');
       expect(env.rooms.hostView(code).phase.kind).toBe('lobby');
     });
 
@@ -417,8 +435,8 @@ describe('RoomService', () => {
       await rooms.replacePack(hostToken, Uint8Array.of(1));
       const importSiq = packs.importSiq;
       packs.importSiq = async (bytes) => {
-        await expect(rooms.replacePack(hostToken, bytes)).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
-        await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'wrong_phase');
+        await expect(rooms.replacePack(hostToken, bytes)).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
+        await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         return importSiq(bytes);
       };
       await rooms.replacePack(hostToken, Uint8Array.of(2));

@@ -35,7 +35,7 @@ describe('handle', () => {
     expect(fn).not.toHaveBeenCalled();
     expect(ack).toHaveBeenCalledWith({
       ok: false,
-      error: { code: 'invalid_payload', message: expect.any(String) },
+      error: { code: 'invalid_payload' },
     });
     expect(JSON.stringify(ack.mock.calls)).not.toContain('zod');
   });
@@ -43,12 +43,12 @@ describe('handle', () => {
   it('AppError → ack с его кодом', async () => {
     const { socket, listeners } = fakeSocket();
     handle(socket, 'host:removePlayer', () => {
-      throw new AppError('forbidden', 'Нельзя.');
+      throw new AppError('forbidden');
     }, logger());
     const ack = vi.fn();
     listeners.get('host:removePlayer')?.({ playerId: 'p' }, ack);
     await tick();
-    expect(ack).toHaveBeenCalledWith({ ok: false, error: { code: 'forbidden', message: 'Нельзя.' } });
+    expect(ack).toHaveBeenCalledWith({ ok: false, error: { code: 'forbidden' } });
   });
 
   it('прочие ошибки → internal без деталей и лог', async () => {
@@ -59,9 +59,9 @@ describe('handle', () => {
     listeners.get('host:packInfo')?.({}, ack);
     await tick();
     expect(log.error).toHaveBeenCalledOnce();
-    const response = ack.mock.calls[0]?.[0] as { error: { code: string; message: string } };
+    const response = ack.mock.calls[0]?.[0] as { error: { code: string } };
     expect(response.error.code).toBe('internal');
-    expect(response.error.message).not.toContain('passwd');
+    expect(JSON.stringify(response)).not.toContain('passwd');
   });
 
   it('работает без ack-колбэка и когда payload опущен', async () => {

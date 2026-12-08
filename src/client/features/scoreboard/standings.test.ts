@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import { sortStandings } from '../../lib/ranking.ts';
-import { formatChange, formatDelta, formatScore, podium, scoreboardColumns, scoreChanges } from './standings.ts';
+import { formatDelta } from '../../lib/format.ts';
+import { formatChange, podium, scoreboardColumns, scoreChanges } from './standings.ts';
 
 const p = (id: string, score: number): PlayerPublic => ({ id, name: id, color: 0, score, connected: true });
 
@@ -20,23 +21,6 @@ describe('sortStandings', () => {
     const input = [p('a', 1), p('b', 2)];
     sortStandings(input);
     expect(input[0]?.id).toBe('a');
-  });
-});
-
-describe('formatScore', () => {
-  it('разряды и минус', () => {
-    expect(formatScore(0)).toBe('0');
-    expect(formatScore(1500)).toBe('1 500');
-    expect(formatScore(-200)).toBe('−200');
-    expect(formatScore(-1234567)).toBe('−1 234 567');
-  });
-});
-
-describe('formatDelta', () => {
-  it('знак всегда виден', () => {
-    expect(formatDelta(300)).toBe('+300');
-    expect(formatDelta(-300)).toBe('−300');
-    expect(formatDelta(1200)).toBe('+1 200');
   });
 });
 

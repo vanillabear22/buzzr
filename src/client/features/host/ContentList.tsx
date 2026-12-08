@@ -1,12 +1,13 @@
 import { FileCode2, Film, ImageIcon, Volume2 } from 'lucide-react';
+import { m } from '@/i18n';
 import { mediaUrl } from '../../../shared/game/index.ts';
 import type { ContentItem } from '../../../shared/pack/index.ts';
 
 const MEDIA = {
-  image: { label: 'Изображение', Icon: ImageIcon },
-  audio: { label: 'Аудио', Icon: Volume2 },
-  video: { label: 'Видео', Icon: Film },
-  html: { label: 'HTML', Icon: FileCode2 },
+  image: { label: () => m.host_media_image(), Icon: ImageIcon },
+  audio: { label: () => m.host_media_audio(), Icon: Volume2 },
+  video: { label: () => m.host_media_video(), Icon: Film },
+  html: { label: () => m.host_media_html(), Icon: FileCode2 },
 } as const;
 
 /**
@@ -14,14 +15,14 @@ const MEDIA = {
  * Без `packId` медиа показывается типом и именем файла.
  */
 export function ContentList({ items, packId }: { items: readonly ContentItem[]; packId?: string }) {
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">Без контента.</p>;
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">{m.host_content_empty()}</p>;
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item, index) => (
         <li key={index}>
           {item.kind === 'text' ? (
             <>
-              {item.placement === 'replic' && <p className="text-xs text-muted-foreground">Реплика ведущего</p>}
+              {item.placement === 'replic' && <p className="text-xs text-muted-foreground">{m.host_content_replic()}</p>}
               <p className={item.placement === 'replic' ? 'text-base italic' : 'text-lg leading-snug'}>{item.text}</p>
             </>
           ) : packId && item.kind !== 'html' ? (
@@ -33,12 +34,12 @@ export function ContentList({ items, packId }: { items: readonly ContentItem[]; 
                 return (
                   <>
                     <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
-                    <span>{label}</span>
+                    <span>{label()}</span>
                   </>
                 );
               })()}
               <span className="break-all font-mono text-xs text-muted-foreground">{item.src}</span>
-              {item.placement === 'background' && <span className="text-xs text-muted-foreground">фоном</span>}
+              {item.placement === 'background' && <span className="text-xs text-muted-foreground">{m.host_content_background()}</span>}
             </p>
           )}
         </li>
@@ -52,18 +53,18 @@ function MediaPreview({ kind, placement, url }: { kind: 'image' | 'audio' | 'vid
   return (
     <figure className="flex flex-col gap-1.5">
       {kind === 'image' && (
-        <a href={url} target="_blank" rel="noreferrer" aria-label="Открыть изображение целиком" className="w-fit rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <img src={url} alt="Изображение вопроса" loading="lazy" className="max-h-48 max-w-full rounded-md border border-border bg-muted object-contain" />
+        <a href={url} target="_blank" rel="noreferrer" aria-label={m.host_content_open_image()} className="w-fit rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <img src={url} alt={m.host_content_image_alt()} loading="lazy" className="max-h-48 max-w-full rounded-md border border-border bg-muted object-contain" />
         </a>
       )}
       {kind === 'video' && (
-        <video src={url} controls preload="metadata" aria-label="Видео вопроса" className="max-h-56 max-w-full rounded-md border border-border bg-muted" />
+        <video src={url} controls preload="metadata" aria-label={m.host_content_video_label()} className="max-h-56 max-w-full rounded-md border border-border bg-muted" />
       )}
-      {kind === 'audio' && <audio src={url} controls preload="metadata" aria-label="Аудио вопроса" className="w-full max-w-md" />}
+      {kind === 'audio' && <audio src={url} controls preload="metadata" aria-label={m.host_content_audio_label()} className="w-full max-w-md" />}
       <figcaption className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Icon aria-hidden="true" className="size-3.5" />
-        <span>{label}</span>
-        {placement === 'background' && <span>фоном</span>}
+        <span>{label()}</span>
+        {placement === 'background' && <span>{m.host_content_background()}</span>}
       </figcaption>
     </figure>
   );

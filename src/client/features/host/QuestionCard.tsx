@@ -1,26 +1,29 @@
 import type { HostPhaseView, HostView, StepKind } from '../../../shared/game/index.ts';
+import { m } from '@/i18n';
 import { Badge } from '@/ui/badge';
 import { Card, CardContent } from '@/ui/card';
+import { formatScore } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { PlayerName } from '@/ui/player-dot';
+import { AnswerBlock } from './AnswerBlock.tsx';
 import { BuzzList } from './BuzzList.tsx';
 import { ContentList } from './ContentList.tsx';
-import { formatScore, questionTypeLabel } from './format.ts';
-import { PlayerTag } from './PlayerTag.tsx';
+import { questionTypeLabel } from './format.ts';
 import { StepTimer } from './StepTimer.tsx';
 
 export type QuestionPhase = Extract<HostPhaseView, { kind: 'question' }>;
 
-const STEPS: readonly { kind: StepKind; label: string }[] = [
-  { kind: 'reading', label: 'Чтение' },
-  { kind: 'open', label: 'Кнопки' },
-  { kind: 'answering', label: 'Ответ' },
-  { kind: 'reveal', label: 'Показ ответа' },
+const STEPS: readonly { kind: StepKind; label: () => string }[] = [
+  { kind: 'reading', label: () => m.host_step_reading() },
+  { kind: 'open', label: () => m.host_step_open() },
+  { kind: 'answering', label: () => m.host_step_answering() },
+  { kind: 'reveal', label: () => m.host_step_reveal() },
 ];
 
 function StepLine({ kind }: { kind: StepKind }) {
   const current = STEPS.findIndex((step) => step.kind === kind);
   return (
-    <ol aria-label="Шаги вопроса" className="flex flex-wrap gap-1.5 text-xs">
+    <ol aria-label={m.host_step_list_label()} className="flex flex-wrap gap-1.5 text-xs">
       {STEPS.map((step, index) => (
         <li
           key={step.kind}
@@ -30,25 +33,17 @@ function StepLine({ kind }: { kind: StepKind }) {
             index === current ? 'border-foreground bg-accent font-medium text-foreground' : 'border-border text-muted-foreground',
           )}
         >
-          {step.label}
+          {step.label()}
         </li>
       ))}
     </ol>
   );
 }
 
-function nonEmpty(list: readonly string[]): string[] {
-  return list.map((item) => item.trim()).filter((item) => item !== '');
-}
-
 /** Вопрос для ведущего: контент, ответ с комментарием, шаг, таймер и нажатия. Ответ виден всегда. */
 export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionPhase }) {
   const answeringPlayer = view.players.find((player) => player.id === phase.answeringId);
   const kind = phase.step.kind;
-  const answers = nonEmpty(phase.answers);
-  const wrongAnswers = nonEmpty(phase.wrongAnswers);
-  const sources = nonEmpty(phase.sources);
-  const comment = phase.comment?.trim();
 
   return (
     <Card className="gap-4 py-4">
@@ -62,58 +57,31 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
         <div className="flex flex-col gap-2 rounded-md border border-border bg-background/40 p-3">
           {phase.type === 'simple' && <StepLine kind={kind} />}
           <p role="status" className="text-lg font-semibold">
-            {kind === 'reading' && 'Читаем вопрос'}
-            {kind === 'open' && 'Кнопки открыты'}
-            {kind === 'stake' && 'Торги'}
-            {kind === 'secretGive' && 'Передача вопроса'}
-            {kind === 'secretPrice' && 'Выбор цены'}
+            {kind === 'reading' && m.host_status_reading()}
+            {kind === 'open' && m.host_status_open()}
+            {kind === 'stake' && m.host_status_stake()}
+            {kind === 'secretGive' && m.host_status_secret_give()}
+            {kind === 'secretPrice' && m.host_status_secret_price()}
             {kind === 'answering' && (
               <span className="inline-flex items-center gap-2">
-                Отвечает <PlayerTag player={answeringPlayer} />
+                {m.host_status_answering()} <PlayerName withDot player={answeringPlayer} className="text-muted-foreground" />
               </span>
             )}
-            {kind === 'reveal' && 'Ответ показан'}
+            {kind === 'reveal' && m.host_status_reveal()}
           </p>
           {phase.timer && (
-            <StepTimer timer={phase.timer} label={kind === 'stake' ? 'Время на ставку' : kind === 'answering' ? 'Время на ответ' : 'Время на нажатие'} />
+            <StepTimer timer={phase.timer} label={kind === 'stake' ? m.host_timer_stake() : kind === 'answering' ? m.host_timer_answering() : m.host_timer_buzz()} />
           )}
         </div>
 
-        <section aria-label="Вопрос" className="flex flex-col gap-1">
-          <h3 className="text-sm font-medium text-muted-foreground">Вопрос</h3>
+        <section aria-label={m.host_question_section()} className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium text-muted-foreground">{m.host_question_section()}</h3>
           <ContentList items={phase.content} packId={view.pack?.id} />
         </section>
 
-        <section aria-label="Ответ" className="flex flex-col gap-2 rounded-md border border-border p-3">
-          <h3 className="text-sm font-medium text-muted-foreground">Правильный ответ</h3>
-          {answers.length > 0 ? (
-            <ul className="flex flex-col gap-0.5">
-              {answers.map((answer) => (
-                <li key={answer} className="text-xl font-semibold leading-snug">
-                  {answer}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">В пакете ответ не указан.</p>
-          )}
+        <AnswerBlock answers={phase.answers} wrongAnswers={phase.wrongAnswers} comment={phase.comment} sources={phase.sources}>
           {phase.answerContent.length > 0 && <ContentList items={phase.answerContent} packId={view.pack?.id} />}
-          {wrongAnswers.length > 0 && (
-            <p className="text-sm">
-              <span className="text-muted-foreground">Неверные ответы: </span>
-              {wrongAnswers.join('; ')}
-            </p>
-          )}
-          {comment && (
-            <p className="text-sm">
-              <span className="text-muted-foreground">Комментарий: </span>
-              {comment}
-            </p>
-          )}
-          {sources.length > 0 && (
-            <p className="wrap-break-word text-xs text-muted-foreground">Источники: {sources.join('; ')}</p>
-          )}
-        </section>
+        </AnswerBlock>
 
         <BuzzList
           buzzes={phase.buzzes}

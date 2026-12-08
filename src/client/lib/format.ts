@@ -1,8 +1,11 @@
+import { m } from '../i18n/index.ts';
+import { RoomCodeInput } from '../../shared/protocol/index.ts';
+
 const KB = 1024;
 
 /** 1536 → «1,5 КБ». */
 export function formatBytes(bytes: number): string {
-  const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+  const units = [m.common_unit_bytes(), m.common_unit_kilobytes(), m.common_unit_megabytes(), m.common_unit_gigabytes()];
   let value = bytes;
   let unit = 0;
   while (value >= KB && unit < units.length - 1) {
@@ -13,25 +16,63 @@ export function formatBytes(bytes: number): string {
   return `${text} ${units[unit]}`;
 }
 
-export function formatDate(iso: string): string {
+const DEFAULT_DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+
+/** Дата из ISO-строки по-русски; без `options` — «9 дек., 14:05». Невалидная дата → пустая строка. */
+export function formatDate(iso: string, options: Intl.DateTimeFormatOptions = DEFAULT_DATE_OPTIONS): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date);
+  return new Intl.DateTimeFormat('ru-RU', options).format(date);
 }
 
-/** plural(1, ['вопрос','вопроса','вопросов']) → «вопрос». */
-export function plural(n: number, forms: readonly [string, string, string]): string {
-  const mod100 = n % 100;
-  const mod10 = n % 10;
-  if (mod100 >= 11 && mod100 <= 14) return forms[2];
-  if (mod10 === 1) return forms[0];
-  if (mod10 >= 2 && mod10 <= 4) return forms[1];
-  return forms[2];
+/**
+ * Счёт: 1500 → «1 500» (неразрывный пробел U+00A0), -200 → «−200» (минус U+2212, не дефис).
+ * Разряды расставляются вручную: Intl ru-RU не группирует четырёхзначные числа и зависит от ICU сборки.
+ */
+export function formatScore(score: number): string {
+  const digits = Math.abs(Math.trunc(score)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+  return score < 0 ? `\u2212${digits}` : digits;
 }
 
-/** Код комнаты из ввода: латиница заглавными без пробелов. */
+/** Изменение счёта со знаком: 300 → «+300», -300 → «−300». */
+export function formatDelta(delta: number): string {
+  return delta < 0 ? formatScore(delta) : `+${formatScore(delta)}`;
+}
+
+/** Ввод счёта: целое со знаком (допускается «−»), иначе `null`. */
+export function parseScoreInput(input: string): number | null {
+  const text = input.trim().replace('\u2212', '-');
+  if (!/^-?\d{1,8}$/.test(text)) return null;
+  return Number(text);
+}
+
+/** Отставание от первого нажатия: 120 → «+0,12 с»; отрицательное считается нулём. */
+export function formatLag(ms: number): string {
+  return m.common_lag_seconds({ value: (Math.max(0, ms) / 1000).toFixed(2).replace('.', ',') });
+}
+
+export interface PackStats {
+  rounds?: number;
+  themes?: number;
+  questions?: number;
+}
+
+/** «2 раунда · 12 тем · 60 вопросов»; незаданные поля пропускаются. */
+export function packStatsLine({ rounds, themes, questions }: PackStats): string {
+  const parts: string[] = [];
+  if (rounds !== undefined) parts.push(m.packs_stat_rounds({ count: rounds }));
+  if (themes !== undefined) parts.push(m.packs_stat_themes({ count: themes }));
+  if (questions !== undefined) parts.push(m.packs_stat_questions({ count: questions }));
+  return parts.join(' · ');
+}
+
+/**
+ * Код комнаты из ввода: по правилам `RoomCodeInput` (регистр, пробелы). Ввод, который не подходит под код,
+ * возвращается обрезанным и в верхнем регистре: сервер ответит «комната не найдена», а не сломается клиент.
+ */
 export function normalizeCode(input: string): string {
-  return input.trim().toUpperCase();
+  const parsed = RoomCodeInput.safeParse(input);
+  return parsed.success ? parsed.data : input.trim().toUpperCase();
 }
 
 /** Адрес, по которому телефон страницу не откроет. */
@@ -61,10 +102,10 @@ export function roundOverline(name: string, index: number): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
   if (/раунд/i.test(trimmed) && /\d/.test(trimmed)) return null;
-  return `Раунд ${index + 1}`;
+  return m.common_round_number({ number: index + 1 });
 }
 
 /** Название раунда для заголовка: пустое заменяется на «Раунд N». */
 export function roundTitle(name: string, index: number): string {
-  return name.trim() || `Раунд ${index + 1}`;
+  return name.trim() || m.common_round_number({ number: index + 1 });
 }

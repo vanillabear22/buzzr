@@ -1,15 +1,6 @@
 import type { AnswerResultView, PlayerPublic } from '../../../shared/game/index.ts';
-
-/** 1500 → «1 500», -200 → «−200» (неразрывные пробелы). */
-export function formatScore(score: number): string {
-  const digits = Math.abs(Math.trunc(score)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return score < 0 ? `−${digits}` : digits;
-}
-
-/** Изменение счёта со знаком: 300 → «+300», -300 → «−300». */
-export function formatDelta(delta: number): string {
-  return delta < 0 ? formatScore(delta) : `+${formatScore(delta)}`;
-}
+import { formatDelta } from '../../lib/format.ts';
+import { m } from '../../i18n/index.ts';
 
 export interface ScoreChange {
   player: PlayerPublic;
@@ -20,7 +11,7 @@ export interface ScoreChange {
 /** Подпись итога: «+300», «−300»; при нулевой дельте (вопрос без риска) — «неверно, без штрафа». */
 export function formatChange({ correct, delta }: Pick<ScoreChange, 'correct' | 'delta'>): string {
   if (delta !== 0) return formatDelta(delta);
-  return correct ? 'верно' : 'неверно, без штрафа';
+  return correct ? m.game_change_correct() : m.game_change_wrong_free();
 }
 
 /** Итоги ответов вопроса с данными игроков; итоги удалённых игроков пропускаются. */

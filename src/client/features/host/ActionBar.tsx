@@ -1,5 +1,6 @@
 import type { HostPhaseView } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
+import { m } from '@/i18n';
 import { Button } from '@/ui/button';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 import { Kbd } from './Kbd.tsx';
@@ -31,7 +32,7 @@ export function IntentButton({ intent, run, busy, hotkey, variant = 'default', c
       }}
     >
       {children}
-      <Kbd>{HOTKEY_LABELS[hotkey]}</Kbd>
+      <Kbd>{HOTKEY_LABELS[hotkey]()}</Kbd>
     </Button>
   );
 }
@@ -52,27 +53,27 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
   if (phase.kind === 'roundIntro') {
     content = (
       <IntentButton key="next" intent={{ type: 'next' }} hotkey="next" {...shared}>
-        Начать раунд
+        {m.host_action_start_round()}
       </IntentButton>
     );
   } else if (phase.kind === 'finished') {
     content = (
       <Button type="button" size="lg" disabled={busy} onClick={() => void run({ type: 'playAgain' })}>
-        Сыграть ещё
+        {m.host_action_play_again()}
       </Button>
     );
   } else if (phase.kind === 'board') {
-    content = <p className="text-sm text-muted-foreground">Игрок выбирает вопрос на телефоне, или выберите за него на табло.</p>;
+    content = <p className="text-sm text-muted-foreground">{m.host_action_board_hint()}</p>;
   } else if (phase.kind === 'question') {
     switch (phase.step.kind) {
       case 'reading':
         content = (
           <>
             <IntentButton key="open" intent={{ type: 'openButtons' }} hotkey="openButtons" {...shared}>
-              Открыть кнопки
+              {m.host_action_open_buttons()}
             </IntentButton>
             <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-              Показать ответ
+              {m.host_action_reveal()}
             </IntentButton>
           </>
         );
@@ -80,7 +81,7 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
       case 'open':
         content = (
           <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-            Показать ответ
+            {m.host_action_reveal()}
           </IntentButton>
         );
         break;
@@ -88,13 +89,13 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
         content = (
           <>
             <IntentButton key="correct" intent={{ type: 'judge', correct: true }} hotkey="correct" {...shared}>
-              Верно
+              {m.host_action_correct()}
             </IntentButton>
             <IntentButton key="wrong" intent={{ type: 'judge', correct: false }} hotkey="wrong" variant="destructive" {...shared}>
-              Неверно
+              {m.host_action_wrong()}
             </IntentButton>
             <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-              Показать ответ
+              {m.host_action_reveal()}
             </IntentButton>
           </>
         );
@@ -102,7 +103,7 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
       case 'reveal':
         content = (
           <IntentButton key="next" intent={{ type: 'next' }} hotkey="next" {...shared}>
-            Дальше
+            {m.host_action_next()}
           </IntentButton>
         );
         break;
@@ -113,13 +114,13 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
   return (
     <div
       role="group"
-      aria-label="Действия ведущего"
+      aria-label={m.host_action_group()}
       className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-1 py-3 backdrop-blur"
     >
       {content}
       {offline && (
         <p role="status" className="text-sm text-destructive">
-          Нет соединения: действия недоступны, пока связь не вернётся.
+          {m.host_action_offline()}
         </p>
       )}
     </div>

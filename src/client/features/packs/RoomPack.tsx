@@ -1,13 +1,17 @@
 import { Loader2, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ImportWarning, PackInfo } from '../../../shared/protocol/index.ts';
 import { describeError } from '@/lib/ack';
-import { formatBytes, formatDate, plural } from '@/lib/format';
+import { m } from '@/i18n';
+import { formatBytes, formatDate, packStatsLine } from '@/lib/format';
+import { useAsyncAction } from '@/lib/hooks/use-async-action';
+import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { call } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
 import { UploadError, uploadErrorMessage, uploadPack } from '@/lib/upload';
 import { Button } from '@/ui/button';
 import { DisclosureSummary } from './Disclosure.tsx';
+import { warningContext, warningText } from './import-warnings.ts';
 
 interface RoomPackProps {
   hostToken: string;
@@ -19,52 +23,46 @@ interface RoomPackProps {
 export function RoomPack({ hostToken, selected, starting, onUploadingChange }: RoomPackProps) {
   const hostReady = useGameStore((state) => state.hostReady);
   const input = useRef<HTMLInputElement>(null);
-  const inFlight = useRef(false);
-  const [uploading, setUploading] = useState(false);
+  const { run: runUpload, busy: uploading } = useAsyncAction();
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [info, setInfo] = useState<PackInfo | null>(null);
   const [infoError, setInfoError] = useState<{ id: string; message: string } | null>(null);
   const [request, setRequest] = useState(0);
   const id = selected?.id;
 
-  useEffect(() => {
-    if (!hostReady || !id) return;
-    let active = true;
-    call('host:packInfo', {}).then(
-      ({ pack }) => {
-        if (!active) return;
+  useCallEffect(
+    () => (hostReady && id ? call('host:packInfo', {}) : null),
+    {
+      onResult: ({ pack }) => {
         if (pack?.summary.id === id) {
           setInfo(pack);
           setInfoError(null);
-        } else {
-          setInfoError({ id, message: 'Не удалось получить сведения о пакете.' });
+        } else if (id) {
+          setInfoError({ id, message: m.packs_info_failed() });
         }
       },
-      (error: unknown) => {
-        if (active) setInfoError({ id, message: describeError(error) });
+      onError: (error) => {
+        if (id) setInfoError({ id, message: describeError(error) });
       },
-    );
-    return () => {
-      active = false;
-    };
-  }, [hostReady, id, request]);
+    },
+    [hostReady, id, request],
+  );
 
   async function handleFile(file: File | undefined) {
-    if (!file || inFlight.current || starting || !hostReady) return;
-    inFlight.current = true;
-    setUploading(true);
-    onUploadingChange(true);
+    if (!file || starting || !hostReady) return;
     setUploadError(null);
-    try {
-      await uploadPack(file, hostToken);
-    } catch (error) {
-      setUploadError(uploadErrorMessage(error instanceof UploadError ? error.code : 'internal'));
-    } finally {
-      inFlight.current = false;
-      setUploading(false);
-      onUploadingChange(false);
-      if (input.current) input.current.value = '';
+    const result = await runUpload(async () => {
+      onUploadingChange(true);
+      try {
+        await uploadPack(file, hostToken);
+      } finally {
+        onUploadingChange(false);
+      }
+    });
+    if (!result.ok && !result.ignored) {
+      setUploadError(uploadErrorMessage(result.error instanceof UploadError ? result.error.code : 'internal'));
     }
+    if (input.current) input.current.value = '';
   }
 
   const pack = info?.summary.id === id ? info : null;
@@ -76,8 +74,8 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
           {pack?.logoUrl && <img src={pack.logoUrl} alt="" className="size-14 shrink-0 rounded-md bg-muted object-contain" />}
           <div className="min-w-0">
             <h3 className="font-semibold wrap-anywhere">{selected.name}</h3>
-            {pack && <p className="text-sm text-muted-foreground">{packStats(pack)}</p>}
-            {!pack && !selectedError && <p role="status" className="text-sm text-muted-foreground">Загружаем сведения о пакете…</p>}
+            {pack && <p className="text-sm text-muted-foreground">{packSummaryLine(pack)}</p>}
+            {!pack && !selectedError && <p role="status" className="text-sm text-muted-foreground">{m.packs_info_loading()}</p>}
           </div>
         </div>
       )}
@@ -94,7 +92,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
               setRequest((previous) => previous + 1);
             }}
           >
-            Повторить
+            {m.packs_retry()}
           </Button>
         </div>
       )}
@@ -104,7 +102,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         accept=".siq"
         className="sr-only"
         tabIndex={-1}
-        aria-label="Файл пакета .siq"
+        aria-label={m.packs_file_label()}
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
       <Button
@@ -116,44 +114,42 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         onClick={() => input.current?.click()}
       >
         {uploading ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Upload aria-hidden="true" />}
-        {uploading ? 'Загружаем…' : selected ? 'Заменить пакет' : 'Загрузить .siq'}
+        {uploading ? m.packs_uploading() : selected ? m.packs_replace() : m.packs_upload()}
       </Button>
-      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">Загружаем пакет, это может занять несколько секунд…</p>}
+      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">{m.packs_upload_progress()}</p>}
       {uploadError && <p role="alert" className="col-span-full text-sm text-destructive">{uploadError}</p>}
       {pack && <PackDetails pack={pack} />}
     </div>
   );
 }
 
-function packStats({ summary, report }: PackInfo): string {
+function packSummaryLine({ summary, report }: PackInfo): string {
   const { rounds, themes, questions, media } = report.stats;
   return [
-    `${rounds} ${plural(rounds, ['раунд', 'раунда', 'раундов'])}`,
-    `${themes} ${plural(themes, ['тема', 'темы', 'тем'])}`,
-    `${questions} ${plural(questions, ['вопрос', 'вопроса', 'вопросов'])}`,
-    `${media} ${plural(media, ['медиафайл', 'медиафайла', 'медиафайлов'])}`,
+    packStatsLine({ rounds, themes, questions }),
+    m.packs_stat_media({ count: media }),
     formatBytes(summary.sizeBytes),
   ].join(' · ');
 }
 
 function PackDetails({ pack }: { pack: PackInfo }) {
   const metadata = [
-    ['Авторы', pack.authors.join(', ')],
-    ['Издатель', pack.publisher],
-    ['Дата пакета', pack.date],
-    ['Язык', pack.language],
-    ['Сложность', pack.difficulty?.toString()],
-    ['Ограничение', pack.restriction],
-    ['Теги', pack.tags.join(', ')],
-    ['Формат', `SIQ v${pack.summary.sourceVersion}`],
-    ['Загружен', formatDate(pack.summary.importedAt)],
+    [m.packs_meta_authors(), pack.authors.join(', ')],
+    [m.packs_meta_publisher(), pack.publisher],
+    [m.packs_meta_date(), pack.date],
+    [m.packs_meta_language(), pack.language],
+    [m.packs_meta_difficulty(), pack.difficulty?.toString()],
+    [m.packs_meta_restriction(), pack.restriction],
+    [m.packs_meta_tags(), pack.tags.join(', ')],
+    [m.packs_meta_format(), `SIQ v${pack.summary.sourceVersion}`],
+    [m.packs_meta_uploaded(), formatDate(pack.summary.importedAt)],
   ].filter(([, value]) => value);
 
   return (
     <div className="col-span-full min-w-0 space-y-3">
       {pack.comment && <p className="text-sm whitespace-pre-wrap wrap-anywhere">{pack.comment}</p>}
       <details className="group border-t border-border pt-3 text-sm">
-        <DisclosureSummary className="font-medium">Сведения о пакете</DisclosureSummary>
+        <DisclosureSummary className="font-medium">{m.packs_details_title()}</DisclosureSummary>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
         {metadata.map(([label, value]) => (
           <div key={label} className="min-w-0">
@@ -165,18 +161,18 @@ function PackDetails({ pack }: { pack: PackInfo }) {
       </details>
       {pack.rounds.length > 0 && (
         <details className="group border-t border-border pt-3 text-sm">
-          <DisclosureSummary className="font-medium">Раунды и темы</DisclosureSummary>
+          <DisclosureSummary className="font-medium">{m.packs_rounds_title()}</DisclosureSummary>
           <ol className="mt-4 grid items-start gap-4 md:grid-cols-2">
             {pack.rounds.map((round, index) => (
               <li key={index} className="min-w-0 rounded-lg border border-border p-4">
-                <h4 className="font-medium wrap-anywhere">{round.name || (round.kind === 'final' ? 'Финал' : `Раунд ${index + 1}`)}</h4>
+                <h4 className="font-medium wrap-anywhere">{round.name || (round.kind === 'final' ? m.packs_final() : m.common_round_number({ number: index + 1 }))}</h4>
                 {round.comment && <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{round.comment}</p>}
                 <ul className="mt-2 divide-y divide-border text-muted-foreground">
                   {round.themes.map((theme, themeIndex) => (
                     <li key={themeIndex} className="py-1.5">
                       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                         <span className="wrap-anywhere">{theme.name}</span>
-                        <span className="tabular-nums">{theme.questions} {plural(theme.questions, ['вопрос', 'вопроса', 'вопросов'])}</span>
+                        <span className="tabular-nums">{m.packs_stat_questions({ count: theme.questions })}</span>
                       </div>
                       {theme.comment && <p className="whitespace-pre-wrap wrap-anywhere">{theme.comment}</p>}
                     </li>
@@ -197,16 +193,15 @@ function ImportWarnings({ warnings }: { warnings: readonly ImportWarning[] }) {
   return (
     <details className="group text-sm">
       <DisclosureSummary className="font-medium">
-        {count} {plural(count, ['предупреждение', 'предупреждения', 'предупреждений'])} при импорте
+        {m.packs_stat_warnings({ count })} {m.packs_warnings_suffix()}
       </DisclosureSummary>
       <ul className="mt-2 space-y-2 pl-3">
-        {warnings.map(({ message, location }, index) => {
-          const context = [location?.round, location?.theme, location?.question === undefined ? null : `Вопрос за ${location.question}`]
-            .filter(Boolean).join(' · ');
+        {warnings.map((warning, index) => {
+          const context = warningContext(warning);
           return (
             <li key={index} className="wrap-anywhere">
               {context && <p className="text-muted-foreground">{context}</p>}
-              <p>{message}</p>
+              <p>{warningText(warning)}</p>
             </li>
           );
         })}

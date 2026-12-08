@@ -1,9 +1,11 @@
-import { Zap } from 'lucide-react';
+import { m } from '@/i18n';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { useScreenSession } from '@/lib/hooks/use-screen-session';
+import { normalizeCode } from '@/lib/format';
 import { useGameStore } from '@/lib/store';
+import { Logo } from '@/ui/logo';
 import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
@@ -14,13 +16,10 @@ function ScreenGate({ title, message, children }: { title: string; message?: str
       <header className="px-6 py-5 sm:px-8">
         <Link
           to="/"
-          aria-label="Buzzr: на главную"
+          aria-label={m.screen_home_aria()}
           className="inline-flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
         >
-          <span className="grid size-9 place-items-center rounded-xl bg-paper text-ink">
-            <Zap aria-hidden="true" className="size-5 fill-current" />
-          </span>
-          <span className="font-title text-2xl font-bold tracking-tight">Buzzr</span>
+          <Logo />
         </Link>
       </header>
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 pb-16">
@@ -36,8 +35,8 @@ function ScreenGate({ title, message, children }: { title: string; message?: str
 export function ScreenEntry() {
   const navigate = useNavigate();
   return (
-    <ScreenGate title="Общий экран">
-      <CodeForm submitLabel="Открыть экран" onSubmit={(code) => void navigate(`/screen/${code}`)} />
+    <ScreenGate title={m.screen_title()}>
+      <CodeForm submitLabel={m.screen_open()} onSubmit={(code) => void navigate(`/screen/${code}`)} />
     </ScreenGate>
   );
 }
@@ -46,8 +45,8 @@ export function ScreenEntry() {
 function ScreenClosed() {
   const navigate = useNavigate();
   return (
-    <ScreenGate title="Комната не найдена" message="Комната закрыта или код неверный. Попросите у ведущего новый код.">
-      <CodeForm submitLabel="Открыть экран" onSubmit={(code) => void navigate(`/screen/${code}`)} />
+    <ScreenGate title={m.screen_not_found_title()} message={m.screen_not_found_message()}>
+      <CodeForm submitLabel={m.screen_open()} onSubmit={(code) => void navigate(`/screen/${code}`)} />
     </ScreenGate>
   );
 }
@@ -67,10 +66,11 @@ function ScreenStage({ code }: { code: string }) {
 export function ScreenRoute() {
   const { code } = useParams();
   if (!code) return <Navigate to="/screen" replace />;
+  const normalizedCode = normalizeCode(code);
   return (
     <>
       <ConnectionBanner />
-      <ScreenStage key={code.toUpperCase()} code={code.toUpperCase()} />
+      <ScreenStage key={normalizedCode} code={normalizedCode} />
     </>
   );
 }

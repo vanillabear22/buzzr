@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PLAYER_NAME_MAX_LENGTH } from '../../../shared/game/index.ts';
@@ -38,12 +39,12 @@ export function PlayerRoom({ code }: { code: string }) {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6">
         <div className="text-center">
-          <h1 className="text-2xl font-semibold">Комната закрыта</h1>
+          <h1 className="text-2xl font-semibold">{m.play_room_closed()}</h1>
           <p role="status" className="mt-2 text-haze">
-            Попросите у ведущего новый код.
+            {m.play_room_closed_hint()}
           </p>
         </div>
-        <CodeForm submitLabel="Продолжить" onSubmit={(next) => void navigate(`/join/${next}`)} />
+        <CodeForm submitLabel={m.play_continue()} onSubmit={(next) => void navigate(`/join/${next}`)} />
       </main>
     );
   }
@@ -66,13 +67,13 @@ export function PlayerRoom({ code }: { code: string }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
       <header>
-        <p className="text-sm text-haze">Комната</p>
+        <p className="text-sm text-haze">{m.play_room_label()}</p>
         <p className="font-mono text-3xl font-semibold tracking-[0.3em]">{code}</p>
       </header>
 
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="player-name">Ваше имя</Label>
+          <Label htmlFor="player-name">{m.play_name_label()}</Label>
           <Input
             id="player-name"
             value={name}
@@ -89,11 +90,11 @@ export function PlayerRoom({ code }: { code: string }) {
           </p>
         )}
         <Button type="submit" disabled={!trimmed || submitting} aria-describedby="join-reason" className="h-12 text-base">
-          Войти в игру
+          {m.play_join()}
         </Button>
         {!trimmed && (
           <p id="join-reason" className="-mt-2 text-center text-sm text-haze">
-            Введите имя, чтобы войти
+            {m.play_name_hint()}
           </p>
         )}
         {state.roomFull && (
@@ -104,7 +105,7 @@ export function PlayerRoom({ code }: { code: string }) {
             onClick={() => void joinAsSpectator(trimmed)}
             className="h-12 text-base"
           >
-            Войти зрителем
+            {m.play_join_spectator()}
           </Button>
         )}
       </form>
@@ -116,7 +117,7 @@ function Loading() {
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
       <p className="text-haze" role="status">
-        Подключаемся…
+        {m.play_connecting()}
       </p>
     </main>
   );

@@ -58,7 +58,7 @@ export function openZip(bytes: Uint8Array, options: OpenZipOptions = {}): ZipInd
     if (!isNeededEntry(file.name)) return false;
     total += file.originalSize;
     if (total > limit) {
-      throw new SiqImportError('too_large', 'Пакет слишком большой: размер распакованных файлов превышает допустимый.');
+      throw new SiqImportError('too_large');
     }
     return true;
   };
@@ -68,7 +68,7 @@ export function openZip(bytes: Uint8Array, options: OpenZipOptions = {}): ZipInd
     files = unzipSync(bytes, { filter });
   } catch (error) {
     if (error instanceof SiqImportError) throw error;
-    throw new SiqImportError('not_zip', 'Файл не является архивом .siq (ZIP).');
+    throw new SiqImportError('not_zip');
   }
 
   const raw = new Map<string, ZipEntry>();

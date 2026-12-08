@@ -120,7 +120,10 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
         "location": {
           "round": "Грязный",
         },
-        "message": "Неизвестный тип раунда «weird», раунд «Грязный» играется как обычный.",
+        "params": {
+          "round": "Грязный",
+          "type": "weird",
+        },
       },
       {
         "code": "external_media",
@@ -129,7 +132,9 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Внешняя ссылка «http://example.com/a.png» пропущена: игра работает без интернета.",
+        "params": {
+          "value": "http://example.com/a.png",
+        },
       },
       {
         "code": "missing_media",
@@ -138,7 +143,10 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Файл «нет.png» не найден в пакете (папка Images).",
+        "params": {
+          "file": "нет.png",
+          "folder": "Images",
+        },
       },
       {
         "code": "empty_question_removed",
@@ -147,7 +155,9 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Пустой вопрос (цена -1) пропущен.",
+        "params": {
+          "reason": "negative_price",
+        },
       },
       {
         "code": "invalid_price",
@@ -155,7 +165,9 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Некорректная цена вопроса «3.5», вопрос пропущен.",
+        "params": {
+          "price": "3.5",
+        },
       },
       {
         "code": "empty_question_removed",
@@ -164,7 +176,9 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "У вопроса нет показываемого содержимого (параметр «question» отсутствует или пуст), вопрос пропущен.",
+        "params": {
+          "reason": "no_content",
+        },
       },
       {
         "code": "unknown_content_type",
@@ -173,7 +187,9 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Неизвестный тип элемента контента «hologram» пропущен.",
+        "params": {
+          "type": "hologram",
+        },
       },
       {
         "code": "unsupported_param",
@@ -182,7 +198,10 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Параметр «answerOptions» пока не поддерживается и пропущен.",
+        "params": {
+          "name": "answerOptions",
+          "reason": "unsupported",
+        },
       },
       {
         "code": "unsupported_param",
@@ -191,7 +210,10 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Неизвестный параметр «foo» пропущен.",
+        "params": {
+          "name": "foo",
+          "reason": "unknown",
+        },
       },
       {
         "code": "unsupported_param",
@@ -200,7 +222,11 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Значение «sideways» параметра «selectionMode» не поддерживается.",
+        "params": {
+          "name": "selectionMode",
+          "reason": "invalid_value",
+          "value": "sideways",
+        },
       },
       {
         "code": "unsupported_param",
@@ -209,7 +235,10 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Тема",
         },
-        "message": "Параметр «price» имеет неверный формат и пропущен.",
+        "params": {
+          "name": "price",
+          "reason": "invalid_format",
+        },
       },
       {
         "code": "empty_theme_removed",
@@ -217,7 +246,6 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "round": "Грязный",
           "theme": "Пустая",
         },
-        "message": "Тема «Пустая» не содержит вопросов и удалена.",
       },
     ],
   },
@@ -797,13 +825,15 @@ exports[`parseV5: снапшоты > спецвопросы 1`] = `
     },
     "warnings": [
       {
-        "code": "unknown_question_type",
+        "code": "unsupported_question_type",
         "location": {
           "question": 700,
           "round": "Спец",
           "theme": "Особые",
         },
-        "message": "Тип вопроса «stakeAll» пока не поддерживается, вопрос играется как обычный.",
+        "params": {
+          "type": "stakeAll",
+        },
       },
       {
         "code": "unknown_question_type",
@@ -812,7 +842,9 @@ exports[`parseV5: снапшоты > спецвопросы 1`] = `
           "round": "Спец",
           "theme": "Особые",
         },
-        "message": "Неизвестный тип вопроса «zzz», вопрос играется как обычный.",
+        "params": {
+          "type": "zzz",
+        },
       },
     ],
   },

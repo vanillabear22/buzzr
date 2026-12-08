@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CallError, describeError } from '../ack.ts';
 import { bootstrapHost, retryDelay, type HostStart } from '../session.ts';
 import { call } from '../socket.ts';
 import { useGameStore } from '../store.ts';
 import { tokens } from '../token-store.ts';
 import type { HostSession } from '../tokens.ts';
+import { hostErrorState } from './host-session-error.ts';
+import { useCallEffect } from './use-call-effect.ts';
 
 export type HostSessionState =
   | { status: 'connecting' }
   /** `lostRoom` — код прежней комнаты, пропавшей после перезапуска сервера (для предупреждения). */
   | { status: 'ready'; session: HostSession; lostRoom: string | null }
   /** Сервер не пускает: пульт открыт не на компьютере с игрой. Повторять бессмысленно. */
-  | { status: 'forbidden' }
+  | { status: 'not_local' }
   /** Временный сбой: повтор идёт автоматически, можно и вручную. */
   | { status: 'error'; message: string; failures: number };
 
@@ -41,35 +42,30 @@ export function useHostSession(): HostSessionResult {
   const [state, setState] = useState<HostSessionState>({ status: 'connecting' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    ensureHost().then(
-      (start) =>
-        active &&
+  useCallEffect(
+    () => (connected ? ensureHost() : null),
+    {
+      onResult: (start) =>
         // после переподключения к той же комнате не теряем ещё не закрытое предупреждение
         setState((prev) => ({
           status: 'ready',
           session: start.session,
           lostRoom: start.lostRoom ?? (prev.status === 'ready' && prev.session.code === start.session.code ? prev.lostRoom : null),
         })),
-      (error: unknown) => {
-        if (!active) return;
-        if (error instanceof CallError && error.code === 'forbidden') {
-          setState({ status: 'forbidden' });
+      onError: (error) => {
+        const next = hostErrorState(error);
+        if (next.status === 'not_local') {
+          setState(next);
           return;
         }
         setState((prev) => ({
-          status: 'error',
-          message: describeError(error),
+          ...next,
           failures: (prev.status === 'error' ? prev.failures : 0) + 1,
         }));
       },
-    );
-    return () => {
-      active = false;
-    };
-  }, [connected, attempt]);
+    },
+    [connected, attempt],
+  );
 
   useEffect(() => {
     if (state.status !== 'error') return;

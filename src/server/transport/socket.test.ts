@@ -272,10 +272,9 @@ describe('socket transport', () => {
     if (!created.ok) throw new Error('create failed');
     fakeAddress = '192.168.1.77';
     const remote = await client();
-    const message = 'Пульт ведущего открывается на компьютере, где запущена игра.';
-    expect(await call(remote, 'room:create', {})).toMatchObject({ ok: false, error: { code: 'forbidden', message } });
-    expect(await call(remote, 'host:resume', created.data)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(await call(remote, 'host:packInfo', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(remote, 'room:create', {})).toMatchObject({ ok: false, error: { code: 'host_not_local' } });
+    expect(await call(remote, 'host:resume', created.data)).toMatchObject({ ok: false, error: { code: 'host_not_local' } });
+    expect(await call(remote, 'host:packInfo', {})).toMatchObject({ ok: false, error: { code: 'host_not_local' } });
     // игроки и экраны с удалённых адресов работают
     expect(await call(remote, 'player:join', { code: created.data['code'], name: 'Аня' })).toMatchObject({ ok: true });
   });

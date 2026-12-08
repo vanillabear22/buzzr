@@ -1,28 +1,30 @@
+import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import type { PlayerPublic, ScreenPhaseView } from '../../../shared/game/index.ts';
-import { playerBg, playerText } from '@/lib/player-colors';
+import { formatScore } from '@/lib/format';
+import { playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
+import { PlayerDot } from '@/ui/player-dot';
 import { FinalThemes } from './FinalThemes';
+import { stakeDelta } from './status.ts';
 
 type Phase = Extract<ScreenPhaseView, { kind: 'final' }>;
-
-const delta = (correct: boolean, stake: number) => `${correct ? '+' : '−'}${new Intl.NumberFormat('ru-RU').format(stake)}`;
 
 function Participants({ phase, players, done, label }: {
   phase: Phase; players: readonly PlayerPublic[]; done: readonly string[]; label: string;
 }) {
   return (
     <div className="grid gap-3">
-      <p className="text-3xl text-haze lg:text-4xl">{label}: {done.length} из {phase.participants.length}</p>
+      <p className="text-3xl text-haze lg:text-4xl">{m.game_final_progress({ label, done: done.length, total: phase.participants.length })}</p>
       <ul className="flex flex-wrap justify-center gap-3">
         {phase.participants.map((id) => {
           const player = players.find((p) => p.id === id);
           const ready = done.includes(id);
           return (
             <li key={id} className={cn('flex items-center gap-3 rounded-2xl bg-ink/60 px-4 py-2 text-2xl lg:text-4xl', ready ? 'text-paper' : 'text-haze')}>
-              <span aria-hidden="true" className={cn('size-4 rounded-full lg:size-5', player ? playerBg(player.color) : 'bg-haze')} />
+              {player ? <PlayerDot decorative color={player.color} className="size-4 lg:size-5" /> : <span aria-hidden="true" className="size-4 shrink-0 rounded-full bg-haze lg:size-5" />}
               <span>{player?.name}</span>
-              <span aria-label={ready ? 'готово' : 'ещё нет'}>{ready ? '✓' : '…'}</span>
+              <span aria-label={ready ? m.game_ready() : m.game_not_ready()}>{ready ? '✓' : '…'}</span>
             </li>
           );
         })}
@@ -40,13 +42,13 @@ export function FinalScreen({ phase, players, children }: {
   const { step } = phase;
   return (
     <div className="flex w-full flex-col items-center gap-6 text-center">
-      <h1 className="font-title text-[clamp(2.25rem,6vw,6.5rem)] leading-tight font-black">Финал</h1>
+      <h1 className="font-title text-[clamp(2.25rem,6vw,6.5rem)] leading-tight font-black">{m.game_final_title()}</h1>
 
       {step.kind === 'remove' ? (
         <>
           <FinalThemes themes={phase.themes} />
           <p role="status" className="text-3xl lg:text-5xl">
-            Тему вычёркивает <span className={cn('font-title font-bold', remover && playerText(remover.color))}>{remover?.name ?? 'игрок'}</span>
+            {m.game_final_remover()} <span className={cn('font-title font-bold', remover && playerText(remover.color))}>{remover?.name ?? m.game_player_fallback_lower()}</span>
           </p>
         </>
       ) : (
@@ -59,12 +61,12 @@ export function FinalScreen({ phase, players, children }: {
 
       {children}
 
-      {step.kind === 'stake' && <Participants phase={phase} players={players} done={phase.submitted.stakes} label="Ставки приняты" />}
-      {step.kind === 'answer' && <Participants phase={phase} players={players} done={phase.submitted.answers} label="Ответили" />}
-      {step.kind === 'judge' && <p role="status" className="text-3xl text-haze lg:text-4xl">Ведущий проверяет ответы</p>}
+      {step.kind === 'stake' && <Participants phase={phase} players={players} done={phase.submitted.stakes} label={m.game_final_stakes_done()} />}
+      {step.kind === 'answer' && <Participants phase={phase} players={players} done={phase.submitted.answers} label={m.game_final_answered()} />}
+      {step.kind === 'judge' && <p role="status" className="text-3xl text-haze lg:text-4xl">{m.game_judging()}</p>}
 
       {phase.revealed.length > 0 && (
-        <ul aria-label="Ответы игроков" className="grid w-full max-w-6xl gap-3 text-left lg:gap-4">
+        <ul aria-label={m.game_answers_aria()} className="grid w-full max-w-6xl gap-3 text-left lg:gap-4">
           {phase.revealed.map((r) => {
             const player = players.find((p) => p.id === r.playerId);
             return (
@@ -77,16 +79,16 @@ export function FinalScreen({ phase, players, children }: {
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6">
                   <span className={cn('font-title text-3xl font-bold wrap-anywhere lg:text-5xl', player && playerText(player.color))}>
-                    {player?.name ?? 'Игрок'}
+                    {player?.name ?? m.game_player_fallback()}
                   </span>
                   <span className={cn('font-title text-3xl font-bold lg:text-5xl', r.correct ? 'text-paper' : 'text-destructive')}>
                     <span aria-hidden="true">{r.correct ? '✓' : '✗'} </span>
-                    <span className="sr-only">{r.correct ? 'Верно ' : 'Неверно '}</span>
-                    {delta(r.correct, r.stake)}
+                    <span className="sr-only">{`${r.correct ? m.game_correct_sr() : m.game_wrong_sr()} `}</span>
+                    {stakeDelta(r.correct, r.stake)}
                   </span>
                 </div>
-                <p className="text-[clamp(2rem,3.5vw,4rem)] leading-tight font-semibold wrap-anywhere">{r.answer || 'Нет ответа'}</p>
-                <p className="text-2xl text-haze lg:text-3xl">Ставка {new Intl.NumberFormat('ru-RU').format(r.stake)}</p>
+                <p className="text-[clamp(2rem,3.5vw,4rem)] leading-tight font-semibold wrap-anywhere">{r.answer || m.game_no_answer()}</p>
+                <p className="text-2xl text-haze lg:text-3xl">{m.game_stake_amount({ amount: formatScore(r.stake) })}</p>
               </motion.li>
             );
           })}
@@ -95,7 +97,7 @@ export function FinalScreen({ phase, players, children }: {
 
       {phase.answers && phase.answers.length > 0 && (
         <p className="rounded-2xl border-2 border-paper/40 px-6 py-3 text-[clamp(2rem,3.5vw,4rem)] font-semibold wrap-anywhere">
-          <span className="block text-2xl font-normal text-haze lg:text-3xl">Правильный ответ</span>
+          <span className="block text-2xl font-normal text-haze lg:text-3xl">{m.game_correct_answer()}</span>
           {phase.answers.join(', ')}
         </p>
       )}

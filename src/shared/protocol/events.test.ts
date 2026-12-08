@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ackSchema, clientEvents, HostIntent, RoomCodeInput } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
+import { ImportReport } from '../siq/report.ts';
 import { HttpErrorBody, MediaParams, PackSummary, UploadPackResponse } from './http.ts';
 
 describe('clientEvents', () => {
@@ -19,8 +20,8 @@ describe('clientEvents', () => {
   it('ackSchema разбирает успех и ошибку', () => {
     const schema = ackSchema('player:join');
     expect(schema.safeParse({ ok: true, data: { playerId: 'a', token: 'b' } }).success).toBe(true);
-    expect(schema.safeParse({ ok: false, error: { code: 'room_full', message: 'm' } }).success).toBe(true);
-    expect(schema.safeParse({ ok: false, error: { code: 'bogus', message: 'm' } }).success).toBe(false);
+    expect(schema.safeParse({ ok: false, error: { code: 'room_full' } }).success).toBe(true);
+    expect(schema.safeParse({ ok: false, error: { code: 'bogus' } }).success).toBe(false);
   });
 
   it('коды ошибок включают правила и транспорт', () => {
@@ -50,15 +51,24 @@ describe('http', () => {
       report: {
         sourceVersion: 5,
         stats: { rounds: 1, themes: 1, questions: 5, media: 0 },
-        warnings: [{ code: 'missing_media', message: 'нет', location: { round: 'Р' } }],
+        warnings: [{ code: 'missing_media', params: { file: 'a.png', folder: 'Images' }, location: { round: 'Р' } }],
       },
     };
     expect(UploadPackResponse.parse(body)).toEqual(body);
   });
 
+  it('старый сохранённый отчёт с message в warnings читается, message сохраняется', () => {
+    const legacy = {
+      sourceVersion: 4,
+      stats: { rounds: 1, themes: 1, questions: 1, media: 0 },
+      warnings: [{ code: 'missing_media', message: 'Файл не найден', location: { round: 'Р' } }],
+    };
+    expect(ImportReport.parse(legacy).warnings).toEqual([{ code: 'missing_media', message: 'Файл не найден', location: { round: 'Р' } }]);
+  });
+
   it('ошибка HTTP и параметры медиа', () => {
-    expect(HttpErrorBody.safeParse({ error: { code: 'not_zip', message: 'm' } }).success).toBe(true);
-    expect(HttpErrorBody.safeParse({ error: { code: 'x', message: 'm' } }).success).toBe(false);
+    expect(HttpErrorBody.safeParse({ error: { code: 'not_zip' } }).success).toBe(true);
+    expect(HttpErrorBody.safeParse({ error: { code: 'x' } }).success).toBe(false);
     expect(MediaParams.safeParse({ packId: 'abc', '*': 'Images/a.jpg' }).success).toBe(true);
     expect(MediaParams.safeParse({ packId: 'a/b', '*': 'x' }).success).toBe(false);
   });

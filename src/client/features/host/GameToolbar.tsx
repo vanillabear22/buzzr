@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/ui/alert-dialog';
+import { m } from '@/i18n';
 import { Button } from '@/ui/button';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 import { Kbd } from './Kbd.tsx';
@@ -39,8 +40,8 @@ export function GameToolbar({ view, busy, run }: GameToolbarProps) {
         }}
       >
         <Undo2 aria-hidden="true" />
-        Отменить
-        <Kbd>{HOTKEY_LABELS.undo}</Kbd>
+        {m.host_toolbar_undo()}
+        <Kbd>{HOTKEY_LABELS.undo()}</Kbd>
       </Button>
 
       {roundName !== null && (
@@ -48,19 +49,19 @@ export function GameToolbar({ view, busy, run }: GameToolbarProps) {
           <AlertDialogTrigger asChild>
             <Button type="button" variant="ghost" size="sm" disabled={busy}>
               <SkipForward aria-hidden="true" />
-              Пропустить раунд
+              {m.host_toolbar_skip_round()}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Пропустить раунд?</AlertDialogTitle>
+              <AlertDialogTitle>{m.host_toolbar_skip_title()}</AlertDialogTitle>
               <AlertDialogDescription>
-                Раунд «{roundName}» закончится сразу, неиграные вопросы останутся неиграными. Это можно отменить кнопкой «Отменить».
+                {m.host_toolbar_skip_description({ name: roundName })}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Не пропускать</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void run({ type: 'skipRound' })}>Пропустить раунд</AlertDialogAction>
+              <AlertDialogCancel>{m.host_toolbar_skip_cancel()}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => void run({ type: 'skipRound' })}>{m.host_toolbar_skip_round()}</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

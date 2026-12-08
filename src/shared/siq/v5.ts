@@ -64,7 +64,7 @@ export function parseV5(doc: XmlNode, ctx: ParseContext): Pack {
       const src = ctx.resolveMedia('image', logo.slice(1));
       if (src) pack.logo = src;
     } else {
-      ctx.warn('external_media', 'Логотип пакета указан внешней ссылкой и пропущен: игра работает без интернета.');
+      ctx.warn('external_media', { target: 'logo' });
     }
   }
   return pack;
@@ -127,7 +127,7 @@ function parseRound(roundNode: XmlNode, parent: Inherited, resolveRef: InfoRefRe
   if (rawKind === 'final' || rawKind === 'themelist') {
     kind = 'final';
   } else if (rawKind && rawKind !== 'standart' && rawKind !== 'table') {
-    ctx.warn('unknown_round_type', `Неизвестный тип раунда «${rawKindOriginal}», раунд «${name}» играется как обычный.`, {
+    ctx.warn('unknown_round_type', { type: rawKindOriginal ?? '', round: name }, {
       round: name,
     });
   }
@@ -195,12 +195,12 @@ function parseQuestion(
   const rawPrice = attr(node, 'price');
   const price = parseInteger(rawPrice);
   if (price === undefined || price < -1) {
-    ctx.warn('invalid_price', `Некорректная цена вопроса «${rawPrice ?? ''}», вопрос пропущен.`, base);
+    ctx.warn('invalid_price', { price: rawPrice ?? '' }, base);
     return undefined;
   }
   const location: WarningLocation = { ...base, question: price };
   if (price === -1) {
-    ctx.warn('empty_question_removed', 'Пустой вопрос (цена -1) пропущен.', location);
+    ctx.warn('empty_question_removed', { reason: 'negative_price' }, location);
     return undefined;
   }
 
@@ -214,12 +214,12 @@ function parseQuestion(
     type = direct;
   } else if (UNSUPPORTED_QUESTION_TYPES.has(rawType)) {
     ctx.warn(
-      'unknown_question_type',
-      `Тип вопроса «${rawType}» пока не поддерживается, вопрос играется как обычный.`,
+      'unsupported_question_type',
+      { type: rawType },
       location,
     );
   } else if (!SIMPLE_TYPES.has(rawType)) {
-    ctx.warn('unknown_question_type', `Неизвестный тип вопроса «${rawType}», вопрос играется как обычный.`, location);
+    ctx.warn('unknown_question_type', { type: rawType }, location);
   }
 
   let content: ContentItem[] | undefined;
@@ -252,7 +252,7 @@ function parseQuestion(
       }
       case 'price': {
         priceRange = parsePriceRange(param);
-        if (!priceRange) ctx.warn('unsupported_param', 'Параметр «price» имеет неверный формат и пропущен.', location);
+        if (!priceRange) ctx.warn('unsupported_param', { name: 'price', reason: 'invalid_format' }, location);
         break;
       }
       case 'selectionMode': {
@@ -260,16 +260,14 @@ function parseQuestion(
         if (value === 'any' || value === 'exceptCurrent') {
           selectionMode = value;
         } else {
-          ctx.warn('unsupported_param', `Значение «${value}» параметра «selectionMode» не поддерживается.`, location);
+          ctx.warn('unsupported_param', { name: 'selectionMode', reason: 'invalid_value', value: value ?? '' }, location);
         }
         break;
       }
       default:
         ctx.warn(
           'unsupported_param',
-          UNSUPPORTED_PARAMS.has(paramName)
-            ? `Параметр «${paramName}» пока не поддерживается и пропущен.`
-            : `Неизвестный параметр «${paramName}» пропущен.`,
+          { name: paramName, reason: UNSUPPORTED_PARAMS.has(paramName) ? 'unsupported' : 'unknown' },
           location,
         );
     }
@@ -278,7 +276,7 @@ function parseQuestion(
   if (type !== 'secretNoQuestion' && (!content || content.length === 0)) {
     ctx.warn(
       'empty_question_removed',
-      'У вопроса нет показываемого содержимого (параметр «question» отсутствует или пуст), вопрос пропущен.',
+      { reason: 'no_content' },
       location,
     );
     return undefined;
@@ -313,12 +311,12 @@ function numericAnswerNote(
 ): string | undefined {
   const isNumeric = answerType === 'number';
   if (answerType !== undefined && answerType !== 'text' && !isNumeric) {
-    ctx.warn('unsupported_param', 'Параметр «answerType» пока не поддерживается и пропущен.', location);
+    ctx.warn('unsupported_param', { name: 'answerType', reason: 'unsupported' }, location);
   }
   if (answerDeviation === undefined) return undefined;
   const deviation = parseInteger(answerDeviation);
   if (!isNumeric || deviation === undefined || deviation < 0) {
-    ctx.warn('unsupported_param', 'Параметр «answerDeviation» пока не поддерживается и пропущен.', location);
+    ctx.warn('unsupported_param', { name: 'answerDeviation', reason: 'unsupported' }, location);
     return undefined;
   }
   if (deviation === 0) return undefined;
@@ -364,13 +362,13 @@ function parseItems(param: XmlNode, ctx: ParseContext, location: WarningLocation
       continue;
     }
     if (!MEDIA_KINDS.has(type)) {
-      ctx.warn('unknown_content_type', `Неизвестный тип элемента контента «${type}» пропущен.`, location);
+      ctx.warn('unknown_content_type', { type }, location);
       continue;
     }
     if (!value) continue;
     const kind = type as MediaKind;
     if (!parseBool(attr(node, 'isRef'), false)) {
-      ctx.warn('external_media', `Внешняя ссылка «${value}» пропущена: игра работает без интернета.`, location);
+      ctx.warn('external_media', { value }, location);
       continue;
     }
     const src = ctx.resolveMedia(kind, value, location);

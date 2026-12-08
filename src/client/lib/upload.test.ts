@@ -17,7 +17,7 @@ const okBody = {
   report: {
     sourceVersion: 5,
     stats: { rounds: 1, themes: 1, questions: 5, media: 0 },
-    warnings: [{ code: 'missing_media', message: 'нет файла' }],
+    warnings: [{ code: 'missing_media', params: { file: 'a.png', folder: 'Images' } }],
   },
 };
 
@@ -38,7 +38,7 @@ describe('uploadPack', () => {
   });
 
   it('код ошибки берётся из тела ответа', async () => {
-    const fetchFn: FetchLike = async () => json({ error: { code: 'not_zip', message: 'x' } }, 400);
+    const fetchFn: FetchLike = async () => json({ error: { code: 'not_zip' } }, 400);
     await expect(uploadPack(file(), 'tok', fetchFn)).rejects.toMatchObject({ code: 'not_zip' });
   });
 

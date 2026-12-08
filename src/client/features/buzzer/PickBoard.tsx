@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { useState } from 'react';
 import type { BoardView } from '../../../shared/game/index.ts';
 import { call } from '@/lib/socket';
@@ -14,7 +15,7 @@ export function PickBoard({ board }: { board: BoardView }) {
   };
 
   return (
-    <ul className="flex flex-col gap-3" aria-label="Темы и цены">
+    <ul className="flex flex-col gap-3" aria-label={m.game_pick_aria()}>
       {board.themes.map((theme, themeIndex) => (
         <li key={themeIndex} className="flex flex-col gap-1.5">
           <h2 className="text-sm leading-tight font-semibold break-words">{theme.name}</h2>

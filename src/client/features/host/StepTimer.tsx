@@ -1,5 +1,7 @@
 import type { TimerView } from '../../../shared/game/index.ts';
+import { m } from '@/i18n';
 import { useCountdown } from '@/lib/hooks/use-countdown';
+import { isTimeUp, secondsLeft } from '@/lib/seconds';
 
 /** Таймер шага: цифры и полоска. Только для отображения, по истечении решает ведущий. */
 export function StepTimer({ timer, label }: { timer: TimerView; label: string }) {
@@ -8,14 +10,14 @@ export function StepTimer({ timer, label }: { timer: TimerView; label: string })
   return (
     <div className="flex items-center gap-3">
       <span className="text-sm text-muted-foreground">{label}</span>
-      {countdown.remainingMs <= 0 ? (
+      {isTimeUp(countdown.remainingMs) ? (
         <span role="timer" aria-label={label} className="text-lg font-semibold text-destructive">
-          Время вышло
+          {m.host_timer_up()}
         </span>
       ) : (
         <span role="timer" aria-label={label} className="inline-flex items-baseline gap-1.5">
-          <span className="font-mono text-2xl tabular-nums">{Math.ceil(countdown.remainingMs / 1000)}</span>
-          <span className="text-sm text-muted-foreground">с</span>
+          <span className="font-mono text-2xl tabular-nums">{secondsLeft(countdown.remainingMs)}</span>
+          <span className="text-sm text-muted-foreground">{m.host_timer_seconds_unit()}</span>
         </span>
       )}
       <div aria-hidden="true" className="h-1.5 w-32 overflow-hidden rounded-full bg-border">

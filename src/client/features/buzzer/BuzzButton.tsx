@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { ButtonState } from '../../../shared/game/index.ts';
 import type { Countdown } from '@/lib/hooks/use-countdown';
+import { secondsLeft } from '@/lib/seconds';
 import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
 import { describeButton, type ButtonVariant } from './button-state.ts';
@@ -75,7 +76,7 @@ export function BuzzButton({ state, hint, countdown }: BuzzButtonProps) {
       <span className={cn('leading-none font-black', state === 'open' ? 'text-7xl' : 'text-5xl')}>{spec.label}</span>
       {showSeconds && (
         <span className="font-mono text-4xl font-semibold tabular-nums" aria-hidden="true">
-          {Math.ceil(countdown.remainingMs / 1000)}
+          {secondsLeft(countdown.remainingMs)}
         </span>
       )}
       {hint && <span className="text-base font-medium">{hint}</span>}

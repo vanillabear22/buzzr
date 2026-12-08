@@ -6,8 +6,20 @@ export const ERROR_CODES = [
   ...RULE_ERROR_CODES,
   /** Payload не прошёл Zod-валидацию. */
   'invalid_payload',
-  /** Пакет или участник не найдены (или токен неверный при resume). */
+  /** Участник не найден (или токен неверный при resume). */
   'not_found',
+  /** Пакет не найден в библиотеке. */
+  'pack_not_found',
+  /** Адреса нет в списке адресов сервера. */
+  'address_not_found',
+  /** Пакет ещё загружается. */
+  'pack_importing',
+  /** Пакет загружается или изменился перед стартом. */
+  'pack_changed',
+  /** Игра началась, но сохранить пакет в историю не удалось. */
+  'pack_history_failed',
+  /** Пульт открывается только на компьютере, где запущена игра. */
+  'host_not_local',
   /** Комнаты с таким кодом нет: неверный код или сервер перезапускался и комната пропала. */
   'room_not_found',
   /** Нет прав: событие хоста от не-хоста, чужая роль. */
@@ -17,7 +29,7 @@ export const ERROR_CODES = [
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
-export const AckError = z.object({ code: ErrorCode, message: z.string() });
+export const AckError = z.object({ code: ErrorCode });
 export type AckError = z.infer<typeof AckError>;
 
 /** Ответ через acknowledgement. */
@@ -27,19 +39,19 @@ export function ackOk<T>(data: T): Ack<T> {
   return { ok: true, data };
 }
 
-export function ackError(code: ErrorCode, message: string): Ack<never> {
-  return { ok: false, error: { code, message } };
+export function ackError(code: ErrorCode): Ack<never> {
+  return { ok: false, error: { code } };
 }
 
 /**
  * Ожидаемая ошибка сценария. Сервисы бросают её (или оборачивают RuleError), `handle()` превращает в
- * ack с этим кодом. Сообщение показывается пользователю: без внутренних деталей.
+ * ack с этим кодом. Текст для пользователя подбирает клиент по коду; в `message` лежит сам код (для логов).
  */
 export class AppError extends Error {
   readonly code: ErrorCode;
 
-  constructor(code: ErrorCode, message: string) {
-    super(message);
+  constructor(code: ErrorCode) {
+    super(code);
     this.name = 'AppError';
     this.code = code;
   }

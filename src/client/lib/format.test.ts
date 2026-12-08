@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { buildJoinUrl, formatBytes, normalizeCode, plural, resolveJoinUrl, roundOverline, roundTitle } from './format.ts';
+import { m } from '../i18n/index.ts';
+import {
+  buildJoinUrl,
+  formatBytes,
+  formatDate,
+  formatDelta,
+  formatLag,
+  formatScore,
+  normalizeCode,
+  packStatsLine,
+  parseScoreInput,
+  resolveJoinUrl,
+  roundOverline,
+  roundTitle,
+} from './format.ts';
 
 describe('format', () => {
   it('formatBytes', () => {
@@ -8,16 +22,34 @@ describe('format', () => {
     expect(formatBytes(5 * 1024 * 1024)).toBe('5,0 МБ');
   });
 
-  it('plural', () => {
-    const forms = ['вопрос', 'вопроса', 'вопросов'] as const;
-    expect([1, 2, 5, 11, 21, 112].map((n) => plural(n, forms))).toEqual([
-      'вопрос',
-      'вопроса',
-      'вопросов',
-      'вопросов',
-      'вопрос',
-      'вопросов',
+  it('плюрализация через сообщения: 0/1/2/5/11/21/22/111', () => {
+    const ns = [0, 1, 2, 5, 11, 21, 22, 111];
+    expect(ns.map((count) => m.packs_stat_questions({ count }))).toEqual([
+      '0 вопросов',
+      '1 вопрос',
+      '2 вопроса',
+      '5 вопросов',
+      '11 вопросов',
+      '21 вопрос',
+      '22 вопроса',
+      '111 вопросов',
     ]);
+    expect(ns.map((count) => m.host_spectators({ count }))).toEqual([
+      '0 зрителей',
+      '1 зритель',
+      '2 зрителя',
+      '5 зрителей',
+      '11 зрителей',
+      '21 зритель',
+      '22 зрителя',
+      '111 зрителей',
+    ]);
+  });
+
+  it('packStatsLine пропускает незаданные поля', () => {
+    expect(packStatsLine({ rounds: 2, themes: 12, questions: 61 })).toBe('2 раунда · 12 тем · 61 вопрос');
+    expect(packStatsLine({ questions: 5 })).toBe('5 вопросов');
+    expect(packStatsLine({})).toBe('');
   });
 
   it('код комнаты и ссылка входа', () => {
@@ -52,5 +84,74 @@ describe('roundOverline / roundTitle', () => {
     expect(roundOverline('  ', 2)).toBeNull();
     expect(roundTitle('', 2)).toBe('Раунд 3');
     expect(roundTitle('Разминка', 0)).toBe('Разминка');
+  });
+});
+
+const NBSP = String.fromCodePoint(0xa0);
+const MINUS = String.fromCodePoint(0x2212);
+
+describe('formatScore / formatDelta', () => {
+  it('разряды через неразрывный пробел, четырёхзначные тоже', () => {
+    expect(formatScore(0)).toBe('0');
+    expect(formatScore(999)).toBe('999');
+    expect(formatScore(1500)).toBe(`1${NBSP}500`);
+    expect(formatScore(1_234_567)).toBe(`1${NBSP}234${NBSP}567`);
+  });
+
+  it('минус U+2212, не дефис', () => {
+    expect(formatScore(-200)).toBe(`${MINUS}200`);
+    expect(formatScore(-1500)).toBe(`${MINUS}1${NBSP}500`);
+  });
+
+  it('дельта со знаком', () => {
+    expect(formatDelta(300)).toBe('+300');
+    expect(formatDelta(-300)).toBe(`${MINUS}300`);
+    expect(formatDelta(1000)).toBe(`+1${NBSP}000`);
+    expect(formatDelta(0)).toBe('+0');
+  });
+});
+
+describe('parseScoreInput', () => {
+  it('целое со знаком, иначе null', () => {
+    expect(parseScoreInput('300')).toBe(300);
+    expect(parseScoreInput(' -50 ')).toBe(-50);
+    expect(parseScoreInput(`${MINUS}50`)).toBe(-50);
+    expect(parseScoreInput('')).toBeNull();
+    expect(parseScoreInput('1,5')).toBeNull();
+    expect(parseScoreInput('abc')).toBeNull();
+    expect(parseScoreInput('123456789')).toBeNull();
+  });
+});
+
+describe('formatLag', () => {
+  it('запятая, плюс и не меньше нуля', () => {
+    expect(formatLag(120)).toBe('+0,12 с');
+    expect(formatLag(0)).toBe('+0,00 с');
+    expect(formatLag(1500)).toBe('+1,50 с');
+    expect(formatLag(-40)).toBe('+0,00 с');
+  });
+});
+
+describe('packStatsLine', () => {
+  it('склоняет и пропускает незаданные поля', () => {
+    expect(packStatsLine({ rounds: 2, themes: 12, questions: 61 })).toBe('2 раунда · 12 тем · 61 вопрос');
+    expect(packStatsLine({ rounds: 1, questions: 5 })).toBe('1 раунд · 5 вопросов');
+    expect(packStatsLine({})).toBe('');
+  });
+});
+
+describe('formatDate', () => {
+  it('параметры форматирования и невалидная дата', () => {
+    const iso = '2026-01-05T09:07:00';
+    expect(formatDate(iso)).toMatch(/5 янв\.?,? 09:07/);
+    expect(formatDate(iso, { dateStyle: 'medium', timeStyle: 'short' })).toMatch(/2026/);
+    expect(formatDate('не дата')).toBe('');
+  });
+});
+
+describe('normalizeCode', () => {
+  it('регистр и пробелы; неподходящий ввод не бросает', () => {
+    expect(normalizeCode(' abcd ')).toBe('ABCD');
+    expect(normalizeCode(' ab ')).toBe('AB');
   });
 });

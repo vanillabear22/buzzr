@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
-import { describeError } from '@/lib/ack';
+import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { call } from '@/lib/socket';
 
 export interface HostIntentRunner {
@@ -13,26 +13,11 @@ export interface HostIntentRunner {
 
 /** Одна очередь на весь пульт: пока не пришёл ack, второе действие не уходит (двойной клик, залипший пробел). */
 export function useHostIntent(): HostIntentRunner {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const locked = useRef(false);
-
-  const run = useCallback(async (intent: HostIntent) => {
-    if (locked.current) return false;
-    locked.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      await call('host:action', intent);
-      return true;
-    } catch (e) {
-      setError(describeError(e));
-      return false;
-    } finally {
-      locked.current = false;
-      setBusy(false);
-    }
-  }, []);
-
-  return { run, busy, error };
+  const action = useAsyncAction();
+  const { run: runAction } = action;
+  const run = useCallback(
+    async (intent: HostIntent) => (await runAction(() => call('host:action', intent))).ok,
+    [runAction],
+  );
+  return { run, busy: action.busy, error: action.error };
 }

@@ -1,8 +1,8 @@
 import type { Pack } from '../pack/index.ts';
-import type { ImportReport, ImportWarningCode, SiqImportErrorCode, WarningLocation } from './report.ts';
+import type { ImportReport, ImportWarningCode, SiqImportErrorCode, WarningLocation, WarningParams } from './report.ts';
 
 export { IMPORT_WARNING_CODES, SIQ_IMPORT_ERROR_CODES } from './report.ts';
-export type { ImportReport, ImportWarning, ImportWarningCode, SiqImportErrorCode, WarningLocation } from './report.ts';
+export type { ImportReport, ImportWarning, ImportWarningCode, SiqImportErrorCode, WarningLocation, WarningParams } from './report.ts';
 
 /** Тип медиа в ссылке; определяет папку: Images / Audio / Video / Html. */
 export type MediaKind = 'image' | 'audio' | 'video' | 'html';
@@ -20,12 +20,12 @@ export interface SiqImportResult {
   report: ImportReport;
 }
 
-/** Фатальная ошибка импорта. Сообщение безопасно показывать пользователю. */
+/** Фатальная ошибка импорта. Текст для пользователя подбирает клиент по коду. */
 export class SiqImportError extends Error {
   readonly code: SiqImportErrorCode;
 
-  constructor(code: SiqImportErrorCode, message: string) {
-    super(message);
+  constructor(code: SiqImportErrorCode) {
+    super(code);
     this.name = 'SiqImportError';
     this.code = code;
   }
@@ -40,5 +40,5 @@ export interface ParseContext {
    */
   resolveMedia(kind: MediaKind, fileName: string, location?: WarningLocation): string | null;
   /** Добавляет предупреждение в отчёт. */
-  warn(code: ImportWarningCode, message: string, location?: WarningLocation): void;
+  warn(code: ImportWarningCode, params?: WarningParams, location?: WarningLocation): void;
 }

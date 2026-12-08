@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import type { BoardView, PlayerPublic } from '../../../shared/game/index.ts';
 import { playerBg } from '@/lib/player-colors';
@@ -19,12 +20,12 @@ export function Board({
   const reduced = useReducedMotion();
   const columns = Math.max(1, ...board.themes.map((theme) => theme.cells.length));
   return (
-    <section aria-label={`Табло: ${round}`} className="mx-auto flex h-full w-full max-w-[120rem] flex-col gap-4 p-4 lg:gap-6 lg:p-8">
+    <section aria-label={m.game_board_aria({ round })} className="mx-auto flex h-full w-full max-w-[120rem] flex-col gap-4 p-4 lg:gap-6 lg:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-haze lg:text-3xl">{round}</h1>
         {chooser && (
           <p className="flex min-w-0 items-center gap-3 text-lg font-semibold lg:text-3xl">
-            <span className="text-haze">Выбирает</span>
+            <span className="text-haze">{m.game_chooses()}</span>
             <span className={cn('truncate rounded-lg px-3 py-1 text-ink', playerBg(chooser.color))}>{chooser.name}</span>
           </p>
         )}
@@ -44,7 +45,7 @@ export function Board({
                 key={cell.questionIndex}
                 layoutId={reduced ? undefined : cellId(themeIndex, cell.questionIndex)}
                 transition={{ duration: 0.3 }}
-                aria-label={cell.played ? `${theme.name}, ${cell.price}, сыгран` : `${theme.name}, ${cell.price}`}
+                aria-label={cell.played ? m.game_cell_played({ theme: theme.name, price: cell.price }) : m.game_cell({ theme: theme.name, price: cell.price })}
                 className={cn(
                   'flex items-center justify-center rounded-xl px-1 text-center font-title text-[clamp(0.875rem,42cqh,4.5rem)] font-bold wrap-anywhere tabular-nums lg:rounded-2xl',
                   cell.played ? 'bg-stage/35 text-haze' : 'bg-stage text-paper ring-1 ring-border ring-inset',

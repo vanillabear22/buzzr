@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 const CORE_THRESHOLD = { lines: 80, branches: 80, functions: 80, statements: 80 };
 
 export default defineConfig({
+  // Сообщения компилирует `pnpm i18n` (скрипты test/coverage/test:watch): Vite-плагин Paraglide ломает vitest 5.
   resolve: { alias: { '@': fileURLToPath(new URL('./src/client', import.meta.url)) } },
   test: {
     include: ['src/**/*.test.ts'],

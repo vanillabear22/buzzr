@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLAYER_COLOR_NAMES, PLAYER_HEX } from './player-colors';
+import { playerColorNames, PLAYER_HEX } from './player-colors';
 
 type Rgb = readonly [number, number, number];
 
@@ -67,8 +67,8 @@ function minPairDistance(matrix: readonly (readonly number[])[]) {
 describe('палитра игроков', () => {
   it('восемь цветов с уникальными подписями', () => {
     expect(PLAYER_HEX).toHaveLength(8);
-    expect(PLAYER_COLOR_NAMES).toHaveLength(8);
-    expect(new Set(PLAYER_COLOR_NAMES).size).toBe(8);
+    expect(playerColorNames()).toHaveLength(8);
+    expect(new Set(playerColorNames()).size).toBe(8);
   });
 
   it('совпадает с токенами player-* в index.css', () => {

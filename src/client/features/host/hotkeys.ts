@@ -1,15 +1,16 @@
+import { m } from '../../i18n/index.ts';
 import type { FinalStepKind, HostPhaseView, StepKind } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 
 /** Подсказки для kbd: единый источник, чтобы кнопки и обработчик не расходились. */
 export const HOTKEY_LABELS = {
-  openButtons: 'Enter',
-  reveal: 'Пробел',
-  next: 'Пробел',
-  correct: 'Y',
-  wrong: 'N',
-  undo: 'Ctrl+Z',
-} as const;
+  openButtons: () => 'Enter',
+  reveal: () => m.host_hotkey_space(),
+  next: () => m.host_hotkey_space(),
+  correct: () => 'Y',
+  wrong: () => 'N',
+  undo: () => 'Ctrl+Z',
+} as const satisfies Record<string, () => string>;
 
 /** Значения `aria-keyshortcuts` для тех же клавиш. */
 export const HOTKEY_ARIA = {
@@ -69,11 +70,10 @@ export function firstUnjudged(entries: readonly { playerId: string; verdict: boo
 export function finalNextState(phase: FinalHostPhase): FinalNextState {
   const visible = phase.step.kind === 'judge' || phase.step.kind === 'reveal';
   const last = phase.revealed.length >= phase.participants.length;
-  const label = last ? 'Показать итоги' : 'Раскрыть следующий ответ';
+  const label = last ? m.host_final_show_results() : m.host_final_reveal_next();
   const pending = phase.entries.filter((entry) => entry.verdict === null).length;
   if (pending > 0) {
-    const noun = pending === 1 ? 'ответ' : 'ответа';
-    return { visible, enabled: false, label, reason: `Сначала проверьте ответы: осталось ${pending} ${pending > 4 ? 'ответов' : noun}.` };
+    return { visible, enabled: false, label, reason: m.host_final_pending({ count: pending }) };
   }
   return { visible, enabled: true, label, reason: null };
 }

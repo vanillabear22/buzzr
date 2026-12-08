@@ -5,7 +5,7 @@ import { PlayerList } from '@/features/lobby/PlayerList';
 import { RoomPack } from '@/features/packs/RoomPack';
 import { PackHistory } from '@/features/packs/PackHistory';
 import { QrCode } from '@/features/qr/QrCode';
-import { plural } from '@/lib/format';
+import { m } from '@/i18n';
 import { call } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
@@ -17,7 +17,7 @@ interface HostLobbyProps {
   view: HostView;
   hostToken: string;
   /** Выполняет вызов и показывает ошибку экрана. */
-  run: (action: () => Promise<unknown>) => Promise<void>;
+  run: (action: () => Promise<unknown>) => Promise<unknown>;
 }
 
 /** Лобби по шагам: пакет, игроки с приглашением, запуск игры. */
@@ -30,15 +30,15 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
   const connected = useGameStore((s) => s.connected);
   const canStart = view.pack !== null && view.players.length > 0;
   const startHint = !connected
-    ? 'Нет соединения с сервером.'
+    ? m.host_lobby_hint_offline()
     : !hostReady
-      ? 'Подключаемся к комнате…'
+      ? m.host_lobby_hint_connecting()
       : uploading
-        ? 'Дождитесь окончания загрузки пакета.'
+        ? m.host_lobby_hint_uploading()
         : !view.pack
-          ? 'Сначала загрузите пакет.'
+          ? m.host_lobby_hint_no_pack()
           : view.players.length === 0
-            ? 'Нужен хотя бы один игрок.'
+            ? m.host_lobby_hint_no_players()
             : null;
 
   const onAddress = (event: ChangeEvent<HTMLSelectElement>) =>
@@ -48,10 +48,10 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
     <div className="grid gap-4">
       <Card className="min-w-0 gap-4">
         <CardHeader>
-          <CardTitle className="text-base">1. Пакет вопросов</CardTitle>
+          <CardTitle className="text-base">{m.host_lobby_pack_title()}</CardTitle>
         </CardHeader>
         <CardContent>
-          {!view.pack && <p className="mb-4 text-sm text-muted-foreground">Выберите файл .siq для этой игры.</p>}
+          {!view.pack && <p className="mb-4 text-sm text-muted-foreground">{m.host_lobby_pack_pick()}</p>}
           <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
         </CardContent>
       </Card>
@@ -60,10 +60,10 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
       <Card className="gap-4">
         <CardHeader>
           <CardTitle className="text-base">
-            2. Игроки · {view.players.length}
+            {m.host_lobby_players_title({ count: view.players.length })}
             {view.spectators.length > 0 && (
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                {view.spectators.length} {plural(view.spectators.length, ['зритель', 'зрителя', 'зрителей'])}
+                {m.host_spectators({ count: view.spectators.length })}
               </span>
             )}
           </CardTitle>
@@ -77,8 +77,8 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Исключить игрока ${player.name}`}
-                  title={`Исключить игрока ${player.name}`}
+                  aria-label={m.host_lobby_kick({ name: player.name })}
+                  title={m.host_lobby_kick({ name: player.name })}
                   disabled={!connected || !hostReady}
                   onClick={() => void run(() => call('host:removePlayer', { playerId: player.id }))}
                 >
@@ -87,11 +87,11 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
               )}
             />
           </div>
-          <section aria-label="Приглашение игроков" className="flex min-w-0 flex-col gap-3 md:border-l md:border-border md:pl-6">
+          <section aria-label={m.host_lobby_invite()} className="flex min-w-0 flex-col gap-3 md:border-l md:border-border md:pl-6">
             <div>
-              <p className="text-xs text-muted-foreground">Код комнаты</p>
+              <p className="text-xs text-muted-foreground">{m.host_lobby_room_code()}</p>
               <p
-                aria-label={`Код комнаты ${view.code.split('').join(' ')}`}
+                aria-label={m.host_lobby_room_code_aria({ code: view.code.split('').join(' ') })}
                 className="font-mono text-4xl font-semibold tracking-[0.2em] text-foreground"
               >
                 {view.code}
@@ -100,13 +100,13 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
             {addresses ? (
               <>
                 <div>
-                  <p className="text-xs text-muted-foreground">Ссылка для входа</p>
+                  <p className="text-xs text-muted-foreground">{m.host_lobby_join_link()}</p>
                   <p className="font-mono text-base break-all text-foreground">{addresses.joinUrl}</p>
                 </div>
-                <QrCode value={addresses.joinUrl} label={`QR-код для входа игроков: ${addresses.joinUrl}`} className="max-w-56" />
+                <QrCode value={addresses.joinUrl} label={m.host_lobby_qr({ url: addresses.joinUrl })} className="max-w-56" />
                 {addresses.addresses.length > 1 && (
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="address">Адрес в сети</Label>
+                    <Label htmlFor="address">{m.host_lobby_address()}</Label>
                     <select
                       id="address"
                       value={addresses.selected}
@@ -119,12 +119,12 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
                         </option>
                       ))}
                     </select>
-                    <p className="text-xs text-muted-foreground">Если телефон не открывает ссылку, выберите другой адрес.</p>
+                    <p className="text-xs text-muted-foreground">{m.host_lobby_address_hint()}</p>
                   </div>
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Ищем адрес в сети…</p>
+              <p className="text-sm text-muted-foreground">{m.host_lobby_address_searching()}</p>
             )}
           </section>
         </CardContent>
@@ -138,7 +138,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
           aria-describedby={startHint ? 'start-hint' : undefined}
           onClick={() => void start.run({ type: 'start' })}
         >
-          Начать игру
+          {m.host_lobby_start()}
         </Button>
         {startHint && (
           <p id="start-hint" className="text-sm text-muted-foreground">

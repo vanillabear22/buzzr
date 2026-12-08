@@ -1,14 +1,17 @@
+import { m } from '@/i18n';
 import type { PlayerPublic, PlayerStats } from '../../../shared/game/index.ts';
+import { formatScore } from '@/lib/format';
 import { playerBg } from '@/lib/player-colors';
-import { cn } from '@/lib/utils';
 import { sortStandings } from '@/lib/ranking';
-import { formatScore, podium } from './standings.ts';
+import { cn } from '@/lib/utils';
+import { PlayerDot } from '@/ui/player-dot';
+import { podium } from './standings.ts';
 
 function StatsLine({ stats, className }: { stats: PlayerStats | undefined; className?: string }) {
   if (!stats) return null;
   return (
     <span className={className}>
-      верно {stats.correct} · неверно {stats.wrong}
+      {m.game_final_stats({ correct: stats.correct, wrong: stats.wrong })}
     </span>
   );
 }
@@ -18,10 +21,10 @@ export function FinalStandings({ players, stats }: { players: readonly PlayerPub
   const { winners, rest } = podium(sortStandings(players));
   return (
     <section className="m-auto flex w-full max-w-7xl flex-col items-center gap-6 lg:gap-10">
-      <h1 className="text-center font-title text-3xl font-black lg:text-5xl">Игра окончена</h1>
+      <h1 className="text-center font-title text-3xl font-black lg:text-5xl">{m.game_final_over()}</h1>
 
       <ul
-        aria-label={winners.length > 1 ? 'Победители' : 'Победитель'}
+        aria-label={winners.length > 1 ? m.game_winners() : m.game_winner()}
         className="flex w-full flex-wrap justify-center gap-4 lg:gap-6"
       >
         {winners.map(({ player }) => (
@@ -32,7 +35,7 @@ export function FinalStandings({ players, stats }: { players: readonly PlayerPub
               playerBg(player.color),
             )}
           >
-            <span className="text-2xl font-semibold lg:text-3xl">{winners.length > 1 ? 'Победители · 1 место' : 'Победитель'}</span>
+            <span className="text-2xl font-semibold lg:text-3xl">{winners.length > 1 ? m.game_winners_first() : m.game_winner()}</span>
             <span className="max-w-full text-[clamp(2.5rem,6vw,6.5rem)] leading-none font-black text-balance wrap-anywhere">{player.name}</span>
             <span className="font-title text-[clamp(2.5rem,5vw,5.5rem)] leading-none font-black tabular-nums">{formatScore(player.score)}</span>
             <StatsLine stats={stats[player.id]} className="text-xl font-medium lg:text-2xl" />
@@ -45,7 +48,7 @@ export function FinalStandings({ players, stats }: { players: readonly PlayerPub
           {rest.map(({ player, rank }) => (
             <li key={player.id} className="flex min-w-0 items-center gap-4 rounded-2xl bg-stage px-5 py-3 lg:gap-6 lg:px-7 lg:py-4">
               <span className="w-10 shrink-0 font-title text-2xl font-black text-haze tabular-nums lg:text-4xl">{rank}</span>
-              <span aria-hidden="true" className={cn('h-10 w-2 shrink-0 rounded-full', playerBg(player.color))} />
+              <PlayerDot decorative color={player.color} className="size-auto h-10 w-2" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-2xl leading-tight font-bold wrap-anywhere lg:text-3xl">{player.name}</span>
                 <StatsLine stats={stats[player.id]} className="text-base text-haze lg:text-lg" />

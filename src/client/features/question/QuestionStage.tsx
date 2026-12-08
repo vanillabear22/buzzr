@@ -1,3 +1,4 @@
+import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ export function SoundButton({ onEnable }: { onEnable: () => void }) {
       className="z-30 flex items-center gap-3 self-center rounded-2xl bg-paper px-6 py-4 text-xl font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
     >
       <Volume2 className="size-8" aria-hidden="true" />
-      Включить звук
+      {m.game_sound_enable()}
     </button>
   );
 }
@@ -121,7 +122,7 @@ export function QuestionStage(props: QuestionStageProps) {
             className="my-auto flex flex-col items-center gap-6 text-center"
           >
             {props.result}
-            <p className="text-3xl text-haze">Правильный ответ</p>
+            <p className="text-3xl text-haze">{m.game_correct_answer()}</p>
             {answers.map((answer, i) => (
               <p key={i} className="max-w-6xl text-4xl leading-tight font-black text-balance wrap-anywhere md:text-7xl">
                 {answer}
