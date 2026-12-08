@@ -10,7 +10,9 @@ import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
 
 /** Пульт игры: всё, что после лобби. Только отображает view и отправляет намерения. */
-export function HostGame({ view }: { view: HostView }) {
+export function HostGame({ view, renderControls }: { view: HostView; renderControls: (
+  view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean
+) => React.ReactNode }) {
   const { run, busy, error } = useHostIntent();
   useHostHotkeys(view, run);
   const { phase } = view;
@@ -49,6 +51,7 @@ export function HostGame({ view }: { view: HostView }) {
           )}
           {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
           {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
+          {renderControls(view, run, busy)}
           <ActionBar phase={phase} busy={busy} run={run} />
         </div>
         <ScorePanel players={view.players} chooserId={chooserId} answeringId={answeringId} busy={busy} run={run} />

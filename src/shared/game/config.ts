@@ -21,5 +21,7 @@ export const STAKE_TURN_MS = 30000;
 export const FINAL_REMOVE_MS = 30000;
 export const FINAL_STAKE_MS = 30000;
 export const FINAL_ANSWER_MS = 60000;
+/** Максимальная длина текстового ответа игрока в финале. */
+export const FINAL_ANSWER_MAX_LENGTH = 200;
 /** Глубина истории для undo. */
 export const UNDO_HISTORY_DEPTH = 50;

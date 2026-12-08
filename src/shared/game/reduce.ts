@@ -1,4 +1,6 @@
 import type { Action } from './actions.ts';
+import { enterFinal, playFinal } from './final.ts';
+import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Round } from '../pack/index.ts';
 import {
   BUZZ_TIMEOUT_MS,
@@ -12,7 +14,8 @@ import {
 import type { RuleError } from './errors.ts';
 import type { Game, Phase, PlayerStats, Snapshot, State, Step } from './state.ts';
 
-export type ReduceResult = { ok: true; state: State } | { ok: false; error: RuleError };
+import type { ReduceResult } from './result.ts';
+export type { ReduceResult } from './result.ts';
 
 function fail(code: RuleError['code'], message: string): ReduceResult {
   return { ok: false, error: { code, message } };
@@ -48,6 +51,20 @@ export function uniqueName(name: string, taken: readonly string[]): string {
 const NOT_IN_LOBBY = 'Это действие доступно только в лобби.';
 
 export function reduce(state: State, action: Action): ReduceResult {
+  if (state.phase.kind === 'final' && state.game) {
+    switch (action.type) {
+      case 'next':
+      case 'finalJudge':
+      case 'removeTheme':
+        return playFinal(state, state.phase, pushHistory(state, state.game), action);
+      case 'timeout':
+      case 'finalStake':
+      case 'finalAnswer':
+        return playFinal(state, state.phase, state.game, action);
+      case 'skipRound':
+        return ok(withHistory(state, state.game, { kind: 'finished' }));
+    }
+  }
   switch (action.type) {
     case 'playerJoin': {
       if (state.players.length >= MAX_PLAYERS) return fail('room_full', 'В комнате уже максимум игроков.');
@@ -108,7 +125,7 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'startGame':
       return startGame(state, action);
     case 'next':
-      return next(state);
+      return next(state, action.at);
     case 'pick':
       return pick(state, action);
     case 'openButtons': {
@@ -121,13 +138,15 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'buzz':
       return buzz(state, action);
     case 'timeout':
+      if (state.phase.kind === 'question' && state.phase.step.kind === 'stake' && state.game)
+        return playSpecial(state, state.phase, state.game, action);
       return timeout(state, action);
     case 'judge':
       return judge(state, action);
     case 'reveal': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
-      if (q.phase.step.kind === 'reveal') return fail('wrong_phase', WRONG_PHASE);
+      if (!['reading', 'open', 'answering'].includes(q.phase.step.kind)) return fail('wrong_phase', WRONG_PHASE);
       return ok(withHistory(state, q.game, { ...q.phase, step: { kind: 'reveal' } }));
     }
     case 'adjustScore': {
@@ -145,10 +164,30 @@ export function reduce(state: State, action: Action): ReduceResult {
       const game = state.game;
       if (!game || state.phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
       if (state.phase.kind === 'finished') return fail('wrong_phase', WRONG_PHASE);
-      return ok(advanceRound(state, pushHistory(state, game)));
+      return ok(advanceRound(state, pushHistory(state, game), action.at));
     }
     case 'undo':
       return undo(state, action.at);
+
+    case 'giveSecret':
+    case 'choosePrice':
+    case 'stake':
+      if (state.phase.kind === 'question' && state.game)
+        return playSpecial(state, state.phase, pushHistory(state, state.game), action);
+      return fail('wrong_phase', WRONG_PHASE);
+    case 'removeTheme':
+    case 'finalStake':
+    case 'finalAnswer':
+    case 'finalJudge':
+      return fail('wrong_phase', WRONG_PHASE);
+    case 'resetToLobby':
+      if (state.phase.kind !== 'finished') return fail('wrong_phase', WRONG_PHASE);
+      return ok({
+        ...state,
+        phase: { kind: 'lobby' },
+        game: null,
+        players: state.players.map((player) => ({ ...player, score: 0 })),
+      });
   }
 }
 
@@ -247,13 +286,18 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
 }
 
 /** Переход к следующему играбельному раунду (заставка) или к итогам. */
-function advanceRound(state: State, game: Game): State {
-  const index = nextPlayableRound(game.pack, game.roundIndex);
-  if (index < 0) return { ...state, phase: { kind: 'finished' }, game };
-  return { ...state, phase: { kind: 'roundIntro' }, game: { ...game, roundIndex: index, played: [] } };
+function advanceRound(state: State, game: Game, at: number): State {
+  for (let index = game.roundIndex + 1; index < game.pack.rounds.length; index++) {
+    const round = game.pack.rounds[index];
+    if (!round || !round.themes.some(theme => theme.questions.length)) continue;
+    const phase: Phase = round.kind === 'final' ? enterFinal(round, state.players, at) : { kind: 'roundIntro' };
+    if (phase.kind === 'finished') continue;
+    return { ...state, phase, game: { ...game, roundIndex: index, played: [] } };
+  }
+  return { ...state, phase: { kind: 'finished' }, game };
 }
 
-function next(state: State): ReduceResult {
+function next(state: State, at: number): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
   if (phase.kind === 'roundIntro') return ok(withHistory(state, game, { kind: 'board' }));
@@ -262,7 +306,7 @@ function next(state: State): ReduceResult {
   const round = game.pack.rounds[game.roundIndex];
   const updated: Game = { ...game, played, history: pushHistory(state, game).history };
   if (round && played.length < totalQuestions(round)) return ok({ ...state, phase: { kind: 'board' }, game: updated });
-  return ok(advanceRound(state, updated));
+  return ok(advanceRound(state, updated, at));
 }
 
 function pick(state: State, action: PickAction): ReduceResult {
@@ -277,13 +321,19 @@ function pick(state: State, action: PickAction): ReduceResult {
   if (game.played.includes(cellKey(action.themeIndex, action.questionIndex))) {
     return fail('question_played', 'Этот вопрос уже сыгран.');
   }
+  const solo = question.type === 'noRisk' && game.chooserId !== null
+    ? { playerId: game.chooserId, win: 2 * question.price, lose: 0 }
+    : null;
   return ok(
     withHistory(state, game, {
       kind: 'question',
       themeIndex: action.themeIndex,
       questionIndex: action.questionIndex,
       excluded: [],
-      step: { kind: 'reading', falseStarts: {} },
+      solo,
+      step: solo
+        ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
+        : initialStep(state, question, game.chooserId ?? '', action.at),
     }),
   );
 }
@@ -293,6 +343,7 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
   if (phase.kind !== 'question') return fail('wrong_phase', WRONG_PHASE);
   const { playerId, at } = action;
   if (!state.players.some((player) => player.id === playerId)) return fail('player_not_found', 'Игрок не найден.');
+  if (phase.solo) return fail('cannot_buzz', 'На этот вопрос отвечает один игрок.');
   const { step } = phase;
   switch (step.kind) {
     case 'reading': {
@@ -320,7 +371,11 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
       const buzzes = [...step.buzzes, { playerId, at }];
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
     }
+    // TODO(stage4-reducer): нажатия в спецшагах не принимаются
     case 'reveal':
+    case 'secretGive':
+    case 'secretPrice':
+    case 'stake':
       return fail('wrong_phase', WRONG_PHASE);
   }
 }
@@ -350,7 +405,7 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   if (phase.step.kind !== 'answering') return fail('wrong_phase', WRONG_PHASE);
   const who = phase.step.playerId;
   const price = questionPrice(game, phase);
-  const delta = action.correct ? price : -price;
+  const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price);
   const players = state.players.map((player) => (player.id === who ? { ...player, score: player.score + delta } : player));
   const prev = game.stats[who] ?? { correct: 0, wrong: 0 };
   const stats = {
@@ -361,6 +416,7 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   if (action.correct) {
     return ok({ ...state, players, phase: { ...phase, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
   }
+  if (phase.solo) return ok({ ...state, players, phase: { ...phase, step: { kind: 'reveal' } }, game: base });
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
   const step: Step = everyoneOut
@@ -374,7 +430,7 @@ function undo(state: State, at: number): ReduceResult {
   if (!game || state.phase.kind === 'lobby') return fail('not_playing', NOT_PLAYING);
   const snapshot = game.history[game.history.length - 1];
   if (!snapshot) return fail('nothing_to_undo', 'Нечего отменять.');
-  let { phase } = snapshot;
+  let phase = restartTurn(snapshot.phase, at);
   if (phase.kind === 'question' && phase.step.kind === 'open') {
     // иначе таймер сработал бы сразу: окно и тайм-аут считаются от новой точки отсчёта
     phase = { ...phase, step: { ...phase.step, openedAt: at, buzzes: [], falseStarts: {} } };
@@ -410,8 +466,15 @@ function isKnownId(state: State, id: string): boolean {
  * После перезапуска сервера таймеры потеряны, а все игроки отключены: открытые кнопки и таймер ответа
  * отсчитываются заново от `at`, иначе тайм-аут сработал бы мгновенно. Иначе возвращает тот же state.
  */
+function restartTurn(phase: Phase, at: number): Phase {
+  if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
+  if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
+  return phase;
+}
+
 export function resumeAfterRestart(state: State, at: number): State {
-  const { phase } = state;
+  const phase = restartTurn(state.phase, at);
+  if (phase !== state.phase) return { ...state, phase };
   if (phase.kind !== 'question') return state;
   const { step } = phase;
   if (step.kind === 'open') return { ...state, phase: { ...phase, step: { ...step, openedAt: at, buzzes: [], falseStarts: {} } } };

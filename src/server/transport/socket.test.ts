@@ -90,6 +90,76 @@ function once<E extends keyof ServerToClientEvents>(socket: ClientSocket, event:
 }
 
 describe('socket transport', () => {
+  it('два игрока с телефонов проходят финал и снова оказываются в лобби', async () => {
+    const host = await client();
+    const screen = await client();
+    const first = await client();
+    const second = await client();
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = created.data['code'];
+    await call(screen, 'screen:join', { code });
+    const joined = await Promise.all([call(first, 'player:join', { code, name: 'Аня' }), call(second, 'player:join', { code, name: 'Вера' })]);
+    const ids = joined.map(ack => {
+      if (!ack.ok) throw new Error('join failed');
+      return ack.data['playerId'];
+    });
+    const hostAction = async (payload: unknown) => expect(await call(host, 'host:action', payload)).toMatchObject({ ok: true });
+    await call(host, 'host:selectPack', { packId: 'p1' });
+    await hostAction({ type: 'start' });
+    for (const playerId of ids) await hostAction({ type: 'adjustScore', playerId, score: 100 });
+    await hostAction({ type: 'skipRound' });
+    const stake = { type: 'finalStake', amount: 25 };
+    expect(await call(screen, 'player:action', stake)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(first, 'player:action', { ...stake, playerId: ids[1] })).toMatchObject({ ok: true });
+    expect(rooms.screenView(code as string).phase).toMatchObject({ submitted: { stakes: [ids[0]] } });
+    expect(await call(second, 'player:action', stake)).toMatchObject({ ok: true });
+    expect(await call(first, 'player:action', { type: 'finalAnswer', text: 'Один' })).toMatchObject({ ok: true });
+    expect(await call(second, 'player:action', { type: 'finalAnswer', text: 'Два' })).toMatchObject({ ok: true });
+    for (const playerId of ids) await hostAction({ type: 'finalJudge', playerId, correct: true });
+    for (let i = 0; i <= ids.length; i++) await hostAction({ type: 'next' });
+    expect(rooms.screenView(code as string).players.map(p => p.score)).toEqual([125, 125]);
+    await hostAction({ type: 'playAgain' });
+    expect(rooms.hostView(code as string).phase.kind).toBe('lobby');
+  });
+  it('передача кота проверяет ход по подключённому игроку, ведущий может выбрать цену за получателя', async () => {
+    const original = packs.get;
+    const library = vi.spyOn(packs, 'get').mockImplementation(async id => {
+      const entry = await original(id);
+      const q = entry?.pack.rounds[0]?.themes[0]?.questions[0];
+      if (q) Object.assign(q, { type: 'secret', priceRange: { min: 10, max: 30, step: 10 } });
+      return entry;
+    });
+    try {
+      const host = await client();
+      const created = await call(host, 'room:create', {});
+      if (!created.ok) throw new Error('create failed');
+      const code = String(created.data['code']);
+      const players = new Map<string, ClientSocket>();
+      for (const name of ['Аня', 'Вера']) {
+        const phone = await client();
+        const ack = await call(phone, 'player:join', { code, name });
+        if (!ack.ok) throw new Error('join failed');
+        players.set(String(ack.data['playerId']), phone);
+      }
+      await call(host, 'host:selectPack', { packId: 'p1' });
+      await call(host, 'host:action', { type: 'start' });
+      await call(host, 'host:action', { type: 'next' });
+      await call(host, 'host:action', { type: 'pick', themeIndex: 0, questionIndex: 0 });
+      const phase = rooms.hostView(code).phase;
+      if (phase.kind !== 'question' || !phase.chooserId) throw new Error('expected question');
+      const chooser = players.get(phase.chooserId);
+      const recipient = [...players].find(([id]) => id !== phase.chooserId);
+      if (!chooser || !recipient) throw new Error('expected two players');
+      const [targetId, other] = recipient;
+      const give = { type: 'giveSecret', targetId, by: phase.chooserId };
+      expect(await call(other, 'player:action', give)).toMatchObject({ ok: false, error: { code: 'not_your_turn' } });
+      expect(await call(chooser, 'player:action', give)).toMatchObject({ ok: true });
+      expect(await call(host, 'host:action', { type: 'choosePrice', price: 20 })).toMatchObject({ ok: true });
+      expect(rooms.screenView(code).phase).toMatchObject({ solo: { playerId: targetId, win: 20 } });
+    } finally { library.mockRestore(); }
+  });
+
   it('хост → игрок → обрыв → resume', async () => {
     const host = await client();
     const hostView = once(host, 'view:host');

@@ -7,6 +7,7 @@ import { TimerBar } from '@/features/buzzer/TimerBar';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerBg } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
+import { StageActions } from './StageActions.tsx';
 
 type Phase<K extends PlayerPhaseView['kind']> = Extract<PlayerPhaseView, { kind: K }>;
 
@@ -25,6 +26,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
             {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
             {phase.kind === 'board' && <BoardBody phase={phase} chooser={nameOf(phase.chooserId)} />}
+            {phase.kind === 'final' && <StageActions key={phase.step.kind} phase={phase} players={players} />}
             {phase.kind === 'finished' && <FinishedBody view={view} />}
           </div>
         </>
@@ -97,9 +99,17 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
       </div>
       {revealed ? (
         <section className="flex flex-1 flex-col items-center justify-center gap-2 text-center" role="status">
-          <p className="text-sm font-medium">Правильный ответ</p>
-          <p className="text-4xl leading-tight font-black break-words">{phase.answers?.join(', ')}</p>
+          <p className="text-sm font-medium">{phase.questionType === 'secretNoQuestion' ? 'Кот без вопроса' : 'Правильный ответ'}</p>
+          <p className="text-4xl leading-tight font-black break-words">
+            {phase.questionType === 'secretNoQuestion' && phase.solo ? `${nameOf(phase.solo.playerId)} +${phase.solo.win}` : phase.answers?.join(', ')}
+          </p>
         </section>
+      ) : ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) ? (
+        <StageActions phase={phase} players={view.players} />
+      ) : phase.solo ? (
+        <p className="my-auto text-center text-4xl font-black" role="status">
+          {phase.solo.playerId === view.me.id ? 'Отвечайте!' : `Отвечает ${nameOf(phase.solo.playerId)}`}
+        </p>
       ) : (
         <BuzzButton state={phase.button} hint={answerer} countdown={countdown} />
       )}

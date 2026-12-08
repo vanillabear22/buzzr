@@ -53,6 +53,12 @@ export function ActionBar({ phase, busy, run }: ActionBarProps) {
         Начать раунд
       </IntentButton>
     );
+  } else if (phase.kind === 'finished') {
+    content = (
+      <Button type="button" size="lg" disabled={busy} onClick={() => void run({ type: 'playAgain' })}>
+        Сыграть ещё
+      </Button>
+    );
   } else if (phase.kind === 'board') {
     content = <p className="text-sm text-muted-foreground">Игрок выбирает вопрос на телефоне, или выберите за него на табло.</p>;
   } else if (phase.kind === 'question') {

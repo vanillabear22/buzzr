@@ -86,7 +86,8 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
 
   if (press.code === 'Space') {
     if (phase === 'roundIntro') return { type: 'next' };
-    if (phase === 'question') return step === 'reveal' ? { type: 'next' } : { type: 'reveal' };
+    if (phase === 'question' && step === 'reveal') return { type: 'next' };
+    if (phase === 'question' && (step === 'open' || step === 'reading' || step === 'answering')) return { type: 'reveal' };
     return null;
   }
   if (press.code === 'Enter' || press.code === 'NumpadEnter') {

@@ -453,6 +453,21 @@ describe('RoomService', () => {
       expect(env.rooms.hostView(code).phase.kind).toBe('lobby');
     });
 
+    it('playAgain возвращает устройства в лобби и запускает тот же пакет повторно', async () => {
+      const { rooms, code, ids } = await inGame();
+      const previous = rooms.hostView(code);
+      await rooms.hostAction(code, { type: 'skipRound' });
+      await rooms.hostAction(code, { type: 'skipRound' });
+      await rooms.hostAction(code, { type: 'playAgain' });
+      expect(rooms.hostView(code)).toMatchObject({
+        phase: { kind: 'lobby' }, pack: previous.pack, players: previous.players, canUndo: false,
+      });
+      expect(rooms.screenView(code).phase.kind).toBe('lobby');
+      for (const id of ids) expect(rooms.playerView(code, id).phase.kind).toBe('lobby');
+      await rooms.hostAction(code, { type: 'start' });
+      expect(rooms.hostView(code).phase.kind).toBe('roundIntro');
+    });
+
     it('deletePack: завершённая игра не блокирует удаление', async () => {
       const env = await inGame();
       await env.rooms.hostAction(env.code, { type: 'skipRound' });

@@ -1,5 +1,7 @@
 import type { SpectatorView } from '../../../shared/game/index.ts';
 import { ScoreList } from '@/features/buzzer/ScoreStrip';
+import { FinalStatus } from '@/features/bids/FinalStatus';
+import { specialStatus } from '@/features/bids/status';
 
 function statusOf(view: SpectatorView): string {
   const { phase, players } = view;
@@ -13,7 +15,9 @@ function statusOf(view: SpectatorView): string {
       return chooser ? `${phase.round.name}. Выбирает ${chooser}` : `${phase.round.name}. Выбирают вопрос`;
     }
     case 'question':
-      return `${phase.round.name}. ${phase.themeName} за ${phase.price}`;
+      return specialStatus(phase, players) || `${phase.round.name}. ${phase.themeName} за ${phase.price}`;
+    case 'final':
+      return `${phase.round.name}. Финал`;
     case 'finished':
       return 'Игра окончена.';
   }
@@ -29,6 +33,9 @@ export function SpectatorGame({ view }: { view: SpectatorView }) {
           {statusOf(view)}
         </h1>
       </header>
+      {view.phase.kind === 'final' && <><FinalStatus phase={view.phase} players={view.players} />
+        {view.phase.content.map((item, i) => <p key={i}>{item.text}</p>)}
+        {view.phase.answers && <p>Правильный ответ: {view.phase.answers.join(', ')}</p>}</>}
       <ScoreList players={view.players} />
     </main>
   );

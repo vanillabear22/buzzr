@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { HostGame } from '@/features/host/HostGame';
+import { renderStageControls } from './StageControls.tsx';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { describeError } from '@/lib/ack';
 import { useHostSession } from '@/lib/hooks/use-host-session';
@@ -82,7 +83,7 @@ export function HostScreen() {
         {session.status !== 'ready' || !view ? (
           session.status === 'connecting' && <p className="text-sm text-muted-foreground">Создаём комнату…</p>
         ) : inGame ? (
-          <HostGame view={view} />
+          <HostGame view={view} renderControls={renderStageControls} />
         ) : (
           <HostLobby view={view} hostToken={session.session.hostToken} run={run} />
         )}

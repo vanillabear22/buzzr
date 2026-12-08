@@ -20,6 +20,7 @@ import {
   type State,
 } from '../../shared/game/index.ts';
 import { AppError, type Address, type HostAddresses, type HostIntent, type PackSummary } from '../../shared/protocol/index.ts';
+import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { Broadcaster, HostAuth, PackLibrary, RoomSave, SaveStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player' | 'spectator';
@@ -244,8 +245,21 @@ export class RoomService implements HostAuth {
       case 'pick':
         this.dispatch(room, { type: 'pick', at, themeIndex: intent.themeIndex, questionIndex: intent.questionIndex });
         return;
+      case 'playAgain':
+        this.dispatch(room, { type: 'resetToLobby', at });
+        return;
       default:
         this.dispatch(room, { ...intent, at });
+    }
+  }
+
+  playerAction(code: RoomCode, playerId: string, intent: PlayerIntent): void {
+    const room = this.requireRoom(code);
+    const at = this.deps.now();
+    if (intent.type === 'finalStake' || intent.type === 'finalAnswer') {
+      this.dispatch(room, { ...intent, playerId, at });
+    } else {
+      this.dispatch(room, { ...intent, by: playerId, at });
     }
   }
 

@@ -4,7 +4,41 @@ import { BUZZ_TIMEOUT_MS, BUZZ_WINDOW_MS, FALSE_START_PENALTY_MS, UNDO_HISTORY_D
 import { reduce, resumeAfterRestart } from './reduce.ts';
 import { createLobby, State } from './state.ts';
 import { nextDeadline } from './timers.ts';
-import { inQuestion, lobbyWith, must, opened, run, samplePack, started } from './testing.ts';
+import { inQuestion, lobbyWith, must, opened, question, run, samplePack, started } from './testing.ts';
+
+describe('вопрос без риска', () => {
+  const pack = {
+    ...samplePack(),
+    rounds: [{ name: 'Раунд', kind: 'standard' as const, themes: [{ name: 'Тема', questions: [question(200, 'Q', { type: 'noRisk' })] }] }],
+  };
+  it.each([true, false])('выбравший отвечает без кнопок, вердикт %s завершает вопрос', (correct) => {
+    const answering = run(lobbyWith(2),
+      { type: 'startGame', at: 0, pack, random: 0.9 },
+      { type: 'next', at: 1 },
+      { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0, playerId: 'p2' },
+    );
+    expect(answering.phase).toMatchObject({ step: { kind: 'answering', playerId: 'p2' }, solo: { win: 400, lose: 0 } });
+    expect(code(answering, { type: 'buzz', playerId: 'p1', at: 3 })).toBe('cannot_buzz');
+    const judged = run(answering, { type: 'judge', at: 4, correct });
+    expect(judged.phase).toMatchObject({ step: { kind: 'reveal' } });
+    expect(score(judged, 'p2')).toBe(correct ? 400 : 0);
+    expect(judged.game?.stats.p2).toEqual({ correct: Number(correct), wrong: Number(!correct) });
+    const restored = run(judged, { type: 'undo', at: 5 });
+    expect(score(restored, 'p2')).toBe(0);
+    expect(restored.phase).toMatchObject({ step: { kind: 'answering', playerId: 'p2' } });
+  });
+});
+
+it('Сыграть ещё доступно только из итогов и сохраняет состав и пакет', () => {
+  const lobby = lobbyWith(2);
+  const reset = { type: 'resetToLobby' as const, at: 5 };
+  expect(code(lobby, reset)).toBe('wrong_phase');
+  const active = run(lobby, { type: 'startGame', at: 0, pack: samplePack(), random: 0 });
+  expect(code(active, reset)).toBe('wrong_phase');
+  const finished = run(active, { type: 'adjustScore', playerId: 'p1', score: 300, at: 1 },
+    { type: 'skipRound', at: 2 }, { type: 'skipRound', at: 3 });
+  expect(run(finished, reset)).toEqual(lobby);
+});
 
 function code(state: State, action: Action): string {
   const result = reduce(state, action);
@@ -81,6 +115,7 @@ describe('next / pick', () => {
       themeIndex: 0,
       questionIndex: 1,
       excluded: [],
+      solo: null,
       step: { kind: 'reading', falseStarts: {} },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
@@ -397,6 +432,12 @@ describe('undo', () => {
 });
 
 describe('сериализация', () => {
+  it('читает сохранения до появления solo, включая вопросы в истории отмены', () => {
+    const state = opened();
+    const legacy = JSON.stringify(state, (key, value: unknown) => key === 'solo' ? undefined : value);
+    expect(State.parse(JSON.parse(legacy))).toEqual(state);
+  });
+
   it('State переживает JSON-круг и валидируется схемой в игре', () => {
     const state = run(opened(), { type: 'buzz', at: 1100, playerId: 'p1' });
     expect(State.parse(JSON.parse(JSON.stringify(state)))).toEqual(state);

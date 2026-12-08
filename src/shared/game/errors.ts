@@ -26,6 +26,16 @@ export const RULE_ERROR_CODES = [
   'no_pack',
   'no_players',
   'nothing_to_undo',
+  /** Недопустимая цель передачи вопроса (себе при `exceptCurrent`, несуществующий игрок). */
+  'invalid_target',
+  /** Цена не из списка допустимых. */
+  'invalid_price',
+  /** Недопустимая ставка аукциона (меньше минимума, больше счёта, пас на первой ставке). */
+  'invalid_bid',
+  /** Недопустимая ставка финала (вне 1…счёт). */
+  'invalid_stake',
+  /** Игрок не участвует в финале. */
+  'not_participant',
 ] as const;
 export const RuleErrorCode = z.enum(RULE_ERROR_CODES);
 export type RuleErrorCode = z.infer<typeof RuleErrorCode>;

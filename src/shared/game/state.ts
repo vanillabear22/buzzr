@@ -61,8 +61,54 @@ export const Step = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('answering'), playerId: ParticipantId, startedAt: z.number(), buzzes: z.array(Buzz) }),
   /** Показ ответа. */
   z.object({ kind: z.literal('reveal') }),
+  /** Выбирающий отдаёт вопрос (`secret*`). */
+  z.object({ kind: z.literal('secretGive') }),
+  /** Получивший вопрос выбирает цену. */
+  z.object({ kind: z.literal('secretPrice'), playerId: ParticipantId }),
+  /** Аукцион: `order` — порядок хода, `bid` — текущая ставка, `passed` — спасовавшие. */
+  z.object({
+    kind: z.literal('stake'),
+    order: z.array(ParticipantId),
+    /** Чей ход ставить. */
+    turnId: ParticipantId,
+    turnStartedAt: z.number(),
+    bid: z.object({ playerId: ParticipantId, amount: z.int().nonnegative(), allIn: z.boolean() }).nullable(),
+    passed: z.array(ParticipantId),
+  }),
 ]);
 export type Step = z.infer<typeof Step>;
+
+/** Шаг финала. */
+export const FinalStep = z.discriminatedUnion('kind', [
+  /** Вычёркивание темы: `turnId` — чей ход, `startedAt` — начало хода (для таймера). */
+  z.object({ kind: z.literal('remove'), turnId: ParticipantId, startedAt: z.number() }),
+  z.object({ kind: z.literal('stake'), startedAt: z.number() }),
+  z.object({ kind: z.literal('answer'), startedAt: z.number() }),
+  z.object({ kind: z.literal('judge') }),
+  z.object({ kind: z.literal('reveal') }),
+]);
+export type FinalStep = z.infer<typeof FinalStep>;
+
+/** Фаза финала: участвуют игроки со счётом > 0. */
+export const FinalPhase = z.object({
+  kind: z.literal('final'),
+  participants: z.array(ParticipantId),
+  /** Индексы вычеркнутых тем. */
+  removed: z.array(z.int().nonnegative()),
+  /** Оставшаяся тема; `null`, пока идёт вычёркивание. */
+  themeIndex: z.int().nonnegative().nullable(),
+  /** Счёт при входе в финал задаёт предел ставки для участника. */
+  stakeLimits: z.record(ParticipantId, z.int().positive()).default({}),
+  stakes: z.record(ParticipantId, z.int()),
+  answers: z.record(ParticipantId, z.string()),
+  verdicts: z.record(ParticipantId, z.boolean()),
+  /** Порядок раскрытия (по возрастанию счёта). */
+  revealOrder: z.array(ParticipantId),
+  /** Сколько участников из `revealOrder` уже раскрыто. */
+  revealed: z.int().nonnegative(),
+  step: FinalStep,
+});
+export type FinalPhase = z.infer<typeof FinalPhase>;
 
 /** Фаза игры. */
 export const Phase = z.discriminatedUnion('kind', [
@@ -77,8 +123,11 @@ export const Phase = z.discriminatedUnion('kind', [
     questionIndex: z.int().nonnegative(),
     /** Игроки, ответившие неверно: нажимать больше не могут. */
     excluded: z.array(ParticipantId),
+    /** Отвечает один игрок (`noRisk`, `secret`, `stake`): выигрыш и штраф. `null` — обычный вопрос. */
+    solo: z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() }).nullable().default(null),
     step: Step,
   }),
+  FinalPhase,
   z.object({ kind: z.literal('finished') }),
 ]);
 export type Phase = z.infer<typeof Phase>;

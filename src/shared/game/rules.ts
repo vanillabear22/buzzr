@@ -1,0 +1,81 @@
+import type { Question } from '../pack/index.ts';
+import type { Player, Step } from './state.ts';
+
+/**
+ * Общие правила спецвопросов: ими пользуются и reducer (валидация), и views (подсказки игроку).
+ * Чистые функции без состояния комнаты целиком.
+ */
+
+/**
+ * Допустимые цены «кота в мешке»: `min, min+step, …, max`; при `step = 0` — `min` и `max`.
+ * Без `priceRange` — только номинал. Всегда непусто, по возрастанию, без повторов.
+ */
+export function secretPriceRange(question: Question) {
+  return question.priceRange ?? { min: question.price, max: question.price, step: 0 };
+}
+
+export function acceptsPrice(range: ReturnType<typeof secretPriceRange>, price: number) {
+  return price === range.min || price === range.max || (Number.isSafeInteger(price) && price > range.min &&
+    price < range.max && range.step > 0 && (price - range.min) % range.step === 0);
+}
+
+/**
+ * Кому выбирающий может отдать вопрос: `any` — любому, `exceptCurrent` (по умолчанию) — кроме себя;
+ * если других игроков нет — себе.
+ */
+export function secretTargets(players: readonly Player[], question: Question, chooserId: string | null): string[] {
+  const all = players.map((player) => player.id);
+  if ((question.selectionMode ?? 'exceptCurrent') === 'any') return all;
+  const others = all.filter((id) => id !== chooserId);
+  return others.length > 0 ? others : all.filter((id) => id === chooserId);
+}
+
+type StakeStep = Extract<Step, { kind: 'stake' }>;
+
+export interface StakeOptions {
+  /** Минимальная обычная ставка. Повышение возможно, только если `minRaise <= max`. */
+  minRaise: number;
+  /** Максимальная обычная ставка. */
+  max: number;
+  canPass: boolean;
+  canAllIn: boolean;
+}
+
+/**
+ * Что может поставить игрок со счётом `score` при текущей ставке `bid` аукциона с номиналом `nominal`.
+ * - Первая ставка (`bid === null`, ходит выбравший): от номинала до max(счёт, номинал), пас нельзя,
+ *   ва-банк — если счёт больше номинала.
+ * - Дальше: пас; повышение до своего счёта, если ставка не ва-банк; ва-банк, если счёт больше ставки.
+ * Ставка, равная всему счёту, считается ва-банком.
+ */
+export function stakeOptions(score: number, bid: StakeStep['bid'], nominal: number): StakeOptions {
+  if (bid === null) {
+    return { minRaise: nominal, max: Math.max(score, nominal), canPass: false, canAllIn: score > nominal };
+  }
+  const minRaise = bid.amount + 1;
+  return {
+    minRaise,
+    max: bid.allIn ? minRaise - 1 : Math.max(0, score),
+    canPass: true,
+    canAllIn: score > bid.amount,
+  };
+}
+
+/** Может ли игрок со счётом `score` ещё что-то сделать кроме паса. Иначе пасует автоматически. */
+export function canOutbid(score: number, bid: StakeStep['bid']): boolean {
+  return bid === null || score > bid.amount;
+}
+
+/**
+ * Порядок хода, начиная с `firstId`, затем остальные по возрастанию счёта
+ * (при равенстве — по порядку входа). Используется в аукционе (`firstId` — выбравший),
+ * а также в финале для вычёркивания тем и раскрытия (`firstId = null`).
+ */
+export function turnOrder(players: readonly Player[], firstId: string | null): string[] {
+  const rest = players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => player.id !== firstId)
+    .sort((a, b) => a.player.score - b.player.score || a.index - b.index)
+    .map(({ player }) => player.id);
+  return firstId !== null && players.some((player) => player.id === firstId) ? [firstId, ...rest] : rest;
+}

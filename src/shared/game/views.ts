@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { ContentItem, type Question, type Round } from '../pack/index.ts';
+import { finalTimer } from './final.ts';
+import { secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
+import type { FinalPhase } from './state.ts';
+import { STAKE_TURN_MS } from './config.ts';
+import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
 import { ANSWER_TIME_MS, BUZZ_TIMEOUT_MS, FALSE_START_PENALTY_MS } from './config.ts';
 import { PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type Game, type State } from './state.ts';
 
@@ -14,7 +18,7 @@ import { PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type 
 export const PlayerPublic = Player;
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
-const StepKind = z.enum(['reading', 'open', 'answering', 'reveal']);
+const StepKind = z.enum(['reading', 'open', 'answering', 'reveal', 'secretGive', 'secretPrice', 'stake']);
 export type StepKind = z.infer<typeof StepKind>;
 
 export const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
@@ -60,6 +64,80 @@ export const TextContentItem = z.object({
 });
 export type TextContentItem = z.infer<typeof TextContentItem>;
 
+/** Вопрос с одним отвечающим: выигрыш и штраф. */
+export const SoloView = z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() });
+export type SoloView = z.infer<typeof SoloView>;
+
+/**
+ * «Кот в мешке» для всех ролей. `theme` и `price` равны `null`, пока скрыты от не-ведущих
+ * (у `secret` — до передачи; у `secretPublicPrice` видны сразу). Иначе цена утекла бы до передачи,
+ * поэтому диапазон доступных цен тоже nullable.
+ * Номинал ячейки (`price` вопроса) публичен: он виден на табло.
+ */
+export const SecretView = z.object({
+  targetId: ParticipantId.nullable(),
+  theme: z.string().nullable(),
+  price: z.int().nonnegative().nullable(),
+  range: PriceRange.nullable(),
+});
+export type SecretView = z.infer<typeof SecretView>;
+
+/** Аукцион: ставки открыты всем. */
+export const AuctionView = z.object({
+  order: z.array(ParticipantId),
+  turnId: ParticipantId,
+  turnStartedAt: z.number(),
+  bid: z.object({ playerId: ParticipantId, amount: z.int().nonnegative(), allIn: z.boolean() }).nullable(),
+  passed: z.array(ParticipantId),
+});
+export type AuctionView = z.infer<typeof AuctionView>;
+
+/** Подсказки игроку, чьё действие сейчас нужно в вопросе. */
+export const PlayerControls = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({ kind: z.literal('giveSecret'), targets: z.array(ParticipantId) }),
+  z.object({ kind: z.literal('choosePrice'), range: PriceRange }),
+  z.object({
+    kind: z.literal('stake'),
+    minRaise: z.int().nonnegative(),
+    max: z.int().nonnegative(),
+    canPass: z.boolean(),
+    canAllIn: z.boolean(),
+  }),
+]);
+export type PlayerControls = z.infer<typeof PlayerControls>;
+
+const FinalStepKind = z.enum(['remove', 'stake', 'answer', 'judge', 'reveal']);
+export type FinalStepKind = z.infer<typeof FinalStepKind>;
+
+/** Раскрытый участник финала. */
+export const FinalRevealedView = z.object({
+  playerId: ParticipantId,
+  answer: z.string(),
+  stake: z.int().nonnegative(),
+  correct: z.boolean(),
+});
+export type FinalRevealedView = z.infer<typeof FinalRevealedView>;
+
+/** Всё, что видят все роли. Ставки и ответы нераскрытых участников сюда не входят. */
+const FinalBase = {
+  kind: z.literal('final'),
+  round: RoundView,
+  chooserId: ParticipantId.nullable(),
+  themes: z.array(z.object({ index: z.int().nonnegative(), name: z.string(), removed: z.boolean() })),
+  participants: z.array(ParticipantId),
+  step: z.object({ kind: FinalStepKind }),
+  /** Чей ход вычёркивать (шаг remove), иначе `null`. */
+  removerId: ParticipantId.nullable(),
+  timer: TimerView.nullable(),
+  /** Кто уже сдал ставку/ответ (без значений). */
+  submitted: z.object({ stakes: z.array(ParticipantId), answers: z.array(ParticipantId) }),
+  /** Название оставшейся темы; `null`, пока идёт вычёркивание. */
+  themeName: z.string().nullable(),
+  /** Только уже раскрытые участники. */
+  revealed: z.array(FinalRevealedView),
+};
+
 const GameBase = { round: RoundView, board: BoardView, chooserId: ParticipantId.nullable() };
 
 const QuestionBase = {
@@ -74,6 +152,11 @@ const QuestionBase = {
   timer: TimerView.nullable(),
   buzzes: z.array(BuzzView),
   answeringId: ParticipantId.nullable(),
+  solo: SoloView.nullable(),
+  /** Тип вопроса: открыт всем для подписи («Кот в мешке», «Аукцион», «Вопрос без риска»). */
+  questionType: QuestionType,
+  secret: SecretView.nullable(),
+  auction: AuctionView.nullable(),
   /** Игроки, нажавшие до открытия кнопок. */
   falseStarts: z.array(ParticipantId),
 };
@@ -81,6 +164,13 @@ const QuestionBase = {
 const LobbyPhase = z.object({ kind: z.literal('lobby') });
 const RoundIntroPhase = z.object({ kind: z.literal('roundIntro'), ...GameBase });
 const BoardPhase = z.object({ kind: z.literal('board'), ...GameBase });
+const FinalEntry = z.object({
+  playerId: ParticipantId,
+  stake: z.int().nonnegative().nullable(),
+  answer: z.string().nullable(),
+  verdict: z.boolean().nullable(),
+});
+
 const FinishedPhase = z.object({ kind: z.literal('finished'), stats: z.record(ParticipantId, PlayerStats) });
 
 export const HostPhaseView = z.discriminatedUnion('kind', [
@@ -89,6 +179,7 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
   BoardPhase,
   z.object({
     ...QuestionBase,
+    controls: PlayerControls,
     type: z.string(),
     content: z.array(ContentItem),
     answers: z.array(z.string()),
@@ -96,6 +187,14 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     answerContent: z.array(ContentItem),
     comment: z.string().optional(),
     sources: z.array(z.string()),
+  }),
+  z.object({
+    ...FinalBase,
+    content: z.array(ContentItem),
+    answers: z.array(z.string()),
+    comment: z.string().optional(),
+    /** Все ставки, ответы и вердикты (`null` — ещё не сдано/не проверено). */
+    entries: z.array(FinalEntry),
   }),
   FinishedPhase,
 ]);
@@ -112,6 +211,13 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
     answers: z.array(z.string()).nullable(),
     answerContent: z.array(ScreenContentItem).nullable(),
   }),
+  z.object({
+    ...FinalBase,
+    /** Пусто, пока тема не выбрана. */
+    content: z.array(ScreenContentItem),
+    /** Правильные ответы: только на шаге reveal, иначе `null`. */
+    answers: z.array(z.string()).nullable(),
+  }),
   FinishedPhase,
 ]);
 export type ScreenPhaseView = z.infer<typeof ScreenPhaseView>;
@@ -125,6 +231,11 @@ export const SpectatorPhaseView = z.discriminatedUnion('kind', [
     content: z.array(TextContentItem),
     answers: z.array(z.string()).nullable(),
     answerContent: z.array(TextContentItem).nullable(),
+  }),
+  z.object({
+    ...FinalBase,
+    content: z.array(TextContentItem),
+    answers: z.array(z.string()).nullable(),
   }),
   FinishedPhase,
 ]);
@@ -151,11 +262,33 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     timer: TimerView.nullable(),
     buzzes: z.array(BuzzView),
     answeringId: ParticipantId.nullable(),
+    solo: SoloView.nullable(),
+    questionType: QuestionType,
+    secret: SecretView.nullable(),
+    auction: AuctionView.nullable(),
+    /** Что этот игрок может сделать сейчас (передать, выбрать цену, ставка). */
+    controls: PlayerControls,
     /** Только текст вопроса, без медиа. */
     texts: z.array(z.string()),
     button: ButtonState,
     /** Только на шаге reveal, иначе `null`. */
     answers: z.array(z.string()).nullable(),
+  }),
+  z.object({
+    ...FinalBase,
+    /** Только текст вопроса, без медиа. */
+    texts: z.array(z.string()),
+    /** Правильные ответы: только на шаге reveal, иначе `null`. */
+    answers: z.array(z.string()).nullable(),
+    /** Только свои данные; чужие ставки и ответы не передаются. */
+    me: z.object({
+      participant: z.boolean(),
+      stake: z.int().nonnegative().nullable(),
+      answer: z.string().nullable(),
+      maxStake: z.int().nonnegative(),
+    }),
+    /** Сейчас мой ход вычёркивать тему. */
+    myTurn: z.boolean(),
   }),
   FinishedPhase,
 ]);
@@ -269,6 +402,7 @@ function questionTimer(phase: QuestionPhase): TimerView | null {
   const { step } = phase;
   if (step.kind === 'open' && step.buzzes.length === 0) return { startedAt: step.openedAt, durationMs: BUZZ_TIMEOUT_MS };
   if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: ANSWER_TIME_MS };
+  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: STAKE_TURN_MS };
   return null;
 }
 
@@ -292,22 +426,77 @@ function questionOf(state: State, phase: QuestionPhase): { question: Question; t
   return { question, themeName: theme.name };
 }
 
-function questionBase(state: State, phase: QuestionPhase) {
+function controlsFor(state: State, phase: QuestionPhase, question: Question, id?: string): PlayerControls {
+  const { step } = phase;
+  const chooser = requireGame(state).chooserId;
+  if (step.kind === 'secretGive' && (id === undefined || id === chooser))
+    return { kind: 'giveSecret', targets: secretTargets(state.players, question, chooser) };
+  if (step.kind === 'secretPrice' && (id === undefined || id === step.playerId))
+    return { kind: 'choosePrice', range: secretPriceRange(question) };
+  if (step.kind === 'stake' && (id === undefined || id === step.turnId)) {
+    const score = state.players.find(p => p.id === step.turnId)?.score ?? 0;
+    return { kind: 'stake', ...stakeOptions(score, step.bid, question.price) };
+  }
+  return { kind: 'none' };
+}
+
+function preparing(phase: QuestionPhase) {
+  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind);
+}
+
+function questionBase(state: State, phase: QuestionPhase, host = false) {
   const { question, themeName } = questionOf(state, phase);
+  const known = host || phase.step.kind !== 'secretGive' || question.type === 'secretPublicPrice';
+  const range = known && question.type.startsWith('secret') ? secretPriceRange(question) : null;
+  const secret: SecretView | null = question.type.startsWith('secret') ? {
+    targetId: phase.solo?.playerId ?? (phase.step.kind === 'secretPrice' ? phase.step.playerId : null),
+    theme: known ? question.theme ?? themeName : null,
+    price: phase.solo?.win ?? (range && range.min === range.max ? range.min : null),
+    range,
+  } : null;
+  const auction = phase.step.kind === 'stake' ? {
+    order: phase.step.order, passed: phase.step.passed, bid: phase.step.bid, turnId: phase.step.turnId,
+    turnStartedAt: phase.step.turnStartedAt,
+  } : null;
   return {
     kind: 'question' as const,
     ...gameBase(state),
     themeIndex: phase.themeIndex,
     questionIndex: phase.questionIndex,
-    themeName,
-    price: question.price,
+    themeName: secret?.theme ?? themeName,
+    price: phase.solo?.win ?? question.price,
     step: { kind: phase.step.kind },
     excluded: [...phase.excluded],
     timer: questionTimer(phase),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     falseStarts: questionFalseStarts(phase),
+    solo: phase.solo && { ...phase.solo },
+    questionType: question.type,
+    secret,
+    auction,
   };
+}
+
+function finalData(state: State, phase: FinalPhase) {
+  const game = requireGame(state);
+  const round = currentRound(game);
+  const theme = phase.themeIndex === null ? undefined : round.themes[phase.themeIndex];
+  const question = theme?.questions[0];
+  const base = {
+    kind: 'final' as const, round: { index: game.roundIndex, name: round.name }, chooserId: null,
+    themes: round.themes.flatMap((t, index) => t.questions.length ? [{ index, name: t.name, removed: phase.removed.includes(index) }] : []),
+    participants: [...phase.participants], step: { kind: phase.step.kind },
+    removerId: phase.step.kind === 'remove' ? phase.step.turnId : null,
+    timer: finalTimer(phase), themeName: theme?.name ?? null,
+    submitted: { stakes: Object.keys(phase.stakes), answers: Object.keys(phase.answers) },
+    revealed: phase.revealOrder.slice(0, phase.revealed).map(playerId => ({
+      playerId, answer: phase.answers[playerId] ?? '', stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
+    })),
+  };
+  const visible = phase.step.kind !== 'remove' && phase.step.kind !== 'stake';
+  return { base, question, content: visible ? question?.content ?? [] : [],
+    answers: phase.step.kind === 'reveal' ? question?.answers ?? [] : null };
 }
 
 function hostPhase(state: State): HostPhaseView {
@@ -320,10 +509,18 @@ function hostPhase(state: State): HostPhaseView {
       return { kind: phase.kind, ...gameBase(state) };
     case 'finished':
       return { kind: 'finished', stats: finishedStats(state) };
+    case 'final': {
+      const { base, question } = finalData(state, phase);
+      return { ...base, content: question?.content ?? [], answers: question?.answers ?? [],
+        ...(question?.comment ? { comment: question.comment } : {}),
+        entries: phase.participants.map(playerId => ({ playerId, stake: phase.stakes[playerId] ?? null,
+          answer: phase.answers[playerId] ?? null, verdict: phase.verdicts[playerId] ?? null })) };
+    }
     case 'question': {
       const { question } = questionOf(state, phase);
       return {
-        ...questionBase(state, phase),
+        ...questionBase(state, phase, true),
+        controls: controlsFor(state, phase, question),
         type: question.type,
         content: question.content.map((item) => ({ ...item })),
         answers: [...question.answers],
@@ -360,26 +557,34 @@ function texts(items: readonly ContentItem[]): string[] {
 
 function screenPhase(state: State): ScreenPhaseView {
   const { phase } = state;
+  if (phase.kind === 'final') {
+    const { base, content, answers } = finalData(state, phase);
+    return { ...base, content: withUrl(state.pack?.id ?? '', content), answers };
+  }
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
   const packId = state.pack?.id ?? '';
   const reveal = phase.step.kind === 'reveal';
   return {
     ...questionBase(state, phase),
-    content: withUrl(packId, question.content),
-    answers: reveal ? [...question.answers] : null,
-    answerContent: reveal ? withUrl(packId, question.answerContent) : null,
+    content: preparing(phase) ? [] : withUrl(packId, question.content),
+    answers: reveal && question.type !== 'secretNoQuestion' ? [...question.answers] : null,
+    answerContent: reveal && question.type !== 'secretNoQuestion' ? withUrl(packId, question.answerContent) : null,
   };
 }
 
 function spectatorPhase(state: State): SpectatorPhaseView {
   const { phase } = state;
+  if (phase.kind === 'final') {
+    const { base, content, answers } = finalData(state, phase);
+    return { ...base, content: textOnly(content), answers };
+  }
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
   const reveal = phase.step.kind === 'reveal';
   return {
     ...questionBase(state, phase),
-    content: textOnly(question.content),
+    content: preparing(phase) ? [] : textOnly(question.content),
     answers: reveal ? [...question.answers] : null,
     answerContent: reveal ? textOnly(question.answerContent) : null,
   };
@@ -388,7 +593,7 @@ function spectatorPhase(state: State): SpectatorPhaseView {
 /** Фазы без вопроса: одинаковы у ведущего, экрана и зрителя. */
 function hostPhaseShared(
   state: State,
-  phase: Exclude<State['phase'], { kind: 'question' }>,
+  phase: Exclude<State['phase'], { kind: 'question' | 'final' }>,
 ): Extract<HostPhaseView, { kind: 'lobby' | 'roundIntro' | 'board' | 'finished' }> {
   switch (phase.kind) {
     case 'lobby':
@@ -417,6 +622,10 @@ function playerButton(phase: QuestionPhase, playerId: string, now: number): Butt
       return step.buzzes.some((buzz) => buzz.playerId === playerId) ? 'pressed' : 'closed';
     case 'reveal':
       return phase.excluded.includes(playerId) ? 'excluded' : 'closed';
+    case 'secretGive':
+    case 'secretPrice':
+    case 'stake':
+      return 'closed'; // TODO(stage4-views)
   }
 }
 
@@ -431,23 +640,35 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
       return { kind: 'board', ...gameBase(state), myTurn: requireGame(state).chooserId === playerId };
     case 'finished':
       return { kind: 'finished', stats: finishedStats(state) };
+    case 'final': {
+      const { base, content, answers } = finalData(state, phase);
+      return { ...base, texts: texts(content), answers, myTurn: base.removerId === playerId,
+        me: { participant: phase.participants.includes(playerId), stake: phase.stakes[playerId] ?? null,
+          answer: phase.answers[playerId] ?? null,
+          maxStake: phase.stakeLimits[playerId] ?? Math.max(0, state.players.find(p => p.id === playerId)?.score ?? 0) } };
+    }
     case 'question': {
-      const { question, themeName } = questionOf(state, phase);
-      const base = gameBase(state);
+      const { question } = questionOf(state, phase);
+      const base = questionBase(state, phase);
       return {
         kind: 'question',
         round: base.round,
         chooserId: base.chooserId,
         themeIndex: phase.themeIndex,
         questionIndex: phase.questionIndex,
-        themeName,
-        price: question.price,
+        themeName: base.themeName,
+        price: base.price,
         step: { kind: phase.step.kind },
         excluded: [...phase.excluded],
         timer: questionTimer(phase),
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
-        texts: texts(question.content),
+        solo: phase.solo && { ...phase.solo },
+        questionType: question.type,
+        secret: base.secret,
+        auction: base.auction,
+        controls: controlsFor(state, phase, question, playerId),
+        texts: preparing(phase) ? [] : texts(question.content),
         button: playerButton(phase, playerId, now),
         answers: phase.step.kind === 'reveal' ? [...question.answers] : null,
       };

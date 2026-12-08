@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
+import { FINAL_ANSWER_MAX_LENGTH, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackSummary } from './http.ts';
@@ -17,6 +17,14 @@ const Empty = z.object({});
 const Index = z.int().nonnegative().max(999);
 /** Счёт, который ведущий может выставить вручную. */
 const ScoreValue = z.int().min(-10_000_000).max(10_000_000);
+/** Цена, ставка или сумма: неотрицательное целое. */
+const Amount = z.int().nonnegative();
+/** Ставка аукциона (та же форма, что `Bid` в game, но с ограничением суммы). */
+const BidInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('pass') }),
+  z.object({ kind: z.literal('raise'), amount: Amount }),
+  z.object({ kind: z.literal('allIn') }),
+]);
 
 /** Намерения ведущего. Reducer-действия собирает сервер (время, случайность, пакет). */
 export const HostIntent = z.discriminatedUnion('type', [
@@ -30,8 +38,27 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('adjustScore'), playerId: Id, score: ScoreValue }),
   z.object({ type: z.literal('undo') }),
   z.object({ type: z.literal('skipRound') }),
+  /** Ниже — ведущий действует за игрока, чей ход. */
+  z.object({ type: z.literal('giveSecret'), targetId: Id }),
+  z.object({ type: z.literal('choosePrice'), price: Amount }),
+  z.object({ type: z.literal('stake'), bid: BidInput }),
+  z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
+  z.object({ type: z.literal('finalJudge'), playerId: Id, correct: z.boolean() }),
+  /** «Сыграть ещё»: из итогов в лобби. */
+  z.object({ type: z.literal('playAgain') }),
 ]);
 export type HostIntent = z.infer<typeof HostIntent>;
+
+/** Намерения игрока в спецвопросах и финале; `playerId` берётся из сокета, не из payload. */
+export const PlayerIntent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('giveSecret'), targetId: Id }),
+  z.object({ type: z.literal('choosePrice'), price: Amount }),
+  z.object({ type: z.literal('stake'), bid: BidInput }),
+  z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
+  z.object({ type: z.literal('finalStake'), amount: Amount }),
+  z.object({ type: z.literal('finalAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),
+]);
+export type PlayerIntent = z.infer<typeof PlayerIntent>;
 
 export const Address = z.object({
   /** IPv4. */
@@ -91,6 +118,8 @@ export const clientEvents = {
   'host:action': { payload: HostIntent, ack: Empty },
   /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
   'player:pick': { payload: z.object({ themeIndex: Index, questionIndex: Index }), ack: Empty },
+  /** Действие игрока в спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
+  'player:action': { payload: PlayerIntent, ack: Empty },
   /** Нажатие кнопки; время фиксирует сервер. */
   'player:buzz': { payload: Empty, ack: Empty },
 } as const;

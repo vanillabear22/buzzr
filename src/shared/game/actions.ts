@@ -10,6 +10,16 @@ const at = z.number();
 /** Случайное число [0, 1), приходит от сервера. */
 const random = z.number().gte(0).lt(1);
 const index = z.int().nonnegative();
+/** Кто действует; без `by` — ведущий за игрока, чей ход. */
+const by = ParticipantId.optional();
+
+/** Ставка аукциона. */
+export const Bid = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('pass') }),
+  z.object({ kind: z.literal('raise'), amount: z.int().nonnegative() }),
+  z.object({ kind: z.literal('allIn') }),
+]);
+export type Bid = z.infer<typeof Bid>;
 
 export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('playerJoin'), at, playerId: ParticipantId, name: PlayerName }),
@@ -36,5 +46,16 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('adjustScore'), at, playerId: ParticipantId, score: z.number() }),
   z.object({ type: z.literal('skipRound'), at }),
   z.object({ type: z.literal('undo'), at }),
+  /** Передать вопрос (`secret*`). */
+  z.object({ type: z.literal('giveSecret'), at, by, targetId: ParticipantId }),
+  z.object({ type: z.literal('choosePrice'), at, by, price: z.int().nonnegative() }),
+  z.object({ type: z.literal('stake'), at, by, bid: Bid }),
+  /** Вычеркнуть тему финала. */
+  z.object({ type: z.literal('removeTheme'), at, by, themeIndex: index }),
+  z.object({ type: z.literal('finalStake'), at, playerId: ParticipantId, amount: z.int() }),
+  z.object({ type: z.literal('finalAnswer'), at, playerId: ParticipantId, text: z.string() }),
+  z.object({ type: z.literal('finalJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
+  /** Только из `finished`: назад в лобби, счёт 0, пакет и игроки сохраняются. */
+  z.object({ type: z.literal('resetToLobby'), at }),
 ]);
 export type Action = z.infer<typeof Action>;

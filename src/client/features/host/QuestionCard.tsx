@@ -60,10 +60,13 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
         </div>
 
         <div className="flex flex-col gap-2 rounded-md border border-border bg-background/40 p-3">
-          <StepLine kind={kind} />
+          {phase.type === 'simple' && <StepLine kind={kind} />}
           <p role="status" className="text-lg font-semibold">
             {kind === 'reading' && 'Читаем вопрос'}
             {kind === 'open' && 'Кнопки открыты'}
+            {kind === 'stake' && 'Торги'}
+            {kind === 'secretGive' && 'Передача вопроса'}
+            {kind === 'secretPrice' && 'Выбор цены'}
             {kind === 'answering' && (
               <span className="inline-flex items-center gap-2">
                 Отвечает <PlayerTag player={answeringPlayer} />
@@ -72,7 +75,7 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
             {kind === 'reveal' && 'Ответ показан'}
           </p>
           {phase.timer && (
-            <StepTimer timer={phase.timer} label={kind === 'answering' ? 'Время на ответ' : 'Время на нажатие'} />
+            <StepTimer timer={phase.timer} label={kind === 'stake' ? 'Время на ставку' : kind === 'answering' ? 'Время на ответ' : 'Время на нажатие'} />
           )}
         </div>
 
