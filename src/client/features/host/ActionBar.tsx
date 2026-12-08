@@ -100,6 +100,13 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
           </>
         );
         break;
+      case 'awaitReveal':
+        content = (
+          <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" {...shared}>
+            {m.host_action_reveal()}
+          </IntentButton>
+        );
+        break;
       case 'reveal':
         content = (
           <IntentButton key="next" intent={{ type: 'next' }} hotkey="next" {...shared}>

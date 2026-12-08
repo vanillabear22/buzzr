@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS } from '../game/index.ts';
 import { ackSchema, clientEvents, HostIntent, RoomCodeInput } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
 import { ImportReport } from '../siq/report.ts';
@@ -86,6 +87,13 @@ describe('http', () => {
     expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: 1.5 }).success).toBe(false);
     expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: -300 }).success).toBe(true);
     expect(payload.safeParse({ type: 'nope' }).success).toBe(false);
+  });
+
+  it('HostIntent updateSettings: полные настройки в границах', () => {
+    const payload = clientEvents['host:action'].payload;
+    expect(payload.safeParse({ type: 'updateSettings', settings: DEFAULT_SETTINGS }).success).toBe(true);
+    expect(payload.safeParse({ type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 0 } }).success).toBe(false);
+    expect(payload.safeParse({ type: 'updateSettings' }).success).toBe(false);
   });
 
   it('player:pick и player:buzz', () => {

@@ -8,6 +8,7 @@ import { FinishedPanel } from './FinishedPanel.tsx';
 import { GameToolbar } from './GameToolbar.tsx';
 import { HostBoard } from './HostBoard.tsx';
 import { QuestionCard } from './QuestionCard.tsx';
+import { RoundTimer } from './RoundTimer.tsx';
 import { ScorePanel } from './ScorePanel.tsx';
 import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
@@ -30,7 +31,10 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
 
   return (
     <div className="flex flex-col gap-4">
-      <GameToolbar view={view} busy={busy} run={run} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <GameToolbar view={view} busy={busy} run={run} />
+        {view.roundTimer && (phase.kind === 'board' || phase.kind === 'question') && <RoundTimer timer={view.roundTimer} />}
+      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

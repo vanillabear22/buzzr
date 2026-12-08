@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { finalTimer } from './final.ts';
 import { secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase } from './state.ts';
-import { STAKE_TURN_MS } from './config.ts';
+import { roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
-import { ANSWER_TIME_MS, BUZZ_TIMEOUT_MS, FALSE_START_PENALTY_MS } from './config.ts';
-import { PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type Game, type State } from './state.ts';
+import { FALSE_START_PENALTY_MS } from './config.ts';
+import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type Game, type State } from './state.ts';
 
 /**
  * Представления состояния по ролям. Строятся только из полей State; токенов в State нет,
@@ -18,7 +18,7 @@ import { PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type 
 export const PlayerPublic = Player;
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
-const StepKind = z.enum(['reading', 'open', 'answering', 'reveal', 'secretGive', 'secretPrice', 'stake']);
+const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake']);
 export type StepKind = z.infer<typeof StepKind>;
 
 export const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
@@ -154,7 +154,7 @@ const QuestionBase = {
   questionIndex: z.int().nonnegative(),
   themeName: z.string(),
   price: z.int().nonnegative(),
-  step: z.object({ kind: StepKind }),
+  step: z.object({ kind: StepKind, reason: AwaitRevealReason.nullable() }),
   excluded: z.array(ParticipantId),
   timer: TimerView.nullable(),
   buzzes: z.array(BuzzView),
@@ -266,7 +266,7 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     questionIndex: z.int().nonnegative(),
     themeName: z.string(),
     price: z.int().nonnegative(),
-    step: z.object({ kind: StepKind }),
+    step: z.object({ kind: StepKind, reason: AwaitRevealReason.nullable() }),
     excluded: z.array(ParticipantId),
     timer: TimerView.nullable(),
     buzzes: z.array(BuzzView),
@@ -314,6 +314,9 @@ export const HostView = z.object({
   pack: PackRef.nullable(),
   phase: HostPhaseView,
   canUndo: z.boolean(),
+  settings: GameSettings,
+  /** Время раунда: от `startedAt` на `durationMs`; `null`, если ограничения нет, раунд не начат или идёт финал. */
+  roundTimer: TimerView.nullable(),
 });
 export type HostView = z.infer<typeof HostView>;
 
@@ -408,11 +411,16 @@ function finishedStats(state: State): Record<string, PlayerStats> {
 
 type QuestionPhase = Extract<State['phase'], { kind: 'question' }>;
 
-function questionTimer(phase: QuestionPhase): TimerView | null {
+/** Шаг вопроса для клиентов: вид и причина ожидания показа ответа (для статуса на экране). */
+function questionStepView(step: QuestionPhase['step']): { kind: StepKind; reason: AwaitRevealReason | null } {
+  return { kind: step.kind, reason: step.kind === 'awaitReveal' ? step.reason : null };
+}
+
+function questionTimer(phase: QuestionPhase, settings: State['settings']): TimerView | null {
   const { step } = phase;
-  if (step.kind === 'open' && step.buzzes.length === 0) return { startedAt: step.openedAt, durationMs: BUZZ_TIMEOUT_MS };
-  if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: ANSWER_TIME_MS };
-  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: STAKE_TURN_MS };
+  if (step.kind === 'open' && step.buzzes.length === 0) return { startedAt: step.openedAt, durationMs: settings.buzzSec * 1000 };
+  if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: settings.answerSec * 1000 };
+  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 };
   return null;
 }
 
@@ -475,9 +483,9 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     questionIndex: phase.questionIndex,
     themeName: secret?.theme ?? themeName,
     price: phase.solo?.win ?? question.price,
-    step: { kind: phase.step.kind },
+    step: questionStepView(phase.step),
     excluded: [...phase.excluded],
-    timer: questionTimer(phase),
+    timer: questionTimer(phase, state.settings),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     falseStarts: questionFalseStarts(phase),
@@ -499,7 +507,7 @@ function finalData(state: State, phase: FinalPhase) {
     themes: round.themes.flatMap((t, index) => t.questions.length ? [{ index, name: t.name, removed: phase.removed.includes(index) }] : []),
     participants: [...phase.participants], step: { kind: phase.step.kind },
     removerId: phase.step.kind === 'remove' ? phase.step.turnId : null,
-    timer: finalTimer(phase), themeName: theme?.name ?? null,
+    timer: finalTimer(phase, state.settings), themeName: theme?.name ?? null,
     submitted: { stakes: Object.keys(phase.stakes), answers: Object.keys(phase.answers) },
     revealed: phase.revealOrder.slice(0, phase.revealed).map(playerId => ({
       playerId, answer: phase.answers[playerId] ?? '', stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
@@ -647,6 +655,8 @@ function playerButton(phase: QuestionPhase, playerId: string, now: number): Butt
       if (step.playerId === playerId) return 'answering';
       if (phase.excluded.includes(playerId)) return 'excluded';
       return step.buzzes.some((buzz) => buzz.playerId === playerId) ? 'pressed' : 'closed';
+    case 'awaitReveal':
+      return 'closed';
     case 'reveal':
       return phase.excluded.includes(playerId) ? 'excluded' : 'closed';
     case 'secretGive':
@@ -686,9 +696,9 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         questionIndex: phase.questionIndex,
         themeName: base.themeName,
         price: base.price,
-        step: { kind: phase.step.kind },
+        step: questionStepView(phase.step),
         excluded: [...phase.excluded],
-        timer: questionTimer(phase),
+        timer: questionTimer(phase, state.settings),
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },
@@ -705,6 +715,14 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
   }
 }
 
+function hostRoundTimer(state: State): TimerView | null {
+  const { game } = state;
+  if (!game || game.roundStartedAt === null) return null;
+  if (state.phase.kind !== 'board' && state.phase.kind !== 'question') return null;
+  const end = roundEnd(state, game);
+  return end === null ? null : { startedAt: game.roundStartedAt, durationMs: end - game.roundStartedAt };
+}
+
 export function toHostView(state: State, now: number): HostView {
   return {
     serverNow: now,
@@ -714,6 +732,8 @@ export function toHostView(state: State, now: number): HostView {
     pack: packRef(state.pack),
     phase: hostPhase(state),
     canUndo: (state.game?.history.length ?? 0) > 0,
+    settings: { ...state.settings },
+    roundTimer: hostRoundTimer(state),
   };
 }
 

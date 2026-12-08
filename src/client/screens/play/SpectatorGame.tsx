@@ -4,6 +4,7 @@ import { ScoreList } from '@/features/buzzer/ScoreStrip';
 import { FinalStatus } from '@/features/bids/FinalStatus';
 import { FinalThemes } from '@/features/bids/FinalThemes';
 import { specialStatus } from '@/features/bids/status';
+import { awaitRevealText } from '@/features/question/await-reveal';
 import { formatScore } from '@/lib/format';
 
 function statusOf(view: SpectatorView): string {
@@ -18,6 +19,7 @@ function statusOf(view: SpectatorView): string {
       return chooser ? m.play_spectator_chooser({ round: phase.round.name, name: chooser }) : m.play_spectator_choosing({ round: phase.round.name });
     }
     case 'question':
+      if (phase.step.kind === 'awaitReveal') return awaitRevealText(phase.step.reason);
       return specialStatus(phase, players) || m.play_spectator_question({ round: phase.round.name, theme: phase.themeName, price: formatScore(phase.price) });
     case 'final':
       return m.play_spectator_final({ round: phase.round.name });

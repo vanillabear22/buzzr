@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
-import { PackRef, ParticipantId, PlayerName } from './state.ts';
+import { GameSettings, PackRef, ParticipantId, PlayerName } from './state.ts';
 
 /**
  * Действия над состоянием. `at` — время получения сервером (мс), reducer сам времени не измеряет.
@@ -55,6 +55,8 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('finalStake'), at, playerId: ParticipantId, amount: z.int() }),
   z.object({ type: z.literal('finalAnswer'), at, playerId: ParticipantId, text: z.string() }),
   z.object({ type: z.literal('finalJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
+  /** Только лобби: заменяет настройки партии. */
+  z.object({ type: z.literal('updateSettings'), at, settings: GameSettings }),
   /** Только из `finished`: назад в лобби, счёт 0, пакет и игроки сохраняются. */
   z.object({ type: z.literal('resetToLobby'), at }),
 ]);

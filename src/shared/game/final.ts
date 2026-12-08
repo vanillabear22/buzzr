@@ -1,14 +1,18 @@
 import type { Round } from '../pack/index.ts';
 import type { Action } from './actions.ts';
-import type { FinalPhase, Game, Phase, Player, State } from './state.ts';
+import type { FinalPhase, Game, GameSettings, Phase, Player, State } from './state.ts';
 import type { ReduceResult } from './result.ts';
 import { turnOrder } from './rules.ts';
-import { FINAL_ANSWER_MS, FINAL_REMOVE_MS, FINAL_STAKE_MS, FINAL_ANSWER_MAX_LENGTH } from './config.ts';
+import { FINAL_ANSWER_MAX_LENGTH } from './config.ts';
 
-export function finalTimer(phase: FinalPhase) {
+export function finalTimer(phase: FinalPhase, settings: GameSettings) {
   const step = phase.step;
   if (step.kind === 'judge' || step.kind === 'reveal') return null;
-  const durations = { remove: FINAL_REMOVE_MS, stake: FINAL_STAKE_MS, answer: FINAL_ANSWER_MS };
+  const durations = {
+    remove: settings.finalRemoveSec * 1000,
+    stake: settings.finalStakeSec * 1000,
+    answer: settings.finalAnswerSec * 1000,
+  };
   return { startedAt: step.startedAt, durationMs: durations[step.kind] };
 }
 
@@ -35,7 +39,7 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   const change = (updates: Partial<FinalPhase>): ReduceResult =>
     ({ ok: true, state: { ...state, game, phase: { ...phase, ...updates } } });
   const { step, participants } = phase;
-  const timer = finalTimer(phase);
+  const timer = finalTimer(phase, state.settings);
   const expired = timer !== null && action.at >= timer.startedAt + timer.durationMs;
   if (action.type === 'timeout' && !expired) return { ok: true, state };
   if (action.type !== 'timeout' && expired) return wrong;

@@ -5,6 +5,7 @@ import type { ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { AnsweringOverlay, StepStatus } from '@/features/question/BuzzPanel';
+import { AwaitRevealStatus } from '@/features/question/AwaitRevealStatus';
 import { Content, QuestionStage, SoundButton } from '@/features/question/QuestionStage';
 import { FinalScreen } from '@/features/bids/FinalScreen';
 import { specialStatus } from '@/features/bids/status';
@@ -29,6 +30,9 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
   const timer = phase.kind === 'question' && phase.timer ? <Timer timer={phase.timer} /> : null;
 
   const changes = phase.kind === 'question' ? scoreChanges(phase.results, view.players) : [];
+
+  const lastResult = phase.kind === 'question' ? phase.results.at(-1) : undefined;
+  const lastAnswerer = view.players.find((p) => p.id === lastResult?.playerId);
 
   const special = phase.kind === 'question' ? specialStatus(phase, view.players) : '';
 
@@ -86,6 +90,11 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                   onEnableSound={() => setSoundOn(true)}
                   result={phase.step.kind === 'reveal' ? <ScoreChanges changes={changes} /> : null}
                 >
+                  {phase.step.kind === 'awaitReveal' && (
+                    <AwaitRevealStatus reason={phase.step.reason} answerer={lastAnswerer}>
+                      <ScoreChanges changes={changes} />
+                    </AwaitRevealStatus>
+                  )}
                   {special && <div className="text-center text-2xl lg:text-4xl"><p>{special}</p>{timer}</div>}
                   {phase.solo && phase.step.kind === 'answering' && (
                     <p role="status" className="text-center text-xl font-semibold lg:text-3xl">

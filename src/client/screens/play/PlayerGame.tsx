@@ -10,6 +10,7 @@ import { formatScore, roundOverline, roundTitle } from '@/lib/format';
 import { placeOf } from '@/lib/ranking';
 import { playerBg } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
+import { awaitRevealText } from '@/features/question/await-reveal';
 import { StageActions } from './StageActions.tsx';
 
 type Phase<K extends PlayerPhaseView['kind']> = Extract<PlayerPhaseView, { kind: K }>;
@@ -85,6 +86,8 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const countdown = useCountdown(phase.timer);
   const scoreResult = useScoreResult(phase.results, view.me.id);
   const revealed = phase.step.kind === 'reveal';
+  const lastResult = phase.results.at(-1);
+  const answeredBy = phase.step.reason === 'correct' || phase.step.reason === 'wrong' ? nameOf(lastResult?.playerId ?? null) : '';
   const answerer = phase.button === 'closed' && phase.answeringId ? m.play_answering({ name: nameOf(phase.answeringId) }) : undefined;
 
   return (
@@ -123,6 +126,11 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           <p className="text-4xl leading-tight font-black break-words">
             {phase.questionType === 'secretNoQuestion' && phase.solo ? `${nameOf(phase.solo.playerId)} +${phase.solo.win}` : phase.answers?.join(', ')}
           </p>
+        </section>
+      ) : phase.step.kind === 'awaitReveal' ? (
+        <section className="flex flex-1 flex-col items-center justify-center gap-2 text-center" role="status">
+          <p className="text-4xl leading-tight font-black break-words">{awaitRevealText(phase.step.reason)}</p>
+          {answeredBy && <p className="text-lg font-medium break-words">{answeredBy}</p>}
         </section>
       ) : ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) ? (
         <StageActions phase={phase} players={view.players} />

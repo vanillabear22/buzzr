@@ -3,7 +3,6 @@ import type { Action } from './actions.ts';
 import type { ReduceResult } from './result.ts';
 import type { Game, Phase, State, Step } from './state.ts';
 import { acceptsPrice, canOutbid, secretPriceRange, secretTargets, stakeOptions, turnOrder } from './rules.ts';
-import { STAKE_TURN_MS } from './config.ts';
 
 type QuestionPhase = Extract<Phase, { kind: 'question' }>;
 type SpecialAction = Extract<Action, { type: 'giveSecret' | 'choosePrice' | 'stake' | 'timeout' }>;
@@ -45,7 +44,7 @@ export function playSpecial(state: State, phase: QuestionPhase, game: Game, acti
     return assign(step.playerId, action.price);
   }
   if (step.kind !== 'stake' || (action.type !== 'stake' && action.type !== 'timeout')) return wrong;
-  const expired = action.at >= step.turnStartedAt + STAKE_TURN_MS;
+  const expired = action.at >= step.turnStartedAt + state.settings.stakeSec * 1000;
   if (action.type === 'timeout' && !expired) return { ok: true, state };
   if (action.type === 'stake' && expired) return wrong;
   const offer = action.type === 'stake' ? action.bid : step.bid ? { kind: 'pass' as const } : { kind: 'raise' as const, amount: question.price };

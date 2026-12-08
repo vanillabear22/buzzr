@@ -3,18 +3,26 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
+import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
 import { contentSequence, readingTimeMs } from './sequence.ts';
 
-type ContentProps = { items: readonly ScreenContentItem[]; soundOn: boolean };
+type ContentProps = {
+  items: readonly ScreenContentItem[];
+  soundOn: boolean;
+  /** Колонка занимает свободную высоту: картинки и видео сжимаются, а не уходят под прокрутку. */
+  fit?: boolean;
+  /** Мелкий текст: комментарий под правильным ответом. */
+  compact?: boolean;
+};
 
 export function Content(props: ContentProps) {
   // При обновлении счёта или таймера с сервера приходит новый массив с тем же контентом.
   return <ContentPlayback key={JSON.stringify(props.items)} {...props} />;
 }
 
-function ContentPlayback({ items, soundOn }: ContentProps) {
+function ContentPlayback({ items, soundOn, fit = false, compact = false }: ContentProps) {
   const [start, setStart] = useState(0);
   const { end, waitingIndex } = contentSequence(items, start);
   const layout = layoutContent(items.slice(0, end), start);
@@ -31,21 +39,27 @@ function ContentPlayback({ items, soundOn }: ContentProps) {
   }, [readingMs, complete]);
 
   return (
-    <div className="my-auto flex min-w-0 flex-col items-center gap-6 text-center">
+    <div
+      className={
+        fit
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-4 text-center'
+          : 'my-auto flex min-w-0 flex-col items-center gap-6 text-center'
+      }
+    >
       {layout.texts.map((text, i) => (
-        <p key={i} className="max-w-6xl text-4xl leading-snug font-semibold text-balance wrap-anywhere md:text-5xl">
+        <p key={i} className={cn('max-w-6xl shrink-0 leading-snug font-semibold text-balance wrap-anywhere', textSize(fit, compact))}>
           {text}
         </p>
       ))}
       {layout.replics.map((text, i) => (
-        <p key={i} className="max-w-5xl text-4xl text-haze italic wrap-anywhere">
+        <p key={i} className={cn('max-w-5xl shrink-0 text-haze italic wrap-anywhere', textSize(fit, compact))}>
           {text}
         </p>
       ))}
       {layout.visuals.map((item) => item.kind === 'image' ? (
-        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} />
+        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={fit} />
       ) : (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} />
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} soundOn={soundOn} fit={fit} />
       ))}
       {layout.audios.map((item) => (
         <PlaybackBlock
@@ -62,6 +76,15 @@ function ContentPlayback({ items, soundOn }: ContentProps) {
       ))}
     </div>
   );
+}
+
+/**
+ * Размер текста контента. В режиме `fit` он зависит от высоты окна, чтобы медиа хватило места:
+ * текст вопроса не мельче 32 px (читается с 3 м), комментарий к ответу — от 24 px.
+ */
+function textSize(fit: boolean, compact: boolean): string {
+  if (compact) return 'text-[clamp(1.5rem,3.5vh,2.5rem)]';
+  return fit ? 'text-[clamp(2rem,4.5vh,3rem)]' : 'text-4xl md:text-5xl';
 }
 
 /** Кнопка «Включить звук»: одно нажатие разблокирует звук на всю сессию. */
@@ -119,19 +142,19 @@ export function QuestionStage(props: QuestionStageProps) {
             initial={reduced ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.25 }}
-            className="my-auto flex flex-col items-center gap-6 text-center"
+            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center"
           >
             {props.result}
-            <p className="text-3xl text-haze">{m.game_correct_answer()}</p>
+            <p className="shrink-0 text-[clamp(1.25rem,3vh,1.875rem)] text-haze">{m.game_correct_answer()}</p>
             {answers.map((answer, i) => (
-              <p key={i} className="max-w-6xl text-4xl leading-tight font-black text-balance wrap-anywhere md:text-7xl">
+              <p key={i} className="max-w-6xl shrink-0 text-[clamp(2rem,7vh,4.5rem)] leading-tight font-black text-balance wrap-anywhere">
                 {answer}
               </p>
             ))}
-            {displayedItems.length > 0 && <Content items={displayedItems} soundOn={props.soundOn} />}
+            {displayedItems.length > 0 && <Content items={displayedItems} soundOn={props.soundOn} fit compact />}
           </motion.div>
         ) : (
-          <Content key={props.layoutId} items={displayedItems} soundOn={props.soundOn} />
+          <Content key={props.layoutId} items={displayedItems} soundOn={props.soundOn} fit />
         )}
       </div>
 

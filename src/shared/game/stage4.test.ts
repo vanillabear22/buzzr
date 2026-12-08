@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Question } from '../pack/index.ts';
-import { FINAL_ANSWER_MS, FINAL_REMOVE_MS, FINAL_STAKE_MS, STAKE_TURN_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { lobbyWith, question, run, samplePack } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { HostView, PlayerView, ScreenView, SpectatorView, toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
 import type { Action } from './actions.ts';
-import type { State } from './state.ts';
+import { DEFAULT_SETTINGS, type State } from './state.ts';
+
+const STAKE_TURN_MS = DEFAULT_SETTINGS.stakeSec * 1000;
+const FINAL_REMOVE_MS = DEFAULT_SETTINGS.finalRemoveSec * 1000;
+const FINAL_STAKE_MS = DEFAULT_SETTINGS.finalStakeSec * 1000;
+const FINAL_ANSWER_MS = DEFAULT_SETTINGS.finalAnswerSec * 1000;
 
 function playing(extra: Partial<Question>, scores = [100, 400, 800]) {
   const ordinary = { kind: 'standard' as const, name: 'Раунд', themes: [{ name: 'Ячейка', questions: [question(100, 'Скрытый текст', extra)] }] };
@@ -49,7 +53,7 @@ describe('кот в мешке', () => {
       expect(s.phase).toMatchObject({ results: [{ playerId: 'p2', correct: false, delta: -95 }] });
     }
     if (type === 'secretNoQuestion') expect(s.phase).toMatchObject({ results: [{ playerId: 'p2', correct: true, delta: 95 }] });
-    expect(s.phase).toMatchObject({ step: { kind: 'reveal' } });
+    expect(s.phase).toMatchObject({ step: type === 'secretNoQuestion' ? { kind: 'reveal' } : { kind: 'awaitReveal', reason: 'wrong' } });
     expect(points(run(s, { type: 'undo', at: 9 }))).toEqual([100, 400, 800]);
   });
   it.each([['any', 3], ['exceptCurrent', 1]] as const)('передача себе: %s, игроков %d', (selectionMode, n) => {

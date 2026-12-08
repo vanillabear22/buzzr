@@ -1,26 +1,40 @@
-import { BUZZ_TIMEOUT_MS, BUZZ_WINDOW_MS } from './config.ts';
-import type { State } from './state.ts';
+import { BUZZ_WINDOW_MS } from './config.ts';
+import type { Game, State } from './state.ts';
 import { finalTimer } from './final.ts';
-import { STAKE_TURN_MS } from './config.ts';
 
 export interface Deadline {
   /** Когда серверу прислать действие `timeout` (мс, в шкале `at`). */
   at: number;
 }
 
+/** Конец времени раунда; `null`, если ограничения нет или раунд ещё не начат. Финал не ограничивается. */
+export function roundEnd(state: State, game: Game): number | null {
+  const { roundMin } = state.settings;
+  if (roundMin <= 0 || game.roundStartedAt === null) return null;
+  if (game.pack.rounds[game.roundIndex]?.kind === 'final') return null;
+  return game.roundStartedAt + roundMin * 60000;
+}
+
 /**
- * Ближайший дедлайн, после которого нужен `timeout`: конец окна одновременных нажатий
- * или тайм-аут «никто не нажал». Таймера ответа (ANSWER_TIME_MS) нет: он только для отображения.
+ * Ближайший дедлайн, после которого нужен `timeout`: конец окна одновременных нажатий,
+ * тайм-аут «никто не нажал», ход ставки/финала или конец времени раунда на табло.
+ * Таймера ответа (`answerSec`) нет: он только для отображения.
  */
 export function nextDeadline(state: State): Deadline | null {
-  const { phase } = state;
+  const { phase, settings } = state;
   if (phase.kind === 'final') {
-    const timer = finalTimer(phase);
+    const timer = finalTimer(phase, settings);
     return timer && { at: timer.startedAt + timer.durationMs };
   }
-  if (phase.kind === 'question' && phase.step.kind === 'stake') return { at: phase.step.turnStartedAt + STAKE_TURN_MS };
+  if (phase.kind === 'board' && state.game) {
+    const end = roundEnd(state, state.game);
+    return end === null ? null : { at: end };
+  }
+  if (phase.kind === 'question' && phase.step.kind === 'stake') {
+    return { at: phase.step.turnStartedAt + settings.stakeSec * 1000 };
+  }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
   const { step } = phase;
   const first = step.buzzes[0];
-  return { at: first ? first.at + BUZZ_WINDOW_MS : step.openedAt + BUZZ_TIMEOUT_MS };
+  return { at: first ? first.at + BUZZ_WINDOW_MS : step.openedAt + settings.buzzSec * 1000 };
 }

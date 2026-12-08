@@ -1,4 +1,4 @@
-import type { HostPhaseView, HostView, StepKind } from '../../../shared/game/index.ts';
+import type { AwaitRevealReason, HostPhaseView, HostView, StepKind } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { Badge } from '@/ui/badge';
 import { Card, CardContent } from '@/ui/card';
@@ -17,8 +17,16 @@ const STEPS: readonly { kind: StepKind; label: () => string }[] = [
   { kind: 'reading', label: () => m.host_step_reading() },
   { kind: 'open', label: () => m.host_step_open() },
   { kind: 'answering', label: () => m.host_step_answering() },
+  { kind: 'awaitReveal', label: () => m.host_step_await_reveal() },
   { kind: 'reveal', label: () => m.host_step_reveal() },
 ];
+
+const AWAIT_REASON: Record<AwaitRevealReason, () => string> = {
+  noBuzz: () => m.host_status_await_no_buzz(),
+  allWrong: () => m.host_status_await_all_wrong(),
+  correct: () => m.host_status_await_correct(),
+  wrong: () => m.host_status_await_wrong(),
+};
 
 function StepLine({ kind }: { kind: StepKind }) {
   const current = STEPS.findIndex((step) => step.kind === kind);
@@ -67,8 +75,10 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
                 {m.host_status_answering()} <PlayerName withDot player={answeringPlayer} className="text-muted-foreground" />
               </span>
             )}
+            {kind === 'awaitReveal' && (phase.step.reason ? AWAIT_REASON[phase.step.reason]() : m.host_step_await_reveal())}
             {kind === 'reveal' && m.host_status_reveal()}
           </p>
+          {kind === 'awaitReveal' && <p className="text-sm text-muted-foreground">{m.host_await_hint()}</p>}
           {phase.timer && (
             <StepTimer timer={phase.timer} label={kind === 'stake' ? m.host_timer_stake() : kind === 'answering' ? m.host_timer_answering() : m.host_timer_buzz()} />
           )}

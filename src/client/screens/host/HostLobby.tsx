@@ -1,5 +1,6 @@
 import { UserX } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
+import { SettingsForm } from '@/features/host/SettingsForm';
 import { useHostIntent } from '@/features/host/use-host-intent';
 import { PlayerList } from '@/features/lobby/PlayerList';
 import { RoomPack } from '@/features/packs/RoomPack';
@@ -129,6 +130,8 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
           </section>
         </CardContent>
       </Card>
+
+      <SettingsForm settings={view.settings} disabled={!connected || !hostReady} />
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

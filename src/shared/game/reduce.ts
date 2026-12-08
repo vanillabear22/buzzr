@@ -3,7 +3,6 @@ import { enterFinal, playFinal } from './final.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Round } from '../pack/index.ts';
 import {
-  BUZZ_TIMEOUT_MS,
   BUZZ_WINDOW_MS,
   FALSE_START_PENALTY_MS,
   MAX_PLAYERS,
@@ -12,6 +11,7 @@ import {
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 import type { RuleError } from './errors.ts';
+import { roundEnd } from './timers.ts';
 import type { Game, Phase, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
@@ -121,6 +121,10 @@ export function reduce(state: State, action: Action): ReduceResult {
       if (!isLobby(state)) return fail('not_in_lobby');
       return ok({ ...state, pack: action.pack });
     }
+    case 'updateSettings': {
+      if (!isLobby(state)) return fail('not_in_lobby');
+      return ok({ ...state, settings: action.settings });
+    }
     case 'startGame':
       return startGame(state, action);
     case 'next':
@@ -139,13 +143,18 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'timeout':
       if (state.phase.kind === 'question' && state.phase.step.kind === 'stake' && state.game)
         return playSpecial(state, state.phase, state.game, action);
+      if (state.phase.kind === 'board' && state.game) {
+        const end = roundEnd(state, state.game);
+        if (end === null || action.at < end) return ok(state);
+        return ok(advanceRound(state, pushHistory(state, state.game), action.at));
+      }
       return timeout(state, action);
     case 'judge':
       return judge(state, action);
     case 'reveal': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
-      if (!['reading', 'open', 'answering'].includes(q.phase.step.kind)) return fail('wrong_phase');
+      if (!['reading', 'open', 'answering', 'awaitReveal'].includes(q.phase.step.kind)) return fail('wrong_phase');
       return ok(withHistory(state, q.game, { ...q.phase, step: { kind: 'reveal' } }));
     }
     case 'adjustScore': {
@@ -274,6 +283,7 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
     chooserId: chooser?.id ?? null,
     stats: zeroStats(state),
     history: [],
+    roundStartedAt: null,
   };
   return ok({
     ...state,
@@ -290,7 +300,7 @@ function advanceRound(state: State, game: Game, at: number): State {
     if (!round || !round.themes.some(theme => theme.questions.length)) continue;
     const phase: Phase = round.kind === 'final' ? enterFinal(round, state.players, at) : { kind: 'roundIntro' };
     if (phase.kind === 'finished') continue;
-    return { ...state, phase, game: { ...game, roundIndex: index, played: [] } };
+    return { ...state, phase, game: { ...game, roundIndex: index, played: [], roundStartedAt: null } };
   }
   return { ...state, phase: { kind: 'finished' }, game };
 }
@@ -298,12 +308,13 @@ function advanceRound(state: State, game: Game, at: number): State {
 function next(state: State, at: number): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
-  if (phase.kind === 'roundIntro') return ok(withHistory(state, game, { kind: 'board' }));
+  if (phase.kind === 'roundIntro') return ok(withHistory(state, { ...game, roundStartedAt: at }, { kind: 'board' }));
   if (phase.kind !== 'question' || phase.step.kind !== 'reveal') return fail('wrong_phase');
   const played = [...game.played, cellKey(phase.themeIndex, phase.questionIndex)];
   const round = game.pack.rounds[game.roundIndex];
   const updated: Game = { ...game, played, history: pushHistory(state, game).history };
-  if (round && played.length < totalQuestions(round)) return ok({ ...state, phase: { kind: 'board' }, game: updated });
+  const expired = roundEnd(state, game);
+  if (round && played.length < totalQuestions(round) && (expired === null || at < expired)) return ok({ ...state, phase: { kind: 'board' }, game: updated });
   return ok(advanceRound(state, updated, at));
 }
 
@@ -346,12 +357,12 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
   const { step } = phase;
   switch (step.kind) {
     case 'reading': {
-      if (playerId in step.falseStarts) return ok(state);
+      if (!state.settings.falseStarts || playerId in step.falseStarts) return ok(state);
       const falseStarts = { ...step.falseStarts, [playerId]: at };
       return ok({ ...state, phase: { ...phase, step: { ...step, falseStarts } } });
     }
     case 'open': {
-      if (step.buzzes.length === 0 && at >= step.openedAt + BUZZ_TIMEOUT_MS) {
+      if (step.buzzes.length === 0 && at >= step.openedAt + state.settings.buzzSec * 1000) {
         return fail('buzz_closed');
       }
       if (phase.excluded.includes(playerId) || step.buzzes.some((item) => item.playerId === playerId)) {
@@ -371,6 +382,7 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
     }
     // TODO(stage4-reducer): нажатия в спецшагах не принимаются
+    case 'awaitReveal':
     case 'reveal':
     case 'secretGive':
     case 'secretPrice':
@@ -386,8 +398,8 @@ function timeout(state: State, action: TimeoutAction): ReduceResult {
   const { step } = phase;
   const first = step.buzzes[0];
   if (!first) {
-    if (action.at < step.openedAt + BUZZ_TIMEOUT_MS) return ok(state);
-    return ok({ ...state, phase: { ...phase, step: { kind: 'reveal' } } });
+    if (action.at < step.openedAt + state.settings.buzzSec * 1000) return ok(state);
+    return ok({ ...state, phase: { ...phase, step: { kind: 'awaitReveal', reason: 'noBuzz' } } });
   }
   const windowEnd = first.at + BUZZ_WINDOW_MS;
   if (action.at < windowEnd) return ok(state);
@@ -415,13 +427,17 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   const base: Game = { ...pushHistory(state, game), stats };
   const results = [...phase.results, { playerId: who, correct: action.correct, delta }];
   if (action.correct) {
-    return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
+    const step: Step = state.settings.revealAfterCorrect === 'host' ? { kind: 'awaitReveal', reason: 'correct' } : { kind: 'reveal' };
+    return ok({ ...state, players, phase: { ...phase, results, step }, game: { ...base, chooserId: who } });
   }
-  if (phase.solo) return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: base });
+  if (phase.solo) {
+    const step: Step = { kind: 'awaitReveal', reason: 'wrong' };
+    return ok({ ...state, players, phase: { ...phase, results, step }, game: base });
+  }
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
   const step: Step = everyoneOut
-    ? { kind: 'reveal' }
+    ? { kind: 'awaitReveal', reason: 'allWrong' }
     : { kind: 'open', openedAt: action.at, falseStarts: {}, buzzes: [] };
   return ok({ ...state, players, phase: { ...phase, excluded, results, step }, game: base });
 }

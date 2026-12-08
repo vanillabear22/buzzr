@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { HostView, PlayerView } from '../../shared/game/index.ts';
+import { DEFAULT_SETTINGS, type HostView, type PlayerView } from '../../shared/game/index.ts';
 import { useGameStore } from './store.ts';
 
 const view: PlayerView = {
@@ -23,6 +23,8 @@ describe('store', () => {
       pack: { id: 'pack1', name: 'Пакет' },
       phase: { kind: 'lobby' },
       canUndo: false,
+      settings: DEFAULT_SETTINGS,
+      roundTimer: null,
     };
     const store = useGameStore.getState();
     store.setConnected(true);

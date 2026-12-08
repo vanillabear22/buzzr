@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
+import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
@@ -325,14 +325,45 @@ describe('RoomService', () => {
       expect(rooms.hostView(code).phase).toMatchObject({ answeringId: ids[1] });
     });
 
-    it('никто не нажал → reveal по таймеру', async () => {
+    it('никто не нажал → awaitReveal по таймеру (5 с по умолчанию)', async () => {
       const env = await inGame();
       await openQuestion(env);
-      env.clock.advance(6999);
+      env.clock.advance(4999);
       expect(stepOf(env.rooms, env.code)).toBe('open');
       env.clock.advance(1);
-      expect(stepOf(env.rooms, env.code)).toBe('reveal');
+      expect(stepOf(env.rooms, env.code)).toBe('awaitReveal');
       expect(env.clock.pending).toBe(0);
+    });
+
+    it('updateSettings в лобби: таймер никто-не-нажал и конец раунда берут новые значения', async () => {
+      const env = setup();
+      const { rooms, clock } = env;
+      const { code, hostToken } = rooms.createRoom();
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      const ids = [rooms.joinPlayer(code, 'Аня').playerId];
+      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 2, roundMin: 1 } });
+      expect(rooms.hostView(code)).toMatchObject({ settings: { buzzSec: 2, roundMin: 1 } });
+      await rooms.hostAction(code, { type: 'start' });
+      await rooms.hostAction(code, { type: 'next' });
+      expect(rooms.hostView(code).roundTimer).toMatchObject({ durationMs: 60000 });
+      clock.advance(60000);
+      expect(rooms.hostView(code).phase.kind).toBe('roundIntro');
+      await rooms.hostAction(code, { type: 'next' });
+      rooms.pick(code, ids[0] as string, 0, 0);
+      await rooms.hostAction(code, { type: 'openButtons' });
+      clock.advance(1999);
+      expect(stepOf(rooms, code)).toBe('open');
+      clock.advance(1);
+      expect(stepOf(rooms, code)).toBe('awaitReveal');
+      await rooms.hostAction(code, { type: 'reveal' });
+      expect(stepOf(rooms, code)).toBe('reveal');
+    });
+
+    it('updateSettings вне лобби → not_in_lobby', async () => {
+      const env = await inGame();
+      await expect(env.rooms.hostAction(env.code, { type: 'updateSettings', settings: DEFAULT_SETTINGS })).rejects.toMatchObject({
+        code: 'not_in_lobby',
+      });
     });
 
     it('при смене состояния прежний таймер заменяется (один на комнату)', async () => {
@@ -371,8 +402,8 @@ describe('RoomService', () => {
       expect(stepOf(env.rooms, env.code)).toBe('open');
       expect(env.broadcaster.host).toEqual([]);
       expect(env.clock.pending).toBe(1);
-      env.clock.advance(7000);
-      expect(stepOf(env.rooms, env.code)).toBe('reveal');
+      env.clock.advance(5000);
+      expect(stepOf(env.rooms, env.code)).toBe('awaitReveal');
     });
 
     it('права и ошибки правил: pick не того игрока → not_your_turn', async () => {
@@ -387,7 +418,7 @@ describe('RoomService', () => {
       env.broadcaster.sendToHost = () => {
         throw new Error('boom');
       };
-      expect(() => env.clock.advance(7000)).not.toThrow();
+      expect(() => env.clock.advance(5000)).not.toThrow();
       expect(env.logger.error).toHaveBeenCalled();
     });
 

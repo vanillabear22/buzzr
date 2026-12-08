@@ -48,10 +48,49 @@ export type PackRef = z.infer<typeof PackRef>;
 export const Buzz = z.object({ playerId: ParticipantId, at: z.number() });
 export type Buzz = z.infer<typeof Buzz>;
 
+/**
+ * Настройки партии (меняются только в лобби). Время в секундах, раунд — в минутах (0 — без ограничения).
+ * Значения по умолчанию взяты из SIGame.
+ */
+export const GameSettings = z.object({
+  /** Время на нажатие кнопки после открытия. */
+  buzzSec: z.int().min(1).max(60),
+  /** Время на ответ (только показ). */
+  answerSec: z.int().min(5).max(180),
+  /** Время раунда; 0 — без ограничения. */
+  roundMin: z.int().min(0).max(180),
+  /** Время на ставку в аукционе. */
+  stakeSec: z.int().min(5).max(120),
+  finalRemoveSec: z.int().min(5).max(120),
+  finalStakeSec: z.int().min(5).max(120),
+  finalAnswerSec: z.int().min(10).max(300),
+  /** При `false` нажатие до открытия кнопок игнорируется без штрафа. */
+  falseStarts: z.boolean(),
+  /** Кто открывает правильный ответ после верного ответа игрока. */
+  revealAfterCorrect: z.enum(['host', 'auto']),
+});
+export type GameSettings = z.infer<typeof GameSettings>;
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  buzzSec: 5,
+  answerSec: 25,
+  roundMin: 60,
+  stakeSec: 30,
+  finalRemoveSec: 30,
+  finalStakeSec: 30,
+  finalAnswerSec: 45,
+  falseStarts: true,
+  revealAfterCorrect: 'host',
+};
+
 /** Фальстарты: игрок → время первого раннего нажатия. */
 const FalseStarts = z.record(ParticipantId, z.number());
 
 /** Шаг вопроса. */
+/** Почему вопрос ждёт показа ответа ведущим: никто не нажал, все ошиблись, верно, неверно (соло). */
+export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
+export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
+
 export const Step = z.discriminatedUnion('kind', [
   /** Контент показан, кнопки закрыты. */
   z.object({ kind: z.literal('reading'), falseStarts: FalseStarts }),
@@ -59,6 +98,11 @@ export const Step = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('open'), openedAt: z.number(), falseStarts: FalseStarts, buzzes: z.array(Buzz) }),
   /** Отвечает победитель; `buzzes` — все нажатия (для показа отставания). */
   z.object({ kind: z.literal('answering'), playerId: ParticipantId, startedAt: z.number(), buzzes: z.array(Buzz) }),
+  /**
+   * Вопрос закончен, ответ ещё не показан: кнопки закрыты, ответ видит только ведущий,
+   * он открывает его действием `reveal`. `wrong` — неверный ответ в вопросе с одним отвечающим.
+   */
+  z.object({ kind: z.literal('awaitReveal'), reason: AwaitRevealReason }),
   /** Показ ответа. */
   z.object({ kind: z.literal('reveal') }),
   /** Выбирающий отдаёт вопрос (`secret*`). */
@@ -158,6 +202,8 @@ export const Game = z.object({
   chooserId: ParticipantId.nullable(),
   stats: z.record(ParticipantId, PlayerStats),
   history: z.array(Snapshot).max(UNDO_HISTORY_DEPTH),
+  /** Когда раунд вышел на табло (для ограничения времени раунда); `null` — раунд ещё не начат. */
+  roundStartedAt: z.number().nullable().default(null),
 });
 export type Game = z.infer<typeof Game>;
 
@@ -172,9 +218,10 @@ export const State = z.object({
   pack: PackRef.nullable(),
   phase: Phase,
   game: Game.nullable(),
+  settings: GameSettings.default(DEFAULT_SETTINGS),
 });
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
-  return { code, players: [], spectators: [], pack: null, phase: { kind: 'lobby' }, game: null };
+  return { code, players: [], spectators: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS };
 }

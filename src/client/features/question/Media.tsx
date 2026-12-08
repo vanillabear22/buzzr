@@ -7,7 +7,17 @@ interface MediaProps {
   item: MediaItem;
   waiting: boolean;
   onComplete: () => void;
+  /** Медиа занимает всё оставшееся место по высоте и не обрезается. */
+  fit?: boolean;
 }
+
+/** Обёртка, которая растягивает медиа на свободную высоту колонки. */
+function FitFrame({ fit, children }: { fit: boolean; children: React.ReactNode }) {
+  if (!fit) return children;
+  return <div className="relative min-h-[20vh] w-full flex-1">{children}</div>;
+}
+
+const mediaClass = (fit: boolean) => (fit ? 'absolute inset-0 size-full object-contain' : 'max-h-[55vh] w-full object-contain');
 
 function Failed({ children }: { children: string }) {
   return (
@@ -29,7 +39,7 @@ function MediaButton({ children, onClick }: { children: string; onClick: () => v
   );
 }
 
-export function ImageBlock({ item, waiting, onComplete }: MediaProps) {
+export function ImageBlock({ item, waiting, onComplete, fit = false }: MediaProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const durationSec = item.durationSec || 5;
@@ -43,16 +53,18 @@ export function ImageBlock({ item, waiting, onComplete }: MediaProps) {
   if (failed) return <Failed>{m.game_media_image_failed()}</Failed>;
   return (
     <>
-      <img
-        src={item.url}
-        alt=""
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          setFailed(true);
-          if (waiting) onComplete();
-        }}
-        className="max-h-[55vh] w-full object-contain"
-      />
+      <FitFrame fit={fit}>
+        <img
+          src={item.url}
+          alt=""
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            setFailed(true);
+            if (waiting) onComplete();
+          }}
+          className={mediaClass(fit)}
+        />
+      </FitFrame>
       {waiting && !loaded && <MediaButton onClick={onComplete}>{m.game_media_skip_image()}</MediaButton>}
     </>
   );
@@ -64,6 +76,7 @@ export function PlaybackBlock({
   waiting,
   onComplete,
   showAudioLabel = true,
+  fit = false,
 }: MediaProps & { soundOn: boolean; showAudioLabel?: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -124,7 +137,9 @@ export function PlaybackBlock({
   return (
     <>
       {isVideo ? (
-        <video ref={video} src={item.url} playsInline preload="auto" {...events} className="max-h-[55vh] w-full object-contain" />
+        <FitFrame fit={fit}>
+          <video ref={video} src={item.url} playsInline preload="auto" {...events} className={mediaClass(fit)} />
+        </FitFrame>
       ) : (
         <audio ref={audio} src={item.url} preload="auto" {...events} />
       )}

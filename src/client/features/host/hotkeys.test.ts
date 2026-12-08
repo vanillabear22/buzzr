@@ -20,6 +20,13 @@ describe('intentForKey', () => {
     }
   });
 
+  it('пробел на awaitReveal показывает ответ, а не идёт дальше; Y и N молчат', () => {
+    expect(intentForKey(press('Space'), question('awaitReveal'), 'free')).toEqual({ type: 'reveal' });
+    expect(intentForKey(press('Space'), question('awaitReveal'), 'control')).toBeNull();
+    expect(intentForKey(press('KeyY'), question('awaitReveal'), 'free')).toBeNull();
+    expect(intentForKey(press('Enter'), question('awaitReveal'), 'free')).toBeNull();
+  });
+
   it('пробел на reveal идёт дальше, в заставке раунда тоже', () => {
     expect(intentForKey(press('Space'), question('reveal'), 'free')).toEqual({ type: 'next' });
     expect(intentForKey(press('Space'), { phase: 'roundIntro', step: null, canUndo: false, online: true }, 'free')).toEqual({ type: 'next' });

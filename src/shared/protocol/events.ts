@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FINAL_ANSWER_MAX_LENGTH, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
+import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
@@ -52,6 +52,8 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), bid: BidInput }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
   z.object({ type: z.literal('finalJudge'), playerId: Id, correct: z.boolean() }),
+  /** Настройки партии (только лобби). */
+  z.object({ type: z.literal('updateSettings'), settings: GameSettings }),
   /** «Сыграть ещё»: из итогов в лобби. */
   z.object({ type: z.literal('playAgain') }),
 ]);

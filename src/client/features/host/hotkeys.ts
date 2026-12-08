@@ -137,7 +137,7 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
     if (phase === 'roundIntro') return { type: 'next' };
     if (phase === 'question' && step === 'reveal') return { type: 'next' };
     if (final && (final.step === 'judge' || final.step === 'reveal') && final.canNext) return { type: 'next' };
-    if (phase === 'question' && (step === 'open' || step === 'reading' || step === 'answering')) return { type: 'reveal' };
+    if (phase === 'question' && (step === 'open' || step === 'reading' || step === 'answering' || step === 'awaitReveal')) return { type: 'reveal' };
     return null;
   }
   if (press.code === 'Enter' || press.code === 'NumpadEnter') {

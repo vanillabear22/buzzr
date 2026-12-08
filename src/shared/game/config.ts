@@ -1,4 +1,4 @@
-/** Константы игры (см. docs/game-rules.md). Время передаётся в миллисекундах. */
+/** Константы игры (см. docs/game-rules.md). Время передаётся в миллисекундах. Настраиваемые времена — в `DEFAULT_SETTINGS` (state.ts). */
 
 export const MAX_PLAYERS = 8;
 /** Число цветов игроков; цвет — индекс 0..PLAYER_COLOR_COUNT-1. */
@@ -13,14 +13,6 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const BUZZ_WINDOW_MS = 30;
 /** Фальстарт: кнопка игрока не принимается столько после активации. */
 export const FALSE_START_PENALTY_MS = 1000;
-/** Нет нажатий за это время после активации кнопок → показ ответа. */
-export const BUZZ_TIMEOUT_MS = 7000;
-/** Таймер ответа, только для отображения. */
-export const ANSWER_TIME_MS = 20000;
-export const STAKE_TURN_MS = 30000;
-export const FINAL_REMOVE_MS = 30000;
-export const FINAL_STAKE_MS = 30000;
-export const FINAL_ANSWER_MS = 60000;
 /** Максимальная длина текстового ответа игрока в финале. */
 export const FINAL_ANSWER_MAX_LENGTH = 200;
 /** Глубина истории для undo. */
