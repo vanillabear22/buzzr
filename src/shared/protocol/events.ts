@@ -47,6 +47,7 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('adjustScore'), playerId: Id, score: ScoreValue }),
   z.object({ type: z.literal('undo') }),
   z.object({ type: z.literal('skipRound') }),
+  z.object({ type: z.literal('finishGame') }),
   /** Ниже — ведущий действует за игрока, чей ход. */
   z.object({ type: z.literal('giveSecret'), targetId: Id }),
   z.object({ type: z.literal('choosePrice'), price: Amount }),

@@ -1,7 +1,10 @@
 import { m } from '@/i18n';
+import { Volume2 } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
+import { useScreenPlayback } from '@/features/question/use-media-playback';
+import { useGameSounds } from '@/features/sound/use-game-sounds';
 import { useScreenSession } from '@/lib/hooks/use-screen-session';
 import { normalizeCode } from '@/lib/format';
 import { useGameStore } from '@/lib/store';
@@ -51,15 +54,45 @@ function ScreenClosed() {
   );
 }
 
+function SoundButton({ onEnable }: { onEnable: () => void }) {
+  return (
+    <button
+      type="button"
+      autoFocus
+      onClick={onEnable}
+      className="fixed top-3 right-3 z-40 flex items-center gap-2 rounded-xl bg-paper px-4 py-2 text-base font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
+    >
+      <Volume2 className="size-5" aria-hidden="true" />
+      {m.game_sound_enable()}
+    </button>
+  );
+}
+
 /** Лобби до старта игры, дальше экран игры по `phase.kind`. Подключение к комнате одно на оба. */
 function ScreenStage({ code }: { code: string }) {
   const session = useScreenSession(code);
   const stored = useGameStore((s) => s.screen);
-  const view = stored?.code === code ? stored : null;
-  // раньше view: после перезапуска сервера в store остаётся view пропавшей комнаты
+  // После перезапуска сервера в store остаётся view пропавшей комнаты.
+  const view = session.status !== 'closed' && stored?.code === code ? stored : null;
+  const media = useScreenPlayback(view?.mediaContext ?? null);
+  const sounds = useGameSounds(view?.phase ?? null);
   if (session.status === 'closed') return <ScreenClosed />;
-  if (view && view.phase.kind !== 'lobby') return <ScreenGame view={view} phase={view.phase} />;
-  return <ScreenLobby code={code} session={session} view={view} />;
+
+  const needsSound = (sounds.supported && !sounds.enabled) || Boolean(media.context && !media.soundOn);
+
+  return (
+    <>
+      {view && view.phase.kind !== 'lobby'
+        ? <ScreenGame view={view} phase={view.phase} media={media} />
+        : <ScreenLobby code={code} session={session} view={view} />}
+      {session.status === 'ready' && needsSound && (
+        <SoundButton onEnable={() => {
+          sounds.enable();
+          media.enableSound();
+        }} />
+      )}
+    </>
+  );
 }
 
 /** `/screen/:code`: общий экран комнаты. */

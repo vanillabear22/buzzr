@@ -1,6 +1,5 @@
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
-import { Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 import { cn } from '@/lib/utils';
@@ -88,21 +87,6 @@ function textSize(fit: boolean, compact: boolean): string {
   return fit ? 'text-[clamp(2rem,4.5vh,3rem)]' : 'text-4xl md:text-5xl';
 }
 
-/** Кнопка «Включить звук»: одно нажатие разблокирует звук на всю сессию. */
-export function SoundButton({ onEnable }: { onEnable: () => void }) {
-  return (
-    <button
-      type="button"
-      autoFocus
-      onClick={onEnable}
-      className="z-30 flex items-center gap-3 self-center rounded-2xl bg-paper px-6 py-4 text-xl font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
-    >
-      <Volume2 className="size-8" aria-hidden="true" />
-      {m.game_sound_enable()}
-    </button>
-  );
-}
-
 export interface QuestionStageProps {
   /** Идентификатор для shared layout: тот же, что у ячейки табло. */
   layoutId: string;
@@ -132,7 +116,6 @@ export function QuestionStage(props: QuestionStageProps) {
         <p className="text-3xl font-black tabular-nums md:text-6xl [@media(max-height:600px)]:text-3xl">{props.price}</p>
       </header>
 
-      {media.context && !media.soundOn && <SoundButton onEnable={media.enableSound} />}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {answers ? (
           <motion.div

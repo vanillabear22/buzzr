@@ -59,7 +59,6 @@
   "screen_qr_label": "QR-код для входа в комнату {code}",
   "screen_room_code": "Код комнаты",
   "screen_scan": "Сканируйте QR, чтобы играть",
-  "screen_open_in_browser": "Или откройте в браузере телефона:",
   "screen_pack_aria": "Пакет",
   "screen_no_pack": "Пакет не выбран",
   "screen_players": "Игроки",

@@ -355,6 +355,51 @@ describe('reveal / adjustScore / skipRound', () => {
   });
 });
 
+describe('finishGame', () => {
+  const finish = { type: 'finishGame', at: 10_000 } as const;
+
+  it('показывает итоги с текущим счётом и статистикой, а отмена возвращает табло', () => {
+    const board = run(opened(),
+      { type: 'buzz', at: 1100, playerId: 'p1' },
+      { type: 'timeout', at: 1200, random: 0 },
+      { type: 'judge', at: 1300, correct: true },
+      { type: 'reveal', at: 1400 },
+      { type: 'next', at: 1500 },
+    );
+    const finished = run(board, finish);
+    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(finished.players).toEqual(board.players);
+    expect(score(finished, 'p1')).toBe(100);
+    expect(finished.game?.stats.p1).toEqual({ correct: 1, wrong: 0 });
+    expect(run(finished, { type: 'undo', at: 11_000 })).toEqual(board);
+    expect(code(finished, finish)).toBe('wrong_phase');
+    expect(code(lobbyWith(1), finish)).toBe('not_playing');
+  });
+
+  it('заканчивает раунд с открытыми кнопками и снимает дедлайн', () => {
+    const question = opened();
+    expect(nextDeadline(question)).not.toBeNull();
+    const finished = run(question, finish);
+    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(nextDeadline(finished)).toBeNull();
+  });
+
+  it('завершает финал со ставками, сохраняя текущие очки', () => {
+    const pack = samplePack();
+    const final = run(lobbyWith(1),
+      { type: 'startGame', at: 0, pack: { ...pack, rounds: pack.rounds.slice(0, 2) }, random: 0 },
+      { type: 'adjustScore', at: 1, playerId: 'p1', score: 300 },
+      { type: 'skipRound', at: 2 },
+      { type: 'finalStake', at: 3, playerId: 'p1', amount: 200 },
+    );
+    expect(final.phase).toMatchObject({ kind: 'final', stakes: { p1: 200 } });
+    const finished = run(final, finish);
+    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(score(finished, 'p1')).toBe(300);
+    expect(nextDeadline(finished)).toBeNull();
+  });
+});
+
 describe('полный проход', () => {
   it('сыграть раунд 1 → раунд 2 → finished', () => {
     let state = run(started(2), { type: 'next', at: 1 });

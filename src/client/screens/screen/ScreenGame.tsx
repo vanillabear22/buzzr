@@ -5,8 +5,8 @@ import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { AnsweringOverlay, StepStatus } from '@/features/question/BuzzPanel';
 import { AwaitRevealStatus } from '@/features/question/AwaitRevealStatus';
-import { Content, QuestionStage, SoundButton } from '@/features/question/QuestionStage';
-import { useScreenPlayback } from '@/features/question/use-media-playback';
+import { Content, QuestionStage } from '@/features/question/QuestionStage';
+import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
 import { specialStatus } from '@/features/bids/status';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
@@ -20,8 +20,7 @@ type GamePhase = Exclude<ScreenView['phase'], { kind: 'lobby' }>;
 const cellId = (themeIndex: number, questionIndex: number) => `cell-${themeIndex}-${questionIndex}`;
 
 /** Общий экран во время игры: переключает заставку, табло, вопрос и итоги по `phase.kind`. */
-export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase }) {
-  const media = useScreenPlayback(view.mediaContext);
+export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: GamePhase; media: ScreenPlayback }) {
   const items = screenMediaContent(phase);
   const reduced = useReducedMotion();
   const chooserId = phase.kind === 'finished' ? null : phase.chooserId;
@@ -70,7 +69,6 @@ export function ScreenGame({ view, phase }: { view: ScreenView; phase: GamePhase
                   <FinalScreen phase={phase} players={view.players}>
                     {phase.timer && <Timer timer={phase.timer} className="w-full max-w-4xl" />}
                     <Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} />
-                    {media.context && !media.soundOn && <SoundButton onEnable={media.enableSound} />}
                   </FinalScreen>
                 </div>
               </section>

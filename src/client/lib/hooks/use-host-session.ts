@@ -9,8 +9,7 @@ import { useCallEffect } from './use-call-effect.ts';
 
 export type HostSessionState =
   | { status: 'connecting' }
-  /** `lostRoom` — код прежней комнаты, пропавшей после перезапуска сервера (для предупреждения). */
-  | { status: 'ready'; session: HostSession; lostRoom: string | null }
+  | { status: 'ready'; session: HostSession }
   /** Сервер не пускает: пульт открыт не на компьютере с игрой. Повторять бессмысленно. */
   | { status: 'not_local' }
   /** Временный сбой: повтор идёт автоматически, можно и вручную. */
@@ -19,8 +18,6 @@ export type HostSessionState =
 export interface HostSessionResult {
   state: HostSessionState;
   retry: () => void;
-  /** Скрыть предупреждение о пропавшей комнате. */
-  dismissLost: () => void;
 }
 
 /** Один запуск за раз: StrictMode вызывает эффект дважды и без этого создал бы две комнаты. */
@@ -45,13 +42,7 @@ export function useHostSession(): HostSessionResult {
   useCallEffect(
     () => (connected ? ensureHost() : null),
     {
-      onResult: (start) =>
-        // после переподключения к той же комнате не теряем ещё не закрытое предупреждение
-        setState((prev) => ({
-          status: 'ready',
-          session: start.session,
-          lostRoom: start.lostRoom ?? (prev.status === 'ready' && prev.session.code === start.session.code ? prev.lostRoom : null),
-        })),
+      onResult: ({ session }) => setState({ status: 'ready', session }),
       onError: (error) => {
         const next = hostErrorState(error);
         if (next.status === 'not_local') {
@@ -74,9 +65,5 @@ export function useHostSession(): HostSessionResult {
   }, [state]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  const dismissLost = useCallback(
-    () => setState((prev) => (prev.status === 'ready' ? { ...prev, lostRoom: null } : prev)),
-    [],
-  );
-  return { state, retry, dismissLost };
+  return { state, retry };
 }

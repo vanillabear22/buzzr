@@ -45,6 +45,7 @@ export const Action = z.discriminatedUnion('type', [
   /** Абсолютное значение счёта. */
   z.object({ type: z.literal('adjustScore'), at, playerId: ParticipantId, score: z.number() }),
   z.object({ type: z.literal('skipRound'), at }),
+  z.object({ type: z.literal('finishGame'), at }),
   z.object({ type: z.literal('undo'), at }),
   /** Передать вопрос (`secret*`). */
   z.object({ type: z.literal('giveSecret'), at, by, targetId: ParticipantId }),

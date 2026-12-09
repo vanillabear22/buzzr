@@ -101,7 +101,7 @@ describe('http', () => {
   it('HostIntent разбирает намерения и отклоняет плохие индексы и счёт', () => {
     const payload = clientEvents['host:action'].payload;
     expect(HostIntent.parse({ type: 'pick', themeIndex: 1, questionIndex: 2 })).toEqual({ type: 'pick', themeIndex: 1, questionIndex: 2 });
-    for (const type of ['start', 'openButtons', 'reveal', 'next', 'undo', 'skipRound']) {
+    for (const type of ['start', 'openButtons', 'reveal', 'next', 'undo', 'skipRound', 'finishGame']) {
       expect(payload.safeParse({ type }).success).toBe(true);
     }
     expect(payload.safeParse({ type: 'judge', correct: true }).success).toBe(true);

@@ -37,9 +37,9 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
   }
 
   return (
-    <details className="group rounded-xl border bg-card px-6 py-4" onToggle={event => setOpen(event.currentTarget.open)}>
-      <DisclosureSummary className="text-base leading-none font-semibold">{m.packs_history_title()}</DisclosureSummary>
-      {open && <div className="mt-4 space-y-3">
+    <details className="group border-t border-border pt-3" onToggle={event => setOpen(event.currentTarget.open)}>
+      <DisclosureSummary className="text-sm font-medium">{m.packs_history_title()}</DisclosureSummary>
+      {open && <div className="mt-3 space-y-3">
         {loadError && <div role="alert" className="flex items-center gap-3 text-sm">
           {loadError}
           <Button size="sm" variant="outline" disabled={!ready || busy} onClick={() => { setLoadError(null); setRefresh(refresh + 1); }}>{m.packs_refresh()}</Button>
@@ -49,7 +49,7 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
         {entries?.length === 0 && <p className="text-sm text-muted-foreground">{m.packs_history_empty()}</p>}
         {entries && entries.length > 0 && <>
           <ul className="divide-y border-y">
-            {entries.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+            {entries.map(entry => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <h3 className="font-semibold wrap-anywhere">{entry.name}</h3>
                 <p className="text-sm text-muted-foreground">

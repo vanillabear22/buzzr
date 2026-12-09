@@ -174,6 +174,12 @@ export function reduce(state: State, action: Action): ReduceResult {
       if (state.phase.kind === 'finished') return fail('wrong_phase');
       return ok(advanceRound(state, pushHistory(state, game), action.at));
     }
+    case 'finishGame': {
+      const { game, phase } = state;
+      if (!game || phase.kind === 'lobby') return fail('not_playing');
+      if (phase.kind === 'finished') return fail('wrong_phase');
+      return ok(withHistory(state, game, { kind: 'finished' }));
+    }
     case 'undo':
       return undo(state, action.at);
 

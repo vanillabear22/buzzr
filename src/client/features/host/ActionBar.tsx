@@ -45,7 +45,7 @@ interface ActionBarProps {
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-/** Действия текущего шага. Липкая панель внизу: всегда под рукой при длинном вопросе. */
+/** Во время вопроса действия занимают одни и те же места на панели. */
 export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps) {
   const shared = { run, busy };
   let content: React.ReactNode = null;
@@ -65,56 +65,27 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
   } else if (phase.kind === 'board') {
     content = <p className="text-sm text-muted-foreground">{m.host_action_board_hint()}</p>;
   } else if (phase.kind === 'question') {
-    switch (phase.step.kind) {
-      case 'reading':
-        content = (
-          <>
-            <IntentButton key="open" intent={{ type: 'openButtons' }} hotkey="openButtons" {...shared}>
-              {m.host_action_open_buttons()}
-            </IntentButton>
-            <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-              {m.host_action_reveal()}
-            </IntentButton>
-          </>
-        );
-        break;
-      case 'open':
-        content = (
-          <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-            {m.host_action_reveal()}
-          </IntentButton>
-        );
-        break;
-      case 'answering':
-        content = (
-          <>
-            <IntentButton key="correct" intent={{ type: 'judge', correct: true }} hotkey="correct" {...shared}>
-              {m.host_action_correct()}
-            </IntentButton>
-            <IntentButton key="wrong" intent={{ type: 'judge', correct: false }} hotkey="wrong" variant="destructive" {...shared}>
-              {m.host_action_wrong()}
-            </IntentButton>
-            <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" {...shared}>
-              {m.host_action_reveal()}
-            </IntentButton>
-          </>
-        );
-        break;
-      case 'awaitReveal':
-        content = (
-          <IntentButton key="reveal" intent={{ type: 'reveal' }} hotkey="reveal" {...shared}>
-            {m.host_action_reveal()}
-          </IntentButton>
-        );
-        break;
-      case 'reveal':
-        content = (
-          <IntentButton key="next" intent={{ type: 'next' }} hotkey="next" {...shared}>
-            {m.host_action_next()}
-          </IntentButton>
-        );
-        break;
-    }
+    const step = phase.step.kind;
+    const canReveal = step === 'reading' || step === 'open' || step === 'answering' || step === 'awaitReveal';
+    content = (
+      <>
+        <IntentButton intent={{ type: 'openButtons' }} hotkey="openButtons" run={run} busy={busy || step !== 'reading'}>
+          {m.host_action_open_buttons()}
+        </IntentButton>
+        <IntentButton intent={{ type: 'judge', correct: true }} hotkey="correct" run={run} busy={busy || step !== 'answering'}>
+          {m.host_action_correct()}
+        </IntentButton>
+        <IntentButton intent={{ type: 'judge', correct: false }} hotkey="wrong" variant="destructive" run={run} busy={busy || step !== 'answering'}>
+          {m.host_action_wrong()}
+        </IntentButton>
+        <IntentButton intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" run={run} busy={busy || !canReveal}>
+          {m.host_action_reveal()}
+        </IntentButton>
+        <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || step !== 'reveal'}>
+          {m.host_action_next()}
+        </IntentButton>
+      </>
+    );
   }
 
   if (!content) return null;
@@ -122,7 +93,7 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
     <div
       role="group"
       aria-label={m.host_action_group()}
-      className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-1 py-3 backdrop-blur"
+      className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
     >
       {content}
       {offline && (

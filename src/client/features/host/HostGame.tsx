@@ -31,9 +31,12 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <GameToolbar view={view} busy={busy} run={run} />
-        {view.roundTimer && (phase.kind === 'board' || phase.kind === 'question') && <RoundTimer timer={view.roundTimer} />}
+      <div className="sticky top-0 z-20 flex flex-col gap-3 bg-background pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <GameToolbar view={view} busy={busy} run={run} />
+          {view.roundTimer && (phase.kind === 'board' || phase.kind === 'question') && <RoundTimer timer={view.roundTimer} />}
+        </div>
+        <ActionBar phase={phase} busy={busy} offline={!online} run={run} />
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -79,7 +82,6 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
           {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
           {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
           {renderControls(view, run, busy)}
-          <ActionBar phase={phase} busy={busy} offline={!online} run={run} />
         </div>
         <ScorePanel players={view.players} chooserId={chooserId} answeringId={answeringId} busy={busy} run={run} />
       </div>

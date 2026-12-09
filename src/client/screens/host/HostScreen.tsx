@@ -1,4 +1,4 @@
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { HostGame } from '@/features/host/HostGame';
 import { renderStageControls } from './StageControls.tsx';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
@@ -13,7 +13,7 @@ import { HostLobby } from './HostLobby';
 
 /** Пульт ведущего: тихий рабочий инструмент. Лобби и игра — два режима одного экрана. */
 export function HostScreen() {
-  const { state: session, retry, dismissLost } = useHostSession();
+  const { state: session, retry } = useHostSession();
   const view = useGameStore((s) => s.host);
   const { run, error } = useAsyncAction();
 
@@ -22,9 +22,9 @@ export function HostScreen() {
   return (
     <div className="min-h-screen">
       <ConnectionBanner />
-      <main className={cn('mx-auto flex flex-col gap-4 p-4 md:p-6', inGame ? 'max-w-7xl' : 'max-w-6xl')}>
+      <main className={cn('mx-auto flex flex-col gap-4 p-4 md:p-6', inGame ? 'max-w-7xl' : 'max-w-6xl 2xl:max-w-[88rem] 2xl:gap-6 2xl:p-8')}>
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-          <h1 className="text-2xl font-semibold">{m.host_screen_title()}</h1>
+          <h1 className={cn('text-2xl font-semibold', !inGame && '2xl:text-3xl')}>{m.host_screen_title()}</h1>
           {session.status === 'ready' && view ? (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
               {inGame && <span>{view.pack?.name}</span>}
@@ -33,7 +33,7 @@ export function HostScreen() {
                   {view.code}
                 </span>
               )}
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="outline" size="sm" className={cn(!inGame && '2xl:h-10 2xl:text-base')}>
                 <a href={`/screen/${view.code}`} target="_blank" rel="noreferrer">
                   <ExternalLink aria-hidden="true" />
                   {m.host_screen_open_screen()}
@@ -60,16 +60,6 @@ export function HostScreen() {
             <p className="text-destructive">{m.host_screen_error_retrying({ message: session.message })}</p>
             <Button type="button" size="sm" variant="outline" onClick={retry}>
               {m.host_screen_retry()}
-            </Button>
-          </div>
-        )}
-        {session.status === 'ready' && session.lostRoom !== null && (
-          <div role="status" className="flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3 text-sm">
-            <p>
-              {m.host_screen_lost_room({ room: session.lostRoom })}
-            </p>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={m.host_screen_dismiss_aria()} title={m.host_screen_dismiss_title()} onClick={dismissLost}>
-              <X aria-hidden="true" />
             </Button>
           </div>
         )}

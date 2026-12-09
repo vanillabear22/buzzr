@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Dialog } from 'radix-ui';
+import { useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, type GameSettings } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -48,6 +49,7 @@ const radioClass =
  */
 export function SettingsForm({ settings, disabled }: { settings: GameSettings; disabled: boolean }) {
   const { run, busy, error } = useHostIntent();
+  const content = useRef<HTMLDivElement>(null);
   const [drafts, setDrafts] = useState<Drafts>(() => toDrafts(settings));
   const [seen, setSeen] = useState(settings);
   if (seen !== settings && JSON.stringify(seen) !== JSON.stringify(settings)) {
@@ -56,6 +58,11 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
   }
 
   const send = (next: GameSettings) => void run({ type: 'updateSettings', settings: next });
+
+  function onOpenChange(open: boolean) {
+    const active = document.activeElement;
+    if (!open && active instanceof HTMLInputElement && content.current?.contains(active)) active.blur();
+  }
 
   const renderField = ({ key, label }: FieldDef) => {
     const { min, max } = fieldBounds(key);
@@ -95,84 +102,101 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
   };
 
   return (
-    <details className="group rounded-xl border border-border bg-card text-card-foreground">
-      <summary className="cursor-pointer rounded-xl px-6 py-3 text-base font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        {m.host_settings_title()}
-      </summary>
-      <div className="flex flex-col gap-4 border-t border-border px-6 py-4">
-        <p className="text-xs text-muted-foreground">{m.host_settings_hint()}</p>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">{m.host_settings_group_times()}</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-3">{TIME_FIELDS.map(renderField)}</div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">{m.host_settings_group_final()}</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-3">{FINAL_FIELDS.map(renderField)}</div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-3" disabled={disabled}>
-          <legend className="mb-1 text-sm font-medium">{m.host_settings_group_rules()}</legend>
-          <div className="flex items-start gap-2">
-            <input
-              id="settings-falseStarts"
-              type="checkbox"
-              className={radioClass}
-              checked={settings.falseStarts}
-              onChange={(event) => send({ ...settings, falseStarts: event.target.checked })}
-            />
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="settings-falseStarts">{m.host_settings_false_starts()}</Label>
-              <p className="text-xs text-muted-foreground">{m.host_settings_false_starts_hint()}</p>
+    <Dialog.Root onOpenChange={onOpenChange}>
+      <Dialog.Trigger asChild>
+        <Button type="button" variant="outline" size="sm">{m.host_settings_title()}</Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content
+          ref={content}
+          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <Dialog.Title className="text-base font-semibold">{m.host_settings_title()}</Dialog.Title>
+              <Dialog.Description className="text-xs text-muted-foreground">{m.host_settings_hint()}</Dialog.Description>
             </div>
+            <Dialog.Close asChild>
+              <Button type="button" variant="ghost" size="sm">{m.host_settings_close()}</Button>
+            </Dialog.Close>
           </div>
-          <div className="flex items-start gap-2">
-            <input
-              id="settings-showPlayerScores"
-              type="checkbox"
-              className={radioClass}
-              checked={settings.showPlayerScores}
-              aria-describedby="settings-showPlayerScores-hint"
-              onChange={(event) => send({ ...settings, showPlayerScores: event.target.checked })}
-            />
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="settings-showPlayerScores">{m.host_settings_show_scores()}</Label>
-              <p id="settings-showPlayerScores-hint" className="text-xs text-muted-foreground">
-                {m.host_settings_show_scores_hint()}
-              </p>
-            </div>
-          </div>
-          <div role="radiogroup" aria-label={m.host_settings_reveal_label()} className="flex flex-col gap-1.5">
-            <p className="text-sm">{m.host_settings_reveal_label()}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {(['host', 'auto'] as const).map((value) => (
-                <label key={value} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="settings-revealAfterCorrect"
-                    className={radioClass}
-                    checked={settings.revealAfterCorrect === value}
-                    onChange={() => send({ ...settings, revealAfterCorrect: value })}
-                  />
-                  {value === 'host' ? m.host_settings_reveal_host() : m.host_settings_reveal_auto()}
-                </label>
-              ))}
-            </div>
-          </div>
-        </fieldset>
+          <div className="mt-4 flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">{m.host_settings_group_times()}</legend>
+                <div className="grid grid-cols-2 gap-3">{TIME_FIELDS.map(renderField)}</div>
+              </fieldset>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" size="sm" disabled={disabled || busy} onClick={() => send(DEFAULT_SETTINGS)}>
-            {m.host_settings_reset()}
-          </Button>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-      </div>
-    </details>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">{m.host_settings_group_final()}</legend>
+                <div className="grid grid-cols-2 gap-3">{FINAL_FIELDS.map(renderField)}</div>
+              </fieldset>
+            </div>
+
+         <fieldset className="flex flex-col gap-3" disabled={disabled}>
+           <legend className="mb-1 text-sm font-medium">{m.host_settings_group_rules()}</legend>
+           <div className="flex items-start gap-2">
+             <input
+               id="settings-falseStarts"
+               type="checkbox"
+               className={radioClass}
+               checked={settings.falseStarts}
+               onChange={(event) => send({ ...settings, falseStarts: event.target.checked })}
+             />
+             <div className="flex flex-col gap-0.5">
+               <Label htmlFor="settings-falseStarts">{m.host_settings_false_starts()}</Label>
+               <p className="text-xs text-muted-foreground">{m.host_settings_false_starts_hint()}</p>
+             </div>
+           </div>
+           <div className="flex items-start gap-2">
+             <input
+               id="settings-showPlayerScores"
+               type="checkbox"
+               className={radioClass}
+               checked={settings.showPlayerScores}
+               aria-describedby="settings-showPlayerScores-hint"
+               onChange={(event) => send({ ...settings, showPlayerScores: event.target.checked })}
+             />
+             <div className="flex flex-col gap-0.5">
+               <Label htmlFor="settings-showPlayerScores">{m.host_settings_show_scores()}</Label>
+               <p id="settings-showPlayerScores-hint" className="text-xs text-muted-foreground">
+                 {m.host_settings_show_scores_hint()}
+               </p>
+             </div>
+           </div>
+           <div role="radiogroup" aria-label={m.host_settings_reveal_label()} className="flex flex-col gap-1.5">
+             <p className="text-sm">{m.host_settings_reveal_label()}</p>
+             <div className="flex flex-wrap gap-x-4 gap-y-1">
+               {(['host', 'auto'] as const).map((value) => (
+                 <label key={value} className="flex items-center gap-2 text-sm">
+                   <input
+                     type="radio"
+                     name="settings-revealAfterCorrect"
+                     className={radioClass}
+                     checked={settings.revealAfterCorrect === value}
+                     onChange={() => send({ ...settings, revealAfterCorrect: value })}
+                   />
+                   {value === 'host' ? m.host_settings_reveal_host() : m.host_settings_reveal_auto()}
+                 </label>
+               ))}
+             </div>
+           </div>
+         </fieldset>
+
+         <div className="flex flex-wrap items-center gap-3">
+           <Button type="button" variant="outline" size="sm" disabled={disabled || busy} onClick={() => send(DEFAULT_SETTINGS)}>
+             {m.host_settings_reset()}
+           </Button>
+           {error && (
+             <p role="alert" className="text-sm text-destructive">
+               {error}
+             </p>
+           )}
+         </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

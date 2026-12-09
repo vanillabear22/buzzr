@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { BUZZ_WINDOW_MS, DEFAULT_SETTINGS, toScreenView, type State } from '../../../shared/game/index.ts';
+import { lobbyWith, opened, question, run, samplePack, started } from '../../../shared/game/testing.ts';
+import { gameSoundCues } from './game-sound-cues.ts';
+
+const cues = (before: State, after: State) => gameSoundCues(toScreenView(before, 100).phase, toScreenView(after, 200).phase);
+
+function playFirstQuestion(settings = DEFAULT_SETTINGS) {
+  const lobby = run(lobbyWith(3), { type: 'updateSettings', at: 0, settings });
+  const intro = run(lobby, { type: 'startGame', at: 0, pack: samplePack(), random: 0 });
+  const board = run(intro, { type: 'next', at: 1 });
+  const reading = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+  return { lobby, intro, board, reading };
+}
+
+describe('звуки общего экрана', () => {
+  it('различает начало игры и раунда, не повторяет вступление при получении нового view', () => {
+    const { lobby, intro, board } = playFirstQuestion();
+    expect(gameSoundCues(null, toScreenView(intro, 0).phase)).toEqual([]);
+    expect(gameSoundCues(toScreenView(intro, 0).phase, null)).toEqual([]);
+    expect(cues(lobby, intro)).toEqual(['game', 'round']);
+    expect(cues(intro, board)).toEqual([]);
+    expect(cues(intro, run(intro, { type: 'adjustScore', at: 5, playerId: 'p1', score: -10 }))).toEqual([]);
+    expect(cues(board, run(board, { type: 'skipRound', at: 6 }))).toEqual(['round']);
+  });
+
+  it('озвучивает фальстарт, открытие кнопок и первое нажатие в каждом окне', () => {
+    const { board, reading } = playFirstQuestion();
+    const falseStart = run(reading, { type: 'buzz', at: 10, playerId: 'p1' });
+    const open = run(falseStart, { type: 'openButtons', at: 1000 });
+    const first = run(open, { type: 'buzz', at: 1010, playerId: 'p2' });
+    const second = run(first, { type: 'buzz', at: 1011, playerId: 'p3' });
+    const answering = run(second, { type: 'timeout', at: 1010 + BUZZ_WINDOW_MS, random: 0 });
+    const reopened = run(answering, { type: 'judge', at: 1100, correct: false });
+    const secondWindow = run(reopened, { type: 'buzz', at: 1110, playerId: 'p3' });
+    expect(cues(board, reading)).toEqual(['question']);
+    expect(cues(reading, falseStart)).toEqual(['falseStart']);
+    expect(cues(falseStart, falseStart)).toEqual([]);
+    expect(cues(falseStart, open)).toEqual(['buttons']);
+    expect(cues(open, first)).toEqual(['buzz']);
+    expect(cues(first, second)).toEqual([]);
+    expect(cues(second, answering)).toEqual([]);
+    expect(cues(answering, reopened)).toEqual(['wrong', 'buttons']);
+    expect(cues(reopened, secondWindow)).toEqual(['buzz']);
+  });
+
+  it('сохраняет и вердикт, и показ ответа при автоматическом раскрытии', () => {
+    const { reading } = playFirstQuestion({ ...DEFAULT_SETTINGS, revealAfterCorrect: 'auto' });
+    const answering = run(reading, { type: 'openButtons', at: 1000 }, { type: 'buzz', at: 1010, playerId: 'p1' },
+      { type: 'timeout', at: 1010 + BUZZ_WINDOW_MS, random: 0 });
+    const revealed = run(answering, { type: 'judge', at: 1100, correct: true });
+    expect(cues(answering, revealed)).toEqual(['correct', 'reveal']);
+    expect(cues(revealed, revealed)).toEqual([]);
+  });
+
+  it('озвучивает закрытие окна кнопок без нажатий и последующий ручной показ', () => {
+    const open = opened();
+    const expired = run(open, { type: 'timeout', at: 1000 + DEFAULT_SETTINGS.buzzSec * 1000, random: 0 });
+    expect(cues(open, expired)).toEqual(['buzzTimeout']);
+    expect(cues(expired, expired)).toEqual([]);
+    expect(cues(expired, run(expired, { type: 'reveal', at: 10_000 }))).toEqual(['reveal']);
+  });
+
+  it('для спецвопроса ждёт появления контента', () => {
+    const pack = samplePack();
+    const secret = question(100, 'Скрытый вопрос', { type: 'secret', priceRange: { min: 20, max: 95, step: 20 } });
+    const standard = { kind: 'standard' as const, name: 'Раунд', themes: [{ name: 'Тема', questions: [secret] }] };
+    const board = run(lobbyWith(2), { type: 'startGame', at: 0, pack: { ...pack, rounds: [standard] }, random: 0 },
+      { type: 'next', at: 1 });
+    const give = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+    const price = run(give, { type: 'giveSecret', at: 3, targetId: 'p2' });
+    const visible = run(price, { type: 'choosePrice', at: 4, price: 95 });
+    expect(cues(board, give)).toEqual([]);
+    expect(cues(give, price)).toEqual([]);
+    expect(cues(price, visible)).toEqual(['question']);
+  });
+
+  it('в финале озвучивает ответ игрока только после раскрытия и отдельно озвучивает итоги', () => {
+    const before = run(started(2), { type: 'adjustScore', at: 1, playerId: 'p1', score: 400 },
+      { type: 'adjustScore', at: 2, playerId: 'p2', score: 500 });
+    const final = run(before, { type: 'skipRound', at: 10 });
+    const questionShown = run(final, { type: 'finalStake', at: 11, playerId: 'p1', amount: 25 },
+      { type: 'finalStake', at: 12, playerId: 'p2', amount: 25 });
+    const judged = run(questionShown, { type: 'finalAnswer', at: 13, playerId: 'p1', text: 'Один' },
+      { type: 'finalAnswer', at: 14, playerId: 'p2', text: 'Два' },
+      { type: 'finalJudge', at: 15, playerId: 'p1', correct: false }, { type: 'finalJudge', at: 16, playerId: 'p2', correct: true });
+    const first = run(judged, { type: 'next', at: 17 });
+    const second = run(first, { type: 'next', at: 18 });
+    const finished = run(second, { type: 'next', at: 19 });
+    expect(cues(before, final)).toEqual(['final']);
+    expect(cues(final, questionShown)).toEqual(['question']);
+    expect(cues(questionShown, judged)).toEqual([]);
+    expect(cues(judged, first)).toEqual(['reveal', 'wrong']);
+    expect(cues(first, second)).toEqual(['reveal', 'correct']);
+    expect(cues(second, finished)).toEqual(['results']);
+    expect(cues(finished, finished)).toEqual([]);
+  });
+});

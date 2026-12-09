@@ -23,7 +23,7 @@ interface GameToolbarProps {
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-/** Отмена последнего действия и пропуск раунда (с подтверждением). */
+/** Отмена последнего действия, пропуск раунда и досрочное завершение игры. */
 export function GameToolbar({ view, busy, run }: GameToolbarProps) {
   const roundName = view.phase.kind === 'finished' || view.phase.kind === 'lobby' ? null : view.phase.round.name;
   return (
@@ -62,6 +62,28 @@ export function GameToolbar({ view, busy, run }: GameToolbarProps) {
             <AlertDialogFooter>
               <AlertDialogCancel>{m.host_toolbar_skip_cancel()}</AlertDialogCancel>
               <AlertDialogAction onClick={() => void run({ type: 'skipRound' })}>{m.host_toolbar_skip_round()}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+
+      {roundName !== null && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} className="text-destructive hover:text-destructive">
+              {m.host_toolbar_finish_game()}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{m.host_toolbar_finish_title()}</AlertDialogTitle>
+              <AlertDialogDescription>{m.host_toolbar_finish_description()}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{m.host_toolbar_finish_cancel()}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void run({ type: 'finishGame' })}>
+                {m.host_toolbar_finish_game()}
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
