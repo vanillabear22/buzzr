@@ -27,3 +27,6 @@ fixtures/*.siq
 # Сгенерировано Paraglide (компилируется из messages/)
 src/client/i18n/paraglide/
 project.inlang/cache/
+
+# Локальные настройки Claude Code
+.claude/settings.local.json
