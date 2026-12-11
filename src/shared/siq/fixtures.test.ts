@@ -5,7 +5,8 @@ import type { Pack } from '../pack/index.ts';
 import { importSiq } from './import.ts';
 import type { SiqImportResult } from './types.ts';
 
-const fixturesDir = fileURLToPath(new URL('../../../fixtures/', import.meta.url));
+// Реальные пакеты лежат вне app/ (лицензии авторов): в корневом репо Buzzr/fixtures-private/.
+const fixturesDir = fileURLToPath(new URL('../../../../fixtures-private/', import.meta.url));
 const files = existsSync(fixturesDir)
   ? readdirSync(fixturesDir).filter((name) => name.toLowerCase().endsWith('.siq'))
   : [];
@@ -35,16 +36,16 @@ function summarize({ pack, media, report }: SiqImportResult, siqName: string) {
   };
 }
 
-describe('реальные пакеты (fixtures/*.siq)', () => {
+describe('реальные пакеты (fixtures-private/*.siq)', () => {
   if (files.length === 0) {
-    it.skip('нет файлов fixtures/*.siq: положите пакеты в fixtures/, чтобы включить снапшот-тесты', () => {});
+    it.skip(`нет реальных пакетов: положите *.siq в ${fixturesDir}, чтобы включить снапшот-тесты`, () => {});
     return;
   }
   it.each(files)('%s', async (file) => {
     const result = importSiq(new Uint8Array(readFileSync(fixturesDir + file)));
     const summary = summarize(result, file);
     await expect(JSON.stringify(summary, null, 2)).toMatchFileSnapshot(
-      `../../../fixtures/__snapshots__/${file.replace(/\.siq$/i, '')}.json`,
+      `../../../../fixtures-private/__snapshots__/${file.replace(/\.siq$/i, '')}.json`,
     );
   });
 });

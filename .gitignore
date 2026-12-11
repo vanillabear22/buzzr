@@ -21,8 +21,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
-# Реальные пакеты вопросов (лицензии авторов)
-fixtures/*.siq
 
 # Сгенерировано Paraglide (компилируется из messages/)
 src/client/i18n/paraglide/
