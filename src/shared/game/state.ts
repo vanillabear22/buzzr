@@ -19,7 +19,7 @@ export type RoomCode = z.infer<typeof RoomCode>;
 /** Имя игрока/зрителя: пробелы по краям обрезаются, 1–24 символа. */
 export const PlayerName = z.string().trim().min(1).max(PLAYER_NAME_MAX_LENGTH);
 
-export const PlayerColor = z.int().min(0).max(PLAYER_COLOR_COUNT - 1);
+const PlayerColor = z.int().min(0).max(PLAYER_COLOR_COUNT - 1);
 
 export const Player = z.object({
   id: ParticipantId,
@@ -45,8 +45,8 @@ export const PackRef = z.object({
 export type PackRef = z.infer<typeof PackRef>;
 
 /** Нажатие кнопки: время получения сервером. */
-export const Buzz = z.object({ playerId: ParticipantId, at: z.number() });
-export type Buzz = z.infer<typeof Buzz>;
+const Buzz = z.object({ playerId: ParticipantId, at: z.number() });
+type Buzz = z.infer<typeof Buzz>;
 
 /**
  * Настройки партии (меняются только в лобби). Время в секундах, раунд — в минутах (0 — без ограничения).
@@ -126,7 +126,7 @@ export const Step = z.discriminatedUnion('kind', [
 export type Step = z.infer<typeof Step>;
 
 /** Шаг финала. */
-export const FinalStep = z.discriminatedUnion('kind', [
+const FinalStep = z.discriminatedUnion('kind', [
   /** Вычёркивание темы: `turnId` — чей ход, `startedAt` — начало хода (для таймера). */
   z.object({ kind: z.literal('remove'), turnId: ParticipantId, startedAt: z.number() }),
   z.object({ kind: z.literal('stake'), startedAt: z.number() }),
@@ -134,7 +134,7 @@ export const FinalStep = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('judge') }),
   z.object({ kind: z.literal('reveal') }),
 ]);
-export type FinalStep = z.infer<typeof FinalStep>;
+type FinalStep = z.infer<typeof FinalStep>;
 
 /** Фаза финала: участвуют игроки со счётом > 0. */
 export const FinalPhase = z.object({

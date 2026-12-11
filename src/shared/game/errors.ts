@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /** Нарушения правил игры, которые возвращает `reduce`. */
 export const RULE_ERROR_CODES = [
   /** Игроков уже MAX_PLAYERS. */
@@ -41,8 +39,7 @@ export const RULE_ERROR_CODES = [
   /** Игрок не участвует в финале. */
   'not_participant',
 ] as const;
-export const RuleErrorCode = z.enum(RULE_ERROR_CODES);
-export type RuleErrorCode = z.infer<typeof RuleErrorCode>;
+type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 
 /** Только код: текст для пользователя подбирает клиент. */
 export interface RuleError {

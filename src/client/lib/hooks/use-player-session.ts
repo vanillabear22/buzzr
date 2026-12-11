@@ -8,7 +8,7 @@ import { tokens } from '../token-store.ts';
 import { useAsyncAction } from './use-async-action.ts';
 import { useCallEffect } from './use-call-effect.ts';
 
-export type PlayerSessionState =
+type PlayerSessionState =
   /** Ждём соединения или ответа на resume. */
   | { status: 'connecting' }
   /** Нужно имя. `notice` — почему игрок снова видит форму. */

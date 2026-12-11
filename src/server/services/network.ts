@@ -30,7 +30,7 @@ export function rankAddresses(interfaces: Interfaces): Address[] {
   return items.sort((a, b) => a.rank - b.rank).map((item) => item.address);
 }
 
-export const FALLBACK_ADDRESS: Address = { address: 'localhost', interfaceName: 'loopback' };
+const FALLBACK_ADDRESS: Address = { address: 'localhost', interfaceName: 'loopback' };
 
 /** Адреса этой машины для QR; если сети нет — `localhost`. */
 export function listAddresses(): Address[] {

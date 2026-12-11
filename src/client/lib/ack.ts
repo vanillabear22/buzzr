@@ -58,7 +58,7 @@ const MESSAGES: Record<CallErrorCode, () => string> = {
   bad_response: m.error_bad_response,
 };
 
-export function errorMessage(code: CallErrorCode): string {
+function errorMessage(code: CallErrorCode): string {
   return MESSAGES[code]();
 }
 

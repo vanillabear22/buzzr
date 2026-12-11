@@ -51,6 +51,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "knip": "^6.55.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
@@ -65,7 +66,7 @@
     "test:e2e": "pnpm build && playwright test",
     "test:watch": "pnpm i18n && vitest",
     "coverage": "pnpm i18n && vitest run --coverage",
-    "lint": "pnpm i18n && eslint . && depcruise src --config .dependency-cruiser.cjs",
+    "lint": "pnpm i18n && eslint . && depcruise src --config .dependency-cruiser.cjs && knip --no-progress",
     "typecheck": "pnpm i18n && tsc -p tsconfig.shared.json && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json && tsc -p tsconfig.node.json",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/client/i18n/paraglide --strategy baseLocale --silent"
   }

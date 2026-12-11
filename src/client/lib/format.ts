@@ -76,7 +76,7 @@ export function normalizeCode(input: string): string {
 }
 
 /** Адрес, по которому телефон страницу не откроет. */
-export function isLoopbackHost(hostname: string): boolean {
+function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
 }
 

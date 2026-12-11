@@ -12,7 +12,7 @@ export function safeDecode(value: string): string {
 
 const nfc = (value: string): string => value.normalize('NFC');
 
-export interface ZipEntry {
+interface ZipEntry {
   /** Декодированный путь записи в NFC: `Images/Снимок.png`. */
   path: string;
   data: Uint8Array;

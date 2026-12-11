@@ -16,7 +16,7 @@ export function finalTimer(phase: FinalPhase, settings: GameSettings) {
   return { startedAt: step.startedAt, durationMs: durations[step.kind] };
 }
 
-export function remainingThemes(round: Round, removed: readonly number[]) {
+function remainingThemes(round: Round, removed: readonly number[]) {
   return round.themes.flatMap((theme, i) => theme.questions.length && !removed.includes(i) ? [i] : []);
 }
 

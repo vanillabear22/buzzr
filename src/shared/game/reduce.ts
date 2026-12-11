@@ -26,7 +26,7 @@ function ok(state: State): ReduceResult {
 }
 
 /** Первый свободный цвет игрока. Вызывается, только пока игроков меньше MAX_PLAYERS. */
-export function firstFreeColor(state: State): number {
+function firstFreeColor(state: State): number {
   const used = new Set(state.players.map((player) => player.color));
   for (let color = 0; color < PLAYER_COLOR_COUNT; color++) {
     if (!used.has(color)) return color;
@@ -387,7 +387,6 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
       const buzzes = [...step.buzzes, { playerId, at }];
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
     }
-    // TODO(stage4-reducer): нажатия в спецшагах не принимаются
     case 'awaitReveal':
     case 'reveal':
     case 'secretGive':

@@ -21,8 +21,8 @@ export type PlayerPublic = z.infer<typeof PlayerPublic>;
 const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake']);
 export type StepKind = z.infer<typeof StepKind>;
 
-export const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
-export type RoundView = z.infer<typeof RoundView>;
+const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
+type RoundView = z.infer<typeof RoundView>;
 
 export const BoardView = z.object({
   themes: z.array(
@@ -43,12 +43,12 @@ export const BuzzView = z.object({ playerId: ParticipantId, lagMs: z.number().no
 export type BuzzView = z.infer<typeof BuzzView>;
 
 /** Элемент контента для зрителя: только текст. */
-export const TextContentItem = z.object({
+const TextContentItem = z.object({
   kind: z.literal('text'),
   text: z.string(),
   placement: z.enum(['screen', 'replic']),
 });
-export type TextContentItem = z.infer<typeof TextContentItem>;
+type TextContentItem = z.infer<typeof TextContentItem>;
 
 /** Элемент контента для общего экрана: медиа с `url` для загрузки. */
 export const ScreenContentItem = z.discriminatedUnion('kind', [
@@ -68,8 +68,8 @@ export const ScreenContentItem = z.discriminatedUnion('kind', [
 export type ScreenContentItem = z.infer<typeof ScreenContentItem>;
 
 /** Вопрос с одним отвечающим: выигрыш и штраф. */
-export const SoloView = z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() });
-export type SoloView = z.infer<typeof SoloView>;
+const SoloView = z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() });
+type SoloView = z.infer<typeof SoloView>;
 
 /** Итог одного ответа в вопросе (публичный): кто отвечал, верно ли, на сколько изменился счёт. */
 export const AnswerResultView = z.object({ playerId: ParticipantId, correct: z.boolean(), delta: z.int() });
@@ -81,23 +81,23 @@ export type AnswerResultView = z.infer<typeof AnswerResultView>;
  * поэтому диапазон доступных цен тоже nullable.
  * Номинал ячейки (`price` вопроса) публичен: он виден на табло.
  */
-export const SecretView = z.object({
+const SecretView = z.object({
   targetId: ParticipantId.nullable(),
   theme: z.string().nullable(),
   price: z.int().nonnegative().nullable(),
   range: PriceRange.nullable(),
 });
-export type SecretView = z.infer<typeof SecretView>;
+type SecretView = z.infer<typeof SecretView>;
 
 /** Аукцион: ставки открыты всем. */
-export const AuctionView = z.object({
+const AuctionView = z.object({
   order: z.array(ParticipantId),
   turnId: ParticipantId,
   turnStartedAt: z.number(),
   bid: z.object({ playerId: ParticipantId, amount: z.int().nonnegative(), allIn: z.boolean() }).nullable(),
   passed: z.array(ParticipantId),
 });
-export type AuctionView = z.infer<typeof AuctionView>;
+type AuctionView = z.infer<typeof AuctionView>;
 
 /** Подсказки игроку, чьё действие сейчас нужно в вопросе. */
 export const PlayerControls = z.discriminatedUnion('kind', [
@@ -118,13 +118,13 @@ const FinalStepKind = z.enum(['remove', 'stake', 'answer', 'judge', 'reveal']);
 export type FinalStepKind = z.infer<typeof FinalStepKind>;
 
 /** Раскрытый участник финала. */
-export const FinalRevealedView = z.object({
+const FinalRevealedView = z.object({
   playerId: ParticipantId,
   answer: z.string(),
   stake: z.int().nonnegative(),
   correct: z.boolean(),
 });
-export type FinalRevealedView = z.infer<typeof FinalRevealedView>;
+type FinalRevealedView = z.infer<typeof FinalRevealedView>;
 
 /** Всё, что видят все роли. Ставки и ответы нераскрытых участников сюда не входят. */
 const FinalBase = {
@@ -234,7 +234,7 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
 ]);
 export type ScreenPhaseView = z.infer<typeof ScreenPhaseView>;
 
-export const SpectatorPhaseView = z.discriminatedUnion('kind', [
+const SpectatorPhaseView = z.discriminatedUnion('kind', [
   LobbyPhase,
   RoundIntroPhase,
   BoardPhase,
@@ -251,7 +251,7 @@ export const SpectatorPhaseView = z.discriminatedUnion('kind', [
   }),
   FinishedPhase,
 ]);
-export type SpectatorPhaseView = z.infer<typeof SpectatorPhaseView>;
+type SpectatorPhaseView = z.infer<typeof SpectatorPhaseView>;
 
 /** Что видит этот игрок на своей кнопке. */
 export const ButtonState = z.enum(['closed', 'open', 'penalty', 'excluded', 'pressed', 'answering']);
@@ -708,7 +708,7 @@ function playerButton(phase: QuestionPhase, playerId: string, now: number): Butt
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
-      return 'closed'; // TODO(stage4-views)
+      return 'closed';
   }
 }
 

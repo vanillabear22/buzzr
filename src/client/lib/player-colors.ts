@@ -3,7 +3,7 @@ import { m } from '../i18n/index.ts';
  * Цвет игрока — индекс 0–7. Классы перечислены целиком, чтобы Tailwind их увидел.
  * Текст на цвете игрока всегда `text-ink`.
  */
-export const PLAYER_BG = [
+const PLAYER_BG = [
   'bg-player-1',
   'bg-player-2',
   'bg-player-3',
@@ -14,7 +14,7 @@ export const PLAYER_BG = [
   'bg-player-8',
 ] as const;
 
-export const PLAYER_TEXT = [
+const PLAYER_TEXT = [
   'text-player-1',
   'text-player-2',
   'text-player-3',

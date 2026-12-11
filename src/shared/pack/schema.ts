@@ -24,7 +24,7 @@ export function isSafeMediaFileName(name: string): boolean {
   );
 }
 
-export const MEDIA_FOLDERS = ['Images', 'Audio', 'Video', 'Html'] as const;
+const MEDIA_FOLDERS = ['Images', 'Audio', 'Video', 'Html'] as const;
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
 
 /** Путь медиафайла внутри пакета: `Images/<имя>`. Имя декодировано, в NFC, без разделителей. */

@@ -18,7 +18,7 @@ interface IntentButtonProps {
  * Кнопка с подсказкой клавиши. После клика фокус снимается: иначе следующий пробел «нажал бы»
  * эту же кнопку ещё раз, а не действие шага.
  */
-export function IntentButton({ intent, run, busy, hotkey, variant = 'default', children }: IntentButtonProps) {
+function IntentButton({ intent, run, busy, hotkey, variant = 'default', children }: IntentButtonProps) {
   return (
     <Button
       type="button"

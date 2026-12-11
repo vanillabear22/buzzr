@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/shared/siq/index.ts"],
+  "ignoreDependencies": ["@inlang/plugin-message-format"],
+  "ignoreIssues": {
+    "src/client/ui/**": ["exports"]
+  }
+}

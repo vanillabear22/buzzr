@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { PlayerDot } from '@/ui/player-dot';
 
 /** Опоздавшие столбиком: «Аня +0,12 с». Первый нажавший не показывается. */
-export function LateList({ buzzes, players, className }: { buzzes: readonly BuzzView[]; players: readonly PlayerPublic[]; className?: string }) {
+function LateList({ buzzes, players, className }: { buzzes: readonly BuzzView[]; players: readonly PlayerPublic[]; className?: string }) {
   const late = buzzes.slice(1);
   if (late.length === 0) return null;
   return (

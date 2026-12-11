@@ -160,8 +160,8 @@ export function ackSchema<E extends ClientEventName>(event: E) {
   ]);
 }
 
-export const ScreenJoinUrl = z.object({ joinUrl: z.string() });
-export type ScreenJoinUrl = z.infer<typeof ScreenJoinUrl>;
+const ScreenJoinUrl = z.object({ joinUrl: z.string() });
+type ScreenJoinUrl = z.infer<typeof ScreenJoinUrl>;
 
 /** События сервер → клиент. */
 export const serverEvents = {

@@ -62,7 +62,7 @@ export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 export const UploadPackResponse = z.object({ pack: PackSummary, report: ImportReport });
 export type UploadPackResponse = z.infer<typeof UploadPackResponse>;
 
-export const HTTP_ERROR_CODES = [
+const HTTP_ERROR_CODES = [
   /** Превышен размер загрузки (лимит multipart) или распакованного пакета. */
   'too_large',
   /** Нет поля `file` или это не файл. */

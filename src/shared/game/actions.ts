@@ -14,12 +14,12 @@ const index = z.int().nonnegative();
 const by = ParticipantId.optional();
 
 /** Ставка аукциона. */
-export const Bid = z.discriminatedUnion('kind', [
+const Bid = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('pass') }),
   z.object({ kind: z.literal('raise'), amount: z.int().nonnegative() }),
   z.object({ kind: z.literal('allIn') }),
 ]);
-export type Bid = z.infer<typeof Bid>;
+type Bid = z.infer<typeof Bid>;
 
 export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('playerJoin'), at, playerId: ParticipantId, name: PlayerName }),

@@ -7,7 +7,7 @@ import type { HostSession } from '../tokens.ts';
 import { hostErrorState } from './host-session-error.ts';
 import { useCallEffect } from './use-call-effect.ts';
 
-export type HostSessionState =
+type HostSessionState =
   | { status: 'connecting' }
   | { status: 'ready'; session: HostSession }
   /** Сервер не пускает: пульт открыт не на компьютере с игрой. Повторять бессмысленно. */

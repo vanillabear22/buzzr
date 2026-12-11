@@ -1,7 +1,7 @@
 import type { Pack } from '../pack/index.ts';
 import type { ImportReport, ImportWarningCode, SiqImportErrorCode, WarningLocation, WarningParams } from './report.ts';
 
-export { IMPORT_WARNING_CODES, SIQ_IMPORT_ERROR_CODES } from './report.ts';
+export { IMPORT_WARNING_CODES } from './report.ts';
 export type { ImportReport, ImportWarning, ImportWarningCode, SiqImportErrorCode, WarningLocation, WarningParams } from './report.ts';
 
 /** Тип медиа в ссылке; определяет папку: Images / Audio / Video / Html. */

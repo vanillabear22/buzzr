@@ -13,7 +13,7 @@ export interface SpecialControlsProps {
   send: (action: Intent) => void;
 }
 
-export function AmountForm({ min, max, initial, label, busy, submit, valid, button = m.game_stake_place() }: {
+function AmountForm({ min, max, initial, label, busy, submit, valid, button = m.game_stake_place() }: {
   min: number; max: number; initial: number; label: string; busy: boolean; submit: (value: number) => void;
   valid?: (value: number) => boolean; button?: string;
 }) {

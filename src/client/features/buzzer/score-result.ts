@@ -22,7 +22,7 @@ export function myResults(results: readonly AnswerResultView[], playerId: string
   return results.filter((r) => r.playerId === playerId);
 }
 
-export const SCORE_RESULT_MS = 1800;
+const SCORE_RESULT_MS = 1800;
 
 /**
  * Плашка на `SCORE_RESULT_MS`, когда у игрока появился новый итог ответа. Итоги, которые уже были

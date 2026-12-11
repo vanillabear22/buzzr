@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { describeError } from '../ack.ts';
 
 /** Итог `run`: значение, ошибка или «проигнорировано» (предыдущее действие ещё выполняется). */
-export type ActionResult<T> = { ok: true; value: T } | { ok: false; ignored: true } | { ok: false; ignored: false; error: unknown };
+type ActionResult<T> = { ok: true; value: T } | { ok: false; ignored: true } | { ok: false; ignored: false; error: unknown };
 
 export interface ActionSink {
   onBusy: (busy: boolean) => void;

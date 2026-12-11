@@ -53,7 +53,7 @@ export const realScheduler: Scheduler = {
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
 };
 
-export interface RoomLogger {
+interface RoomLogger {
   error(obj: object, msg: string): void;
 }
 
