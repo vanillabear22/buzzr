@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
-import { GameSettings, PackRef, ParticipantId, PlayerName } from './state.ts';
+import { GameSettings, MediaNames, PackRef, ParticipantId, PlayerName } from './state.ts';
 
 /**
  * Действия над состоянием. `at` — время получения сервером (мс), reducer сам времени не измеряет.
@@ -30,7 +30,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('renamePlayer'), at, playerId: ParticipantId, name: PlayerName }),
   z.object({ type: z.literal('selectPack'), at, pack: PackRef }),
   /** Только лобби: `pack` — полный пакет, выбранный через `selectPack`. */
-  z.object({ type: z.literal('startGame'), at, pack: Pack, random }),
+  z.object({ type: z.literal('startGame'), at, pack: Pack, media: MediaNames.optional(), random }),
   /** Ведущий: заставка → табло; показ ответа → следующий вопрос/раунд. */
   /** `random` — выбор выбирающего среди игроков с наименьшим счётом, если переход начинает новый раунд. */
   z.object({ type: z.literal('next'), at, random: random.optional() }),

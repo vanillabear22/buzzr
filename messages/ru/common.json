@@ -194,6 +194,7 @@
   "packs_upload": "Выбрать пакет .siq",
   "packs_upload_progress": "Загружаем пакет, это может занять несколько секунд…",
   "packs_meta_authors": "Авторы",
+  "packs_meta_sources": "Источники",
   "packs_meta_publisher": "Издатель",
   "packs_meta_date": "Дата пакета",
   "packs_meta_language": "Язык",

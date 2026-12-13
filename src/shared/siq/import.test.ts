@@ -28,6 +28,7 @@ const pack = (rounds: Round[], over: Partial<Pack> = {}): Pack => ({
   formatVersion: 1,
   name: 'П',
   authors: [],
+  sources: [],
   tags: [],
   rounds,
   ...over,
@@ -67,7 +68,7 @@ describe('importSiq: фатальные ошибки', () => {
   });
 
   it('битая ненужная запись не мешает импорту', () => {
-    const name = 'Texts/authors.xml';
+    const name = 'Texts/other.xml';
     const archive = zipSync({
       [name]: [strToU8('<x>'.repeat(500)), { level: 6 }],
       'content.xml': strToU8(xml('version="5"')),

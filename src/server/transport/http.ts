@@ -4,7 +4,6 @@ import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
-import { MediaPath } from '../../shared/pack/index.ts';
 import {
   AppError,
   HOST_TOKEN_HEADER,
@@ -155,10 +154,7 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
   route.get('/media/:packId/*', async (request, reply) => {
     const params = MediaParams.safeParse(request.params);
     if (!params.success) return fail(reply, 404, 'not_found');
-    const src = params.data['*'];
-    if (!MediaPath.safeParse(src).success) return fail(reply, 404, 'not_found');
-
-    const file = await packs.resolveMedia(params.data.packId, src);
+    const file = await packs.resolveMedia(params.data.packId, params.data['*']);
     if (!file) return fail(reply, 404, 'not_found');
     // файлы пакета чужие: открытый напрямую HTML или SVG — в отдельном origin, без скриптов и угадывания типа
     reply.header('Content-Security-Policy', 'sandbox').header('X-Content-Type-Options', 'nosniff');

@@ -94,8 +94,12 @@ describe('http', () => {
   it('ошибка HTTP и параметры медиа', () => {
     expect(HttpErrorBody.safeParse({ error: { code: 'not_zip' } }).success).toBe(true);
     expect(HttpErrorBody.safeParse({ error: { code: 'x' } }).success).toBe(false);
-    expect(MediaParams.safeParse({ packId: 'abc', '*': 'Images/a.jpg' }).success).toBe(true);
-    expect(MediaParams.safeParse({ packId: 'a/b', '*': 'x' }).success).toBe(false);
+    const name = '0123456789abcdef0123456789abcdef';
+    for (const file of [name, `${name}.jpg`]) expect(MediaParams.safeParse({ packId: 'abc', '*': file }).success).toBe(true);
+    for (const file of ['Images/a.jpg', `${name}.JPG`, `../${name}`, 'x']) {
+      expect(MediaParams.safeParse({ packId: 'abc', '*': file }).success, file).toBe(false);
+    }
+    expect(MediaParams.safeParse({ packId: 'a/b', '*': name }).success).toBe(false);
   });
 
   it('HostIntent разбирает намерения и отклоняет плохие индексы и счёт', () => {

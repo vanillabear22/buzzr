@@ -1,7 +1,7 @@
 import type { ContentItem, Pack, PriceRange, Question, QuestionType, Round, Theme } from '../pack/index.ts';
-import { inherit, readAnswers, readInfo, type InfoRefResolver } from './info.ts';
+import { createRefResolver, inherit, readAnswers, readInfo, type InfoRefResolver } from './info.ts';
 import type { MediaKind, ParseContext, WarningLocation } from './types.ts';
-import { attr, child, childText, children, parseBool, parseDuration, parseInteger, text, type XmlNode } from './xml.ts';
+import { attr, child, children, parseBool, parseDuration, parseInteger, text, type XmlNode } from './xml.ts';
 
 /**
  * Парсер формата SIGame v5 (`docs/siq-format.md`, раздел «v5: вопрос»).
@@ -43,6 +43,7 @@ export function parseV5(doc: XmlNode, ctx: ParseContext): Pack {
     formatVersion: 1,
     name: attr(doc, 'name') ?? '',
     authors: info.authors,
+    sources: info.sources,
     tags,
     rounds,
   };
@@ -75,43 +76,6 @@ interface Inherited {
   sources: string[];
 }
 
-function field(node: XmlNode, name: string): string {
-  return (childText(node, name) ?? attr(node, name) ?? '').trim();
-}
-
-/** Ссылки `@id` → записи `<global>`. Структура XSD неточна, поэтому читаем терпимо. */
-function createRefResolver(global: XmlNode | undefined): InfoRefResolver {
-  const find = (containers: string[], entries: string[], id: string): XmlNode | undefined => {
-    if (!global) return undefined;
-    for (const containerName of containers) {
-      for (const container of children(global, containerName)) {
-        for (const entryName of entries) {
-          const found = children(container, entryName).find((entry) => attr(entry, 'id') === id);
-          if (found) return found;
-        }
-      }
-    }
-    return undefined;
-  };
-
-  return (kind, id) => {
-    if (kind === 'author') {
-      const entry = find(['Authors', 'authors'], ['Author', 'author'], id);
-      if (!entry) return undefined;
-      const name = ['Name', 'SecondName', 'Surname']
-        .map((part) => field(entry, part))
-        .filter((part) => part.length > 0)
-        .join(' ');
-      return name || undefined;
-    }
-    const entry = find(['Sources', 'sources'], ['Source', 'source'], id);
-    if (!entry) return undefined;
-    const title = field(entry, 'Title');
-    if (!title) return undefined;
-    const author = field(entry, 'Author');
-    return author ? `${title} (${author})` : title;
-  };
-}
 
 function parseRound(roundNode: XmlNode, parent: Inherited, resolveRef: InfoRefResolver, ctx: ParseContext): Round {
   const name = attr(roundNode, 'name') ?? '';

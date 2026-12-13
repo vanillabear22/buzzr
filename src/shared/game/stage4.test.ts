@@ -149,12 +149,17 @@ describe('финал', () => {
     s = run(s, { type: 'finalJudge', at: 18, playerId: 'p2', correct: false },
       { type: 'finalJudge', at: 19, playerId: 'p3', correct: true }, { type: 'next', at: 20 });
     expect(points(s)).toEqual([0, 73, 500]);
-    expect(toScreenView(s, 20).phase).toMatchObject({ answers: ['Эталон'], revealed: [{ playerId: 'p2', correct: false }] });
-    expect(JSON.stringify(toScreenView(s, 20))).not.toContain('Тайна третьего');
+    // правильный ответ — только после последнего участника (У6)
+    expect(toScreenView(s, 20).phase).toMatchObject({ answers: null, answerContent: null, revealed: [{ playerId: 'p2', correct: false }] });
+    expect(toPlayerView(s, 'p1', 20)?.phase).toMatchObject({ answers: null });
+    expect(JSON.stringify(toScreenView(s, 20))).not.toMatch(/Тайна третьего|Эталон/);
     const undone = run(s, { type: 'undo', at: 21 });
     expect(points(undone)).toEqual([0, 300, 500]);
     expect(toScreenView(undone, 21).phase).toMatchObject({ revealed: [], answers: null });
-    s = run(s, { type: 'next', at: 22 }, { type: 'next', at: 23 });
+    s = run(s, { type: 'next', at: 22 });
+    expect(toScreenView(s, 22).phase).toMatchObject({ answers: ['Эталон'], revealed: [{ playerId: 'p2' }, { playerId: 'p3' }] });
+    expect(toPlayerView(s, 'p1', 22)?.phase).toMatchObject({ answers: ['Эталон'] });
+    s = run(s, { type: 'next', at: 23 });
     expect(s.phase.kind).toBe('finished');
     expect(points(s)).toEqual([0, 73, 912]);
     expect(s.game?.stats.p3).toEqual({ correct: 1, wrong: 0 });

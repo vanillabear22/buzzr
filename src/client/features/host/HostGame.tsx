@@ -93,7 +93,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
           )}
           {phase.kind === 'question' && (special
             ? <HostSpecial view={view} phase={phase} busy={busy} run={run} />
-            : <QuestionCard view={view} phase={phase} />)}
+            : <QuestionCard phase={phase} />)}
           <ScreenMediaPanel media={screenMedia} clips={clips} />
           {phase.kind === 'finished' && (
             <>

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -162,6 +162,12 @@ describe('POST /api/packs', () => {
   });
 });
 
+/** Адрес картинки пакета: случайное имя из `media.json`. */
+async function picUrl(id: string): Promise<string> {
+  const names = JSON.parse(await readFile(join(dir, 'packs', id, 'media.json'), 'utf8')) as Record<string, string>;
+  return `/media/${id}/${names['Images/pic.png']}`;
+}
+
 describe('GET /media/:packId/*', () => {
   async function uploaded(): Promise<string> {
     const res = await upload(siq());
@@ -171,7 +177,7 @@ describe('GET /media/:packId/*', () => {
   it('отдаёт файл с Content-Type и immutable-кэшем', async () => {
     await setup();
     const id = await uploaded();
-    const res = await app.inject({ method: 'GET', url: `/media/${id}/Images/pic.png` });
+    const res = await app.inject({ method: 'GET', url: await picUrl(id) });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('image/png');
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
@@ -185,7 +191,7 @@ describe('GET /media/:packId/*', () => {
     const id = await uploaded();
     const res = await app.inject({
       method: 'GET',
-      url: `/media/${id}/Images/pic.png`,
+      url: await picUrl(id),
       headers: { range: 'bytes=10-19' },
     });
     expect(res.statusCode).toBe(206);
@@ -193,13 +199,14 @@ describe('GET /media/:packId/*', () => {
     expect(res.rawPayload.equals(Buffer.from(IMAGE.slice(10, 20)))).toBe(true);
   });
 
-  it('404 на ../, чужой пакет и неизвестный src', async () => {
+  it('404 на ../, чужой пакет, исходный путь из пакета и неизвестное имя', async () => {
     await setup();
     const id = await uploaded();
     const urls = [
       `/media/${id}/%2E%2E%2Fpack.json`,
       `/media/${id}/Images/%2E%2E%2F%2E%2E%2Fpack.json`,
       `/media/${id}/Images/missing.png`,
+      `/media/${id}/Images/pic.png`,
       `/media/${id}/pack.json`,
       `/media/${'0'.repeat(32)}/Images/pic.png`,
       `/media/..%2F${id}/Images/pic.png`,
@@ -232,6 +239,6 @@ describe('раздача клиента', () => {
     expect(res.json().error.code).toBe('not_found');
     const up = await upload(siq());
     const id = UploadPackResponse.parse(up.json()).pack.id;
-    expect((await app.inject({ method: 'GET', url: `/media/${id}/Images/pic.png` })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: await picUrl(id) })).statusCode).toBe(200);
   });
 });

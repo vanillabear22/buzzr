@@ -28,6 +28,7 @@ export function samplePack(): Pack {
     formatVersion: 1,
     name: 'Пакет',
     authors: [],
+    sources: [],
     tags: [],
     rounds: [
       {
@@ -83,9 +84,12 @@ export function lobbyWith(count: number): State {
   return run(state, { type: 'selectPack', at: 0, pack: { id: 'pk', name: 'Пакет' } });
 }
 
+/** Случайные имена медиа `samplePack` на диске (packs, У3). */
+const SAMPLE_MEDIA = { 'Images/кот 1.jpg': '0f1e2d3c.jpg', 'Audio/a.mp3': '4b5a6978.mp3' };
+
 /** Игра началась: заставка раунда 1, ход у p1 (random = 0). */
 export function started(count = 3): State {
-  return run(lobbyWith(count), { type: 'startGame', at: 0, pack: samplePack(), random: 0 });
+  return run(lobbyWith(count), { type: 'startGame', at: 0, pack: samplePack(), media: SAMPLE_MEDIA, random: 0 });
 }
 
 /** Игра с вопросом (themeIndex, questionIndex), шаг reading. */

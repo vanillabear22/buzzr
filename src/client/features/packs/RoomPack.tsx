@@ -198,6 +198,7 @@ function reportLine(pack: PackInfo): string {
 function PackDetails({ pack }: { pack: PackInfo }) {
   const metadata = [
     [m.packs_meta_authors(), pack.authors.join(', ')],
+    [m.packs_meta_sources(), pack.sources.join(', ')],
     [m.packs_meta_publisher(), pack.publisher],
     [m.packs_meta_date(), pack.date],
     [m.packs_meta_language(), pack.language],

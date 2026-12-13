@@ -72,7 +72,7 @@ describe('openZip', () => {
   });
 
   it('ненужные записи не распаковываются: битая запись не мешает', () => {
-    const name = 'Texts/authors.xml';
+    const name = 'Texts/other.xml';
     const archive = zipSync({
       [name]: [bytes('<x>'.repeat(500)), { level: 6 }],
       'content.xml': bytes('<a/>'),
@@ -84,7 +84,7 @@ describe('openZip', () => {
     const zip = openZip(archive);
     expect(zip.findRoot('content.xml')).toBeDefined();
     expect(zip.find('Images', 'a.jpg')).toBeDefined();
-    expect(zip.find('Texts', 'authors.xml')).toBeUndefined();
+    expect(zip.find('Texts', 'other.xml')).toBeUndefined();
   });
 
   it('превышение лимита → too_large', () => {

@@ -1,5 +1,5 @@
 import type { ContentItem, Pack, PriceRange, Question, QuestionType, Round, Theme } from '../pack/index.ts';
-import { inherit, readAnswers, readInfo } from './info.ts';
+import { createRefResolver, inherit, readAnswers, readInfo, type InfoRefResolver } from './info.ts';
 import { parseNumberSet } from './numberSet.ts';
 import type { MediaKind, ParseContext, WarningLocation } from './types.ts';
 import { attr, child, children, parseBool, parseDuration, parseInteger, text, type XmlNode } from './xml.ts';
@@ -9,6 +9,7 @@ import { attr, child, children, parseBool, parseDuration, parseInteger, text, ty
  *
  * @param doc Корневой узел `<package>` (элемент, не документ): `attr(doc, 'name')`, `child(doc, 'rounds')`.
  * @param ctx Контекст импорта: `ctx.resolveMedia(...)` для ссылок `@файл`, `ctx.warn(...)` для предупреждений.
+ * @param texts Цели ссылок `@id` авторов и источников: узел с корнями `Texts/authors.xml` и `Texts/sources.xml`.
  * @returns `Pack` без пост-обработки. Пустые темы и раунды парсер оставляет как есть: их удаляет `importSiq`
  *   (`empty_theme_removed`, `empty_round_removed`). Все остальные поля обязательны и должны проходить `Pack.parse`.
  *
@@ -24,11 +25,19 @@ import { attr, child, children, parseBool, parseDuration, parseInteger, text, ty
  * - наследование авторов/источников и маппинг типов v4 → `QuestionType` — в парсере.
  * Бросать исключения на плохих данных не нужно, только предупреждения; фатально лишь отсутствие `rounds`.
  */
-export function parseV4(doc: XmlNode, ctx: ParseContext): Pack {
+/** Контекст разбора v4: ссылки авторов и источников разрешаются по `Texts/*.xml`. */
+type V4Context = ParseContext & { resolveRef: InfoRefResolver };
+
+export function parseV4(doc: XmlNode, parseCtx: ParseContext, texts?: XmlNode): Pack {
   const roundsNode = child(doc, 'rounds');
   if (!roundsNode) throw new Error('В пакете нет элемента rounds');
 
-  const info = readInfo(doc);
+  const ctx: V4Context = {
+    resolveMedia: (...args) => parseCtx.resolveMedia(...args),
+    warn: (...args) => parseCtx.warn(...args),
+    resolveRef: createRefResolver(texts),
+  };
+  const info = readInfo(doc, ctx.resolveRef);
   const tags = children(child(doc, 'tags') ?? {}, 'tag')
     .map((tag) => text(tag))
     .filter((tag) => tag.length > 0);
@@ -48,6 +57,7 @@ export function parseV4(doc: XmlNode, ctx: ParseContext): Pack {
     formatVersion: 1,
     name: attr(doc, 'name') ?? '',
     authors: info.authors,
+    sources: info.sources,
     ...(optional.date ? { date: optional.date } : {}),
     ...(difficulty !== undefined && difficulty >= 0 ? { difficulty } : {}),
     ...(optional.language ? { language: optional.language } : {}),
@@ -65,14 +75,14 @@ interface Inherited {
   sources: string[];
 }
 
-function readLogo(value: string | undefined, ctx: ParseContext): string | undefined {
+function readLogo(value: string | undefined, ctx: V4Context): string | undefined {
   if (!value) return undefined;
   if (value.startsWith('@')) return ctx.resolveMedia('image', value.slice(1)) ?? undefined;
   ctx.warn('external_media', { target: 'logo' });
   return undefined;
 }
 
-function parseRound(node: XmlNode, parent: Inherited, ctx: ParseContext): Round {
+function parseRound(node: XmlNode, parent: Inherited, ctx: V4Context): Round {
   const name = attr(node, 'name') ?? '';
   const rawType = attr(node, 'type')?.trim();
   const type = rawType?.toLowerCase();
@@ -85,7 +95,7 @@ function parseRound(node: XmlNode, parent: Inherited, ctx: ParseContext): Round 
     });
   }
 
-  const info = readInfo(node);
+  const info = readInfo(node, ctx.resolveRef);
   const own: Inherited = {
     authors: inherit(info.authors, parent.authors),
     sources: inherit(info.sources, parent.sources),
@@ -94,9 +104,9 @@ function parseRound(node: XmlNode, parent: Inherited, ctx: ParseContext): Round 
   return { name, kind, themes, ...(info.comment ? { comment: info.comment } : {}) };
 }
 
-function parseTheme(node: XmlNode, roundName: string, parent: Inherited, ctx: ParseContext): Theme {
+function parseTheme(node: XmlNode, roundName: string, parent: Inherited, ctx: V4Context): Theme {
   const name = attr(node, 'name') ?? '';
-  const info = readInfo(node);
+  const info = readInfo(node, ctx.resolveRef);
   const own: Inherited = {
     authors: inherit(info.authors, parent.authors),
     sources: inherit(info.sources, parent.sources),
@@ -123,7 +133,7 @@ function parseQuestion(
   node: XmlNode,
   where: { round: string; theme: string },
   parent: Inherited,
-  ctx: ParseContext,
+  ctx: V4Context,
 ): Question | null {
   const rawPrice = attr(node, 'price');
   const price = parseInteger(rawPrice);
@@ -201,7 +211,7 @@ function parseQuestion(
     );
     return null;
   }
-  const info = readInfo(node);
+  const info = readInfo(node, ctx.resolveRef);
   const { answers, wrongAnswers } = readAnswers(node);
 
   return {
@@ -223,7 +233,7 @@ function parseQuestion(
 function parseScenario(
   node: XmlNode,
   location: WarningLocation,
-  ctx: ParseContext,
+  ctx: V4Context,
 ): { content: ContentItem[]; answerContent: ContentItem[] } {
   const content: ContentItem[] = [];
   const answerContent: ContentItem[] = [];

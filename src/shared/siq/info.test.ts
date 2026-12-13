@@ -33,12 +33,12 @@ describe('readInfo', () => {
       '<info><authors><author>@a1</author><author>@missing</author></authors>' +
         '<sources><source>@s1#с.256</source><source>@s1</source></sources></info>',
     );
-    expect(readInfo(q, globals)).toEqual({ authors: ['Иван Петров'], sources: ['Энциклопедия, с.256', 'Энциклопедия'] });
+    expect(readInfo(q, globals)).toEqual({ authors: ['Иван Петров', 'missing'], sources: ['Энциклопедия, с.256', 'Энциклопедия'] });
   });
 
-  it('без resolver ссылки отбрасываются, пустые значения тоже', () => {
+  it('без resolver ссылки сохраняются текстом без @, пустые значения отбрасываются', () => {
     const q = question('<info><authors><author>@a1</author><author></author><author>Аня</author></authors></info>');
-    expect(readInfo(q).authors).toEqual(['Аня']);
+    expect(readInfo(q).authors).toEqual(['a1', 'Аня']);
   });
 });
 

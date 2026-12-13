@@ -55,20 +55,22 @@ describe('PackRepository', () => {
     await writeFile(join(partial, 'summary.pending'), JSON.stringify(summaryOf(id)));
     await writeFile(join(partial, 'media.json'), JSON.stringify({ 'Images/a.png': '0001.png' }));
     expect(await repo.list()).toEqual([summaryOf(saved)]);
-    expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
+    expect(await repo.resolveMedia(id, '0001.png')).toBeNull();
     await new PackRepository(repo.root).init();
     expect(await readdir(repo.root)).toEqual([saved]);
   });
 
-  it('хранит медиа под сгенерированными именами; регистр-близнецы не сливаются', async () => {
+  it('хранит медиа под случайными именами; регистр-близнецы не сливаются; по исходному пути не отдаёт', async () => {
     const id = await saveSample();
-    const a = await repo.resolveMedia(id, 'Images/A.PNG');
-    const b = await repo.resolveMedia(id, 'Images/a.png');
-    const c = await repo.resolveMedia(id, 'Images/weird.<ext>');
-    expect([a?.filePath, b?.filePath, c?.filePath]).toEqual(['0001.png', '0002.png', '0003']);
+    const names = (await repo.readMedia(id))!;
+    expect(Object.values(names)).toEqual([
+      expect.stringMatching(/^[a-f0-9]{32}\.png$/), expect.stringMatching(/^[a-f0-9]{32}\.png$/), expect.stringMatching(/^[a-f0-9]{32}$/),
+    ]);
+    const a = await repo.resolveMedia(id, names['Images/A.PNG']!);
+    const b = await repo.resolveMedia(id, names['Images/a.png']!);
     expect([...(await readFile(join(a!.root, a!.filePath)))]).toEqual([1]);
     expect([...(await readFile(join(b!.root, b!.filePath)))]).toEqual([2]);
-    expect(await repo.resolveMedia(id, 'Images/none.png')).toBeNull();
+    expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
     expect(await repo.resolveMedia(id, 'constructor')).toBeNull();
     expect((await readdir(join(dir, 'packs', id))).sort()).toEqual([
       'media',
@@ -101,7 +103,7 @@ describe('PackRepository', () => {
     const id = await saveSample();
     expect(await repo.remove(id)).toBe(true);
     expect(await repo.remove(id)).toBe(false);
-    expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
+    expect(await repo.readMedia(id)).toBeNull();
     expect(await repo.remove('../packs')).toBe(false);
   });
 });

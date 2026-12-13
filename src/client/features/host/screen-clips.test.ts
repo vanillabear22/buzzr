@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { HostPhaseView } from '../../../shared/game/index.ts';
-import type { ContentItem } from '../../../shared/pack/index.ts';
+import type { HostPhaseView, ScreenContentItem } from '../../../shared/game/index.ts';
 import { activeClips } from './screen-clips.ts';
 
 type QuestionPhase = Extract<HostPhaseView, { kind: 'question' }>;
 
-const video: ContentItem = { kind: 'video', src: 'q.mp4', placement: 'screen', waitForFinish: true };
-const audio: ContentItem = { kind: 'audio', src: 'a.mp3', placement: 'screen', waitForFinish: false };
-const text: ContentItem = { kind: 'text', text: 'Что за город?', placement: 'screen' };
+const video: ScreenContentItem = { kind: 'video', src: 'q.mp4', url: '/media/p/v.mp4', placement: 'screen', waitForFinish: true };
+const audio: ScreenContentItem = { kind: 'audio', src: 'a.mp3', url: '/media/p/a.mp3', placement: 'screen', waitForFinish: false };
+const text: ScreenContentItem = { kind: 'text', text: 'Что за город?', placement: 'screen' };
 
 function phase(extra: Partial<QuestionPhase>): QuestionPhase {
   return {

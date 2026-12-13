@@ -15,7 +15,8 @@ import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, Player
  */
 
 /** Публичные данные игрока (то, что видят все). */
-export const PlayerPublic = Player;
+/** `score: null` — счёт скрыт от этой роли (`showPlayerScores = false`, answers-and-scoring У1). */
+export const PlayerPublic = Player.extend({ score: z.number().nullable() });
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
 const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake']);
@@ -43,7 +44,7 @@ export type TimerView = z.infer<typeof TimerView>;
 export const BuzzView = z.object({ playerId: ParticipantId, lagMs: z.number().nonnegative() });
 export type BuzzView = z.infer<typeof BuzzView>;
 
-/** Элемент контента для общего экрана: медиа с `url` для загрузки. */
+/** Элемент контента с готовым `url` медиа: адрес роль получает только вместе с элементом (packs, У3). */
 export const ScreenContentItem = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
@@ -184,18 +185,18 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     ...QuestionBase,
     controls: PlayerControls,
     type: z.string(),
-    content: z.array(ContentItem),
+    content: z.array(ScreenContentItem),
     answers: z.array(z.string()),
     wrongAnswers: z.array(z.string()),
-    answerContent: z.array(ContentItem),
+    answerContent: z.array(ScreenContentItem),
     comment: z.string().optional(),
     sources: z.array(z.string()),
   }),
   z.object({
     ...FinalBase,
-    content: z.array(ContentItem),
+    content: z.array(ScreenContentItem),
     answers: z.array(z.string()),
-    answerContent: z.array(ContentItem),
+    answerContent: z.array(ScreenContentItem),
     comment: z.string().optional(),
     /** Все ставки, ответы и вердикты (`null` — ещё не сдано/не проверено). */
     entries: z.array(FinalEntry),
@@ -287,7 +288,7 @@ const serverNow = z.number();
 export const HostView = z.object({
   serverNow,
   code: RoomCode,
-  players: z.array(PlayerPublic),
+  players: z.array(Player),
   pack: PackRef.nullable(),
   phase: HostPhaseView,
   mediaContext: z.string().nullable(),
@@ -318,7 +319,7 @@ export type ScreenView = z.infer<typeof ScreenView>;
 export const PlayerView = z.object({
   serverNow,
   code: RoomCode,
-  me: PlayerPublic,
+  me: Player,
   players: z.array(PlayerPublic),
   showPlayerScores: z.boolean(),
   pack: PackRef.nullable(),
@@ -328,14 +329,23 @@ export const PlayerView = z.object({
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
-/** URL медиа для общего экрана: `/media/<packId>/<путь>`, сегменты пути кодируются отдельно. */
-export function mediaUrl(packId: string, src: string): string {
-  return `/media/${encodeURIComponent(packId)}/${src.split('/').map(encodeURIComponent).join('/')}`;
+/** URL медиа: `/media/<packId>/<случайное имя файла>` (packs, «Раздача медиа»). */
+export function mediaUrl(packId: string, name: string): string {
+  return `/media/${encodeURIComponent(packId)}/${encodeURIComponent(name)}`;
 }
 
 /** Поля копируются явно (не spread): лишнее, что попало бы в State, в представление не уйдёт. */
-function publicPlayer(player: Player): PlayerPublic {
+function publicPlayer(player: Player): Player {
   return { id: player.id, name: player.name, color: player.color, score: player.score, connected: player.connected };
+}
+
+function maskedPlayer(player: Player, showScore: boolean): PlayerPublic {
+  return { ...publicPlayer(player), score: showScore ? player.score : null };
+}
+
+/** Счёт виден всем, если табло его показывает или игра закончена (итоги). */
+function scoresPublic(state: State): boolean {
+  return state.settings.showPlayerScores || state.phase.kind === 'finished';
 }
 
 function packRef(pack: PackRef | null): PackRef | null {
@@ -451,8 +461,13 @@ function finalQuestionVisible(phase: FinalPhase): boolean {
   return phase.step.kind !== 'remove' && phase.step.kind !== 'stake';
 }
 
+/** Правильный ответ финала — после раскрытия последнего участника (final-round, У6). */
+function finalAnswerShown(phase: FinalPhase): boolean {
+  return phase.step.kind === 'reveal' && phase.revealed >= phase.revealOrder.length;
+}
+
 function finalAnswerContent(phase: FinalPhase, question: Question | undefined): readonly ContentItem[] | null {
-  return phase.step.kind === 'reveal' && question?.answerContent.some(item => item.kind !== 'html')
+  return finalAnswerShown(phase) && question?.answerContent.some(item => item.kind !== 'html')
     ? question.answerContent : null;
 }
 
@@ -507,7 +522,7 @@ function finalData(state: State, phase: FinalPhase) {
     })),
   };
   return { base, question, content: finalQuestionVisible(phase) ? question?.content ?? [] : [],
-    answers: phase.step.kind === 'reveal' ? question?.answers ?? [] : null };
+    answers: finalAnswerShown(phase) ? question?.answers ?? [] : null };
 }
 
 function hostPhase(state: State): HostPhaseView {
@@ -522,7 +537,8 @@ function hostPhase(state: State): HostPhaseView {
       return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
       const { base, question } = finalData(state, phase);
-      return { ...base, content: question?.content ?? [], answers: question?.answers ?? [], answerContent: question?.answerContent ?? [],
+      return { ...base, content: withUrl(state, question?.content ?? []), answers: question?.answers ?? [],
+        answerContent: withUrl(state, question?.answerContent ?? []),
         ...(question?.comment ? { comment: question.comment } : {}),
         entries: phase.participants.map(playerId => ({ playerId, stake: phase.stakes[playerId] ?? null,
           answer: phase.answers[playerId] ?? null, verdict: phase.verdicts[playerId] ?? null })) };
@@ -533,10 +549,10 @@ function hostPhase(state: State): HostPhaseView {
         ...questionBase(state, phase, true),
         controls: controlsFor(state, phase, question),
         type: question.type,
-        content: question.content.map((item) => ({ ...item })),
+        content: withUrl(state, question.content),
         answers: [...question.answers],
         wrongAnswers: [...question.wrongAnswers],
-        answerContent: question.answerContent.map((item) => ({ ...item })),
+        answerContent: withUrl(state, question.answerContent),
         ...(question.comment !== undefined ? { comment: question.comment } : {}),
         sources: [...question.sources],
       };
@@ -544,7 +560,9 @@ function hostPhase(state: State): HostPhaseView {
   }
 }
 
-function withUrl(packId: string, items: readonly ContentItem[]): ScreenContentItem[] {
+function withUrl(state: State, items: readonly ContentItem[]): ScreenContentItem[] {
+  const packId = state.pack?.id ?? '';
+  const names = state.game?.media ?? {};
   return items.map((item) => {
     const duration = item.durationSec !== undefined ? { durationSec: item.durationSec } : {};
     if (item.kind === 'text') {
@@ -559,7 +577,8 @@ function withUrl(packId: string, items: readonly ContentItem[]): ScreenContentIt
     return {
       kind: item.kind,
       src: item.src,
-      url: mediaUrl(packId, item.src),
+      // нет имени в media.json — пустой адрес: элемент покажется как недоступное медиа
+      url: Object.hasOwn(names, item.src) ? mediaUrl(packId, names[item.src] ?? '') : '',
       placement: item.placement,
       waitForFinish: item.waitForFinish,
       ...duration,
@@ -585,20 +604,18 @@ function screenPhase(state: State): ScreenPhaseView {
   const { phase } = state;
   if (phase.kind === 'final') {
     const { base, question, content, answers } = finalData(state, phase);
-    const packId = state.pack?.id ?? '';
     const answerContent = finalAnswerContent(phase, question);
-    return { ...base, content: withUrl(packId, content), answers,
-      answerContent: answerContent === null ? null : withUrl(packId, answerContent) };
+    return { ...base, content: withUrl(state, content), answers,
+      answerContent: answerContent === null ? null : withUrl(state, answerContent) };
   }
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
-  const packId = state.pack?.id ?? '';
   const reveal = questionShowsAnswer(phase, question);
   return {
     ...questionBase(state, phase),
-    content: contentHidden(phase, question) ? [] : withUrl(packId, question.content),
+    content: contentHidden(phase, question) ? [] : withUrl(state, question.content),
     answers: reveal ? [...question.answers] : null,
-    answerContent: reveal ? withUrl(packId, question.answerContent) : null,
+    answerContent: reveal ? withUrl(state, question.answerContent) : null,
   };
 }
 
@@ -743,7 +760,7 @@ export function toScreenView(state: State, now: number): ScreenView {
   return {
     serverNow: now,
     code: state.code,
-    players: state.players.map(publicPlayer),
+    players: state.players.map((player) => maskedPlayer(player, scoresPublic(state))),
     showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
     phase: screenPhase(state),
@@ -760,7 +777,7 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     serverNow: now,
     code: state.code,
     me: publicPlayer(me),
-    players: state.players.map(publicPlayer),
+    players: state.players.map((player) => maskedPlayer(player, player.id === playerId || scoresPublic(state))),
     showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
     phase: playerPhase(state, playerId, now),

@@ -182,7 +182,7 @@ describe('views в игре', () => {
       answerContent: null,
       content: [
         { kind: 'text' },
-        { kind: 'image', src: 'Images/кот 1.jpg', url: '/media/pk/Images/%D0%BA%D0%BE%D1%82%201.jpg' },
+        { kind: 'image', src: 'Images/кот 1.jpg', url: '/media/pk/0f1e2d3c.jpg' },
       ],
     });
   });
@@ -192,7 +192,7 @@ describe('views в игре', () => {
     const json = JSON.stringify(view);
     expect(json).toContain('ответ Q1');
     expect(json).toContain('пояснение');
-    expect(json).toContain('/media/pk/Audio/a.mp3');
+    expect(json).toContain('/media/pk/4b5a6978.mp3');
     for (const secret of ['СЕКРЕТНЫЙ', 'ИСТОЧНИК', 'не так']) expect(json).not.toContain(secret);
   });
 
@@ -346,8 +346,36 @@ describe('контекст воспроизведения', () => {
 });
 
 describe('mediaUrl', () => {
-  it('кодирует сегменты пути по отдельности', () => {
-    expect(mediaUrl('pk', 'Images/а б#?.png')).toBe('/media/pk/Images/%D0%B0%20%D0%B1%23%3F.png');
+  it('адрес из случайного имени, исходный путь в адрес не попадает', () => {
+    expect(mediaUrl('pk', 'ab#.png')).toBe('/media/pk/ab%23.png');
+    const host = toHostView(inQuestion(), NOW);
+    expect(host.phase).toMatchObject({ content: [{ kind: 'text' }, { url: '/media/pk/0f1e2d3c.jpg' }],
+      answerContent: [{ kind: 'text' }, { url: '/media/pk/4b5a6978.mp3' }] });
+  });
+
+  it('медиа без имени в media.json — пустой адрес', () => {
+    const state = inQuestion();
+    const view = toScreenView({ ...state, game: { ...state.game!, media: {} } }, NOW);
+    expect(view.phase).toMatchObject({ content: [{ kind: 'text' }, { url: '' }] });
+  });
+});
+
+describe('счёт при скрытом табло (У1)', () => {
+  const hidden = (state: State): State => ({ ...state, settings: { ...state.settings, showPlayerScores: false } });
+
+  it('экран без счёта, игрок — только свой, ведущий — все', () => {
+    const state = hidden(run(started(), { type: 'adjustScore', at: 1, playerId: 'p2', score: 300 }));
+    expect(toScreenView(state, NOW).players.map((p) => p.score)).toEqual([null, null, null]);
+    const phone = PlayerView.parse(toPlayerView(state, 'p2', NOW));
+    expect(phone.players.map((p) => p.score)).toEqual([null, 300, null]);
+    expect(phone.me.score).toBe(300);
+    expect(toHostView(state, NOW).players.map((p) => p.score)).toEqual([0, 300, 0]);
+  });
+
+  it('в итогах счёт виден всем', () => {
+    const state = hidden(started());
+    const finished: State = { ...state, phase: { kind: 'finished' } };
+    expect(toScreenView(finished, NOW).players.every((p) => p.score === 0)).toBe(true);
   });
 });
 

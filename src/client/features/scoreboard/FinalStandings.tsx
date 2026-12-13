@@ -24,7 +24,7 @@ export function FinalStandings({ players, stats }: { players: readonly PlayerPub
                 <span className="flex-1" />
                 {own && <span className="shrink-0 text-lg font-medium lg:text-2xl">{m.game_final_stats({ correct: own.correct, wrong: own.wrong })}</span>}
                 <span className={cn('shrink-0 text-right font-mono font-semibold lg:min-w-[220px]', first ? 'text-4xl lg:text-[64px]' : 'text-3xl lg:text-[44px]')}>
-                  {formatScore(player.score)}
+                  {formatScore(player.score ?? 0)}
                 </span>
               </div>
             </li>

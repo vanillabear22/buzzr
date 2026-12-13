@@ -115,6 +115,8 @@ export const Pack = z.object({
   formatVersion: z.literal(1),
   name: z.string(),
   authors: z.array(z.string()),
+  /** Источники пакета; в пакетах, сохранённых до их появления, нет поля. */
+  sources: z.array(z.string()).default([]),
   date: z.string().optional(),
   difficulty: z.int().nonnegative().optional(),
   language: z.string().optional(),

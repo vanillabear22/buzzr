@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { PackId, PackSummary } from '../../shared/protocol/index.ts';
@@ -14,8 +15,10 @@ export interface SavePackInput {
   summary: PackSummary;
   report: ImportReport;
   media: MediaFile[];
-  source?: Uint8Array;
 }
+
+/** Путь медиа в пакете → имя файла на диске. */
+export type MediaNames = Record<string, string>;
 
 /** Расширение для имени на диске: только безопасное, в нижнем регистре. */
 function safeExtension(src: string): string {
@@ -28,12 +31,12 @@ function safeExtension(src: string): string {
 
 /**
  * Распакованные пакеты в `<root>/<id>/`: `pack.json`, `summary.json`, `report.json`,
- * `media.json` (src → имя файла на диске) и `media/<n><.ext>`.
+ * `media.json` (src → имя файла на диске) и `media/<случайное имя><.ext>`. Исходный `.siq` — в истории.
  */
 export class PackRepository {
   readonly root: string;
   private ready: Promise<void> | undefined;
-  private readonly mediaIndex = new Map<string, Record<string, string>>();
+  private readonly mediaIndex = new Map<string, MediaNames>();
 
   constructor(root: string) {
     this.root = resolve(root);
@@ -52,13 +55,11 @@ export class PackRepository {
     await mkdir(dir);
     try {
       await writeFile(pending, JSON.stringify(input.summary));
-      if (input.source) await writeFile(join(dir, 'source.siq'), input.source);
       await mkdir(join(dir, 'media'));
-      const index: Record<string, string> = {};
-      let n = 0;
+      const index: MediaNames = {};
       for (const file of input.media) {
-        n += 1;
-        const diskName = `${String(n).padStart(4, '0')}${safeExtension(file.path)}`;
+        // 128 бит: адрес медиа не угадать и не вывести из content.xml (packs, У3)
+        const diskName = `${randomBytes(16).toString('hex')}${safeExtension(file.path)}`;
         index[file.path] = diskName;
         await writeFile(join(dir, 'media', diskName), file.data);
       }
@@ -101,20 +102,24 @@ export class PackRepository {
     return this.readJson(id, 'report.json');
   }
 
-  /** Папка с медиа и имя файла на диске для `src`; `null`, если такого нет. */
-  async resolveMedia(id: string, src: string): Promise<{ filePath: string; root: string } | null> {
+  /** `media.json` опубликованного пакета; `null`, если пакета нет. */
+  async readMedia(id: string): Promise<MediaNames | null> {
     if (!PackId.safeParse(id).success) return null;
-    let index = this.mediaIndex.get(id);
-    if (!index) {
-      if (!(await this.readSummary(id))) return null;
-      const raw = await this.readJson(id, 'media.json');
-      if (typeof raw !== 'object' || raw === null) return null;
-      index = raw as Record<string, string>;
-      this.mediaIndex.set(id, index);
-    }
-    const filePath = Object.hasOwn(index, src) ? index[src] : undefined;
-    if (filePath === undefined) return null;
-    return { filePath, root: join(this.root, id, 'media') };
+    const cached = this.mediaIndex.get(id);
+    if (cached) return cached;
+    if (!(await this.readSummary(id))) return null;
+    const raw = await this.readJson(id, 'media.json');
+    if (typeof raw !== 'object' || raw === null) return null;
+    const index = raw as MediaNames;
+    this.mediaIndex.set(id, index);
+    return index;
+  }
+
+  /** Папка с медиа для имени файла на диске; исходный путь из пакета или неизвестное имя — `null`. */
+  async resolveMedia(id: string, name: string): Promise<{ filePath: string; root: string } | null> {
+    const index = await this.readMedia(id);
+    if (!index || !Object.values(index).includes(name)) return null;
+    return { filePath: name, root: join(this.root, id, 'media') };
   }
 
   /** `true`, если пакет существовал. */

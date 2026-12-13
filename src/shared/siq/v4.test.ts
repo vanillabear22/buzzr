@@ -227,6 +227,32 @@ describe('parseV4: правила маппинга', () => {
     expect(t1!.questions[0]!.comment).toBeUndefined();
   });
 
+  it('ссылки @id разрешаются по Texts/authors.xml и Texts/sources.xml; неразрешённые — текстом без @', () => {
+    const xml = pkg(
+      '',
+      `<round name="Р"><themes><theme name="Т"><questions>
+        <question price="100"><info><authors><author>@a1</author><author>@nobody</author></authors><sources><source>@s1#с. 7</source></sources></info><scenario><atom>q</atom></scenario><right><answer>a</answer></right></question>
+      </questions></theme></themes></round>`,
+      `<info><sources><source>@s1</source></sources></info>`,
+    );
+    const r = importXml(xml, {
+      'Texts/authors.xml': '<?xml version="1.0" encoding="utf-8"?><Authors><Author id="a1"><Name>Иван</Name><Surname>Петров</Surname></Author></Authors>',
+      'Texts/sources.xml': '<?xml version="1.0" encoding="utf-8"?><Sources><Source id="s1"><Title>Книга</Title></Source></Sources>',
+    });
+    const q = firstQuestion(r);
+    expect(q.authors).toEqual(['Иван Петров', 'nobody']);
+    expect(q.sources).toEqual(['Книга, с. 7']);
+    expect(r.pack.sources).toEqual(['Книга']);
+    expect(r.media).toEqual([]);
+  });
+
+  it('без Texts/*.xml ссылки сохраняются текстом', () => {
+    const r = singleQuestion(
+      '<question price="100"><info><authors><author>@a1</author></authors></info><scenario><atom>q</atom></scenario><right><answer>a</answer></right></question>',
+    );
+    expect(firstQuestion(r).authors).toEqual(['a1']);
+  });
+
   it('один файл по двум ссылкам даёт один media', () => {
     const r = singleQuestion(
       `<question price="100"><scenario><atom type="image">@p.png</atom><atom type="marker"/><atom type="image">@p.png</atom></scenario><right><answer>x</answer></right></question>`,

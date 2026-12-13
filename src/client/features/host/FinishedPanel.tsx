@@ -1,4 +1,4 @@
-import type { PlayerPublic, PlayerStats } from '../../../shared/game/index.ts';
+import type { Player, PlayerStats } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { formatScore } from '@/lib/format';
 import { sortStandings } from '@/lib/ranking';
@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { PlayerDot } from '@/ui/player-dot';
 
 /** Итоги на пульте (Host-Game-End): места по счёту, верные и неверные ответы; первые места подсвечены. */
-export function FinishedPanel({ players, stats }: { players: readonly PlayerPublic[]; stats: Record<string, PlayerStats> }) {
+export function FinishedPanel({ players, stats }: { players: readonly Player[]; stats: Record<string, PlayerStats> }) {
   return (
     <section aria-labelledby="host-results" className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage p-6">
       <h2 id="host-results" role="status" className="mb-2 font-title text-[22px] font-bold">{m.host_finished_title()}</h2>

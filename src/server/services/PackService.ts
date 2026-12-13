@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { mediaUrl } from '../../shared/game/index.ts';
 import { Pack } from '../../shared/pack/index.ts';
-import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
+import { HistoryId, ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
 import { SiqImportError, type SiqImportErrorCode, type SiqImportResult } from '../../shared/siq/index.ts';
-import { PackRepository } from '../storage/PackRepository.ts';
+import { PackRepository, type MediaNames } from '../storage/PackRepository.ts';
 import { PackHistoryRepository } from '../storage/PackHistoryRepository.ts';
 import type { PackLibrary } from './ports.ts';
 
@@ -27,8 +27,13 @@ export function importInWorker(bytes: Uint8Array): Promise<SiqImportResult> {
   });
 }
 
+/**
+ * Пакеты: исходный `.siq` — в истории с момента импорта, `data/packs/<id>` — распакованный кэш
+ * (packs, И8): нет папки, а `.siq` есть — пакет распаковывается заново под тем же id.
+ */
 export class PackService implements PackLibrary {
   private readonly archiving = new Map<string, Promise<void>>();
+  private readonly rebuilding = new Map<string, Promise<boolean>>();
 
   constructor(
     private readonly repo: PackRepository,
@@ -36,8 +41,8 @@ export class PackService implements PackLibrary {
     private readonly parse: (bytes: Uint8Array) => Promise<SiqImportResult> = importInWorker,
   ) {}
 
-  async recordPlayed(summary: PackSummary, at: number): Promise<void> {
-    const writing = this.history.record(summary, join(this.repo.root, PackId.parse(summary.id), 'source.siq'), at);
+  async recordPlayed(summary: PackSummary, at: number, inUse: ReadonlySet<string>): Promise<void> {
+    const writing = this.history.record(summary, at, inUse);
     this.archiving.set(summary.id, writing);
     try {
       await writing;
@@ -48,28 +53,29 @@ export class PackService implements PackLibrary {
 
   /**
    * Подготавливает хранилище при старте: удаляет недописанные загрузки и пакеты, на которые не ссылается
-   * ни одна восстановленная комната (`keep`). История не затрагивается.
+   * ни одна восстановленная комната (`keep`), и их несыгранные `.siq`. Записи истории не затрагиваются.
    */
   async init(keep: ReadonlySet<string> = new Set()): Promise<void> {
     await this.repo.init();
     for (const summary of await this.repo.list()) {
       if (!keep.has(summary.id)) await this.repo.remove(summary.id);
     }
+    await this.history.pruneUnplayed(keep);
   }
 
-  async get(id: string): Promise<{ summary: PackSummary; pack: Pack } | null> {
-    if (!PackId.safeParse(id).success) return null;
+  async get(id: string): Promise<{ summary: PackSummary; pack: Pack; media: MediaNames } | null> {
+    if (!PackId.safeParse(id).success || !(await this.cached(id))) return null;
     const summary = await this.repo.readSummary(id);
     if (!summary) return null;
     const pack = Pack.safeParse(await this.repo.readPack(id));
-    return pack.success ? { summary, pack: pack.data } : null;
+    return pack.success ? { summary, pack: pack.data, media: (await this.repo.readMedia(id)) ?? {} } : null;
   }
 
   async info(id: string): Promise<PackInfo | null> {
     const stored = await this.get(id);
     if (!stored) return null;
-    const { summary, pack } = stored;
-    const { authors, tags, comment, date, language, publisher, difficulty, restriction, logo, rounds } = pack;
+    const { summary, pack, media } = stored;
+    const { authors, sources, tags, comment, date, language, publisher, difficulty, restriction, logo, rounds } = pack;
     const parsed = ImportReport.safeParse(await this.repo.readReport(id));
     const report = parsed.success ? parsed.data : {
       sourceVersion: summary.sourceVersion,
@@ -86,6 +92,7 @@ export class PackService implements PackLibrary {
       summary,
       report,
       authors,
+      sources,
       tags,
       comment,
       date,
@@ -93,7 +100,7 @@ export class PackService implements PackLibrary {
       publisher,
       difficulty,
       restriction,
-      ...(logo ? { logoUrl: mediaUrl(id, logo) } : {}),
+      ...(logo && media[logo] ? { logoUrl: mediaUrl(id, media[logo]) } : {}),
       rounds: rounds.map(({ themes, ...round }) => ({
         ...round,
         themes: themes.map(({ questions, ...theme }) => ({ ...theme, questions: questions.length })),
@@ -101,9 +108,11 @@ export class PackService implements PackLibrary {
     };
   }
 
+  /** Пакет больше не нужен комнатам: удаляется кэш и `.siq`, если пакет не сыгран. */
   async remove(id: string): Promise<boolean> {
     if (!PackId.safeParse(id).success) return false;
     await this.archiving.get(id)?.catch(() => {});
+    if (HistoryId.safeParse(id).success) await this.history.dropUnplayed(id);
     if ((await this.repo.readSummary(id))?.id !== id) return false;
     return this.repo.remove(id);
   }
@@ -112,8 +121,12 @@ export class PackService implements PackLibrary {
   async importSiq(bytes: Uint8Array): Promise<{ summary: PackSummary; report: ImportReport }> {
     const id = createHash('sha256').update(bytes).digest('hex');
     const existing = await this.published(id);
-    if (existing) return existing;
+    if (existing) {
+      await this.history.store(id, bytes);
+      return existing;
+    }
     const { pack, media, report } = await this.parse(bytes);
+    await this.history.store(id, bytes);
     const packJsonBytes = Buffer.byteLength(JSON.stringify(pack));
     const summary: PackSummary = {
       id,
@@ -127,7 +140,7 @@ export class PackService implements PackLibrary {
       warnings: report.warnings.length,
     };
     try {
-      await this.repo.save(id, { pack, summary, report, media, source: bytes });
+      await this.repo.save(id, { pack, summary, report, media });
     } catch (error) {
       // тот же файл одновременно загрузила другая комната и уже опубликовала
       const raced = await this.published(id);
@@ -137,16 +150,30 @@ export class PackService implements PackLibrary {
     return { summary, report };
   }
 
+  /** Кэш распакованного пакета есть или восстановлен из `.siq` истории. */
+  private async cached(id: string): Promise<boolean> {
+    if (await this.repo.readSummary(id)) return true;
+    if (!HistoryId.safeParse(id).success || !(await this.history.has(id))) return false;
+    let job = this.rebuilding.get(id);
+    if (!job) {
+      // битый .siq или ошибка записи — пакета нет (pack_not_found), а не падение
+      job = this.history.read(id).then((bytes) => this.importSiq(bytes)).then(() => true, () => false)
+        .finally(() => this.rebuilding.delete(id));
+      this.rebuilding.set(id, job);
+    }
+    return job;
+  }
+
   private async published(id: string): Promise<{ summary: PackSummary; report: ImportReport } | null> {
     const summary = await this.repo.readSummary(id);
     const report = ImportReport.safeParse(await this.repo.readReport(id));
     return summary && report.success ? { summary, report: report.data } : null;
   }
 
-  /** Для HTTP-раздачи: папка и имя файла на диске. `null` для невалидного id или неизвестного src. */
-  async resolveMedia(packId: string, src: string): Promise<{ filePath: string; root: string } | null> {
+  /** Для HTTP-раздачи: папка и имя файла на диске. `null` для невалидного id или неизвестного имени. */
+  async resolveMedia(packId: string, name: string): Promise<{ filePath: string; root: string } | null> {
     if (!PackId.safeParse(packId).success) return null;
-    return this.repo.resolveMedia(packId, src);
+    return this.repo.resolveMedia(packId, name);
   }
 }
 

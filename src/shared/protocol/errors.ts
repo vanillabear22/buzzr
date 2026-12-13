@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { RULE_ERROR_CODES } from '../game/index.ts';
+import { SIQ_IMPORT_ERROR_CODES } from '../siq/report.ts';
 
 /** Коды ошибок сокета: правила игры + транспортные и сервисные. */
 export const ERROR_CODES = [
   ...RULE_ERROR_CODES,
+  /** Импорт пакета из истории не удался по причине в файле — те же коды, что у загрузки. */
+  ...SIQ_IMPORT_ERROR_CODES,
   /** Payload не прошёл Zod-валидацию. */
   'invalid_payload',
   /** Участник не найден (или токен неверный при resume). */

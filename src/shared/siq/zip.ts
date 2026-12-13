@@ -46,6 +46,8 @@ function isNeededEntry(name: string): boolean {
   if (/[\\/]$/.test(name)) return false;
   const segments = splitEntryName(name).map((s) => safeDecode(s).toLowerCase());
   if (segments.length === 1) return segments[0] === 'content.xml';
+  // v4: цели ссылок на авторов и источников
+  if (segments.length === 2 && segments[0] === 'texts') return segments[1] === 'authors.xml' || segments[1] === 'sources.xml';
   return MEDIA_FOLDERS_LOWER.has(segments[0] ?? '');
 }
 

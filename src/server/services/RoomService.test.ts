@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type Roo
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
+import { SiqImportError } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 import { ROOM_IDLE_MS, RoomService, type RoomRandom, type RoomServiceDeps } from './RoomService.ts';
 
@@ -47,8 +48,8 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
       clear: () => Promise.resolve(),
     },
     recordPlayed: () => Promise.resolve(),
-    info: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), report, authors: [], tags: [], rounds: [] } : null),
-    get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack() } : null),
+    info: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), report, authors: [], sources: [], tags: [], rounds: [] } : null),
+    get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack(), media: {} } : null),
     remove: (id) => {
       removed.push(id);
       return Promise.resolve(ids.includes(id));
@@ -265,6 +266,27 @@ describe('RoomService', () => {
     await rooms.replacePack(hostToken, Uint8Array.of(2));
     expect(await rooms.packInfo(code)).toMatchObject({ summary: { id: 'p2' } });
     expect(packs.removed).toEqual(['p1']);
+  });
+
+  it('пакет из истории: нет файла — pack_not_found, ошибка импорта — её код (И5)', async () => {
+    const { rooms, packs } = setup();
+    const { code } = rooms.createRoom();
+    const id = 'a'.repeat(64);
+    packs.history.read = () => Promise.reject(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+    await expect(rooms.selectHistoryPack(code, id)).rejects.toSatisfy((e) => codeOf(e) === 'pack_not_found');
+    packs.history.read = () => Promise.resolve(Uint8Array.of(9));
+    packs.importSiq = () => Promise.reject(new SiqImportError('not_zip'));
+    await expect(rooms.selectHistoryPack(code, id)).rejects.toSatisfy((e) => codeOf(e) === 'not_zip');
+  });
+
+  it('удаление из истории получает пакеты комнат', async () => {
+    const { rooms, packs } = setup();
+    const { hostToken } = rooms.createRoom();
+    await rooms.replacePack(hostToken, Uint8Array.of(1));
+    const remove = vi.fn(() => Promise.resolve());
+    packs.history.remove = remove;
+    await rooms.deleteHistoryPack('b'.repeat(64));
+    expect(remove).toHaveBeenCalledWith('b'.repeat(64), new Set(['p1']));
   });
 
   it('screenPackPreview: null без пакета, иначе краткие сведения со статистикой отчёта', async () => {

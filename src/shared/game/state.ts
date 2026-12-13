@@ -197,8 +197,12 @@ export const Snapshot = z.object({
 export type Snapshot = z.infer<typeof Snapshot>;
 
 /** Состояние партии; `null` в лобби. */
+/** Путь медиа в пакете → случайное имя файла на диске (packs, «Имена на диске»): из него строится адрес. */
+export const MediaNames = z.record(z.string(), z.string());
+
 export const Game = z.object({
   pack: Pack,
+  media: MediaNames.default({}),
   roundIndex: z.int().nonnegative(),
   /** Ключи `${themeIndex}:${questionIndex}` сыгранных вопросов текущего раунда. */
   played: z.array(z.string()),

@@ -31,6 +31,7 @@ export const PackInfo = z.object({
   summary: PackSummary,
   report: ImportReport,
   authors: z.array(z.string()),
+  sources: z.array(z.string()),
   tags: z.array(z.string()),
   comment: z.string().optional(),
   date: z.string().optional(),
@@ -84,11 +85,11 @@ export const HttpErrorBody = z.object({
 export type HttpErrorBody = z.infer<typeof HttpErrorBody>;
 
 /**
- * `GET /media/:packId/*` — раздача файла пакета; `*` — путь внутри пакета (`Images/pic.jpg`),
- * как в `src` Pack. Сервер дополнительно проверяет путь (MediaPath), прежде чем идти на диск.
+ * `GET /media/:packId/*` — раздача файла пакета; `*` — случайное имя файла на диске из `media.json`
+ * (128 бит в hex и безопасное расширение, packs У3). Исходный путь из пакета (`Images/pic.jpg`) не подходит.
  */
 export const MediaParams = z.object({
   packId: PackId,
-  '*': z.string().min(1).max(512),
+  '*': z.string().regex(/^[a-f0-9]{32}(\.[a-z0-9]{1,5})?$/),
 });
 export type MediaParams = z.infer<typeof MediaParams>;

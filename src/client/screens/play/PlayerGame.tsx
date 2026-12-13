@@ -62,7 +62,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
         <PhoneScoreList
           header={finished ? m.play_final_score() : scores ? m.play_score() : m.play_score_hidden()}
           rows={(scores ? ranked : ranked.filter(({ player }) => player.id === me.id))
-            .map(({ player, rank }) => ({ player, score: formatScore(player.score), ...(finished && { place: rank }) }))}
+            .map(({ player, rank }) => ({ player, score: formatScore(player.score ?? 0), ...(finished && { place: rank }) }))}
           meId={me.id}
         />
       </div>

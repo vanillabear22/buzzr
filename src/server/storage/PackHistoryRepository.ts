@@ -1,10 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HistoryId, PackHistoryEntry, type PackSummary } from '../../shared/protocol/index.ts';
 
-/** В истории хранится исходный SIQ со всеми медиа. Рабочая копия комнаты живёт отдельно. */
+/** Сколько сыгранных пакетов хранит история (packs, И7). */
+const HISTORY_LIMIT = 20;
+
+/**
+ * `<id>.siq` — исходный файл пакета с момента импорта (единственная копия, packs И8); `<id>.json` — запись
+ * сыгранного пакета. `.siq` без `.json` — пакет импортирован, но не сыгран. `inUse` — id пакетов в комнатах:
+ * их `.siq` не удаляется, пока пакет в комнате.
+ */
 export class PackHistoryRepository {
   private pending = Promise.resolve();
 
@@ -19,32 +25,107 @@ export class PackHistoryRepository {
     return result;
   }
 
-  record(summary: PackSummary, source: string, at: number): Promise<void> {
+  private path(id: string, ext: 'siq' | 'json'): string {
+    return join(this.root, `${HistoryId.parse(id)}.${ext}`);
+  }
+
+  /** Кладёт исходный `.siq`, если его ещё нет. */
+  store(id: string, bytes: Uint8Array): Promise<void> {
     return this.ordered(async () => {
-      const hash = createHash('sha256');
-      for await (const chunk of createReadStream(source)) hash.update(chunk);
-      const id = hash.digest('hex');
+      if (await exists(this.path(id, 'siq'))) return;
       await mkdir(this.root, { recursive: true });
-      const archive = join(this.root, id + '.siq');
-      const temp = join(this.root, randomUUID() + '.tmp');
-      try {
-        const existing = await stat(archive).catch((e: NodeJS.ErrnoException) => {
-          if (e.code !== 'ENOENT') throw e;
-          return null;
-        });
-        if (!existing) {
-          await copyFile(source, temp);
-          await rename(temp, archive);
-        }
-        const entry = PackHistoryEntry.parse({
-          ...summary, id, sizeBytes: (await stat(archive)).size, lastPlayedAt: new Date(at).toISOString(),
-        });
-        await writeFile(temp, JSON.stringify(entry));
-        await rename(temp, join(this.root, id + '.json'));
-      } finally {
-        await rm(temp, { force: true });
+      await this.writeAtomic(this.path(id, 'siq'), bytes);
+    });
+  }
+
+  has(id: string): Promise<boolean> {
+    return this.ordered(() => exists(this.path(id, 'siq')));
+  }
+
+  /** Запись сыгранного пакета; `.siq` уже лежит с импорта. Лишние старые записи удаляются. */
+  record(summary: PackSummary, at: number, inUse: ReadonlySet<string>): Promise<void> {
+    return this.ordered(async () => {
+      const { id } = summary;
+      const entry = PackHistoryEntry.parse({
+        ...summary, sizeBytes: (await stat(this.path(id, 'siq'))).size, lastPlayedAt: new Date(at).toISOString(),
+      });
+      await this.writeAtomic(this.path(id, 'json'), JSON.stringify(entry));
+      const stale = (await this.entries()).slice(HISTORY_LIMIT);
+      for (const old of stale) await this.drop(old.id, inUse);
+    });
+  }
+
+  list(): Promise<PackHistoryEntry[]> {
+    return this.ordered(() => this.entries());
+  }
+
+  read(id: string): Promise<Uint8Array> {
+    return this.ordered(() => readFile(this.path(id, 'siq')));
+  }
+
+  remove(id: string, inUse: ReadonlySet<string>): Promise<void> {
+    return this.ordered(() => this.drop(id, inUse));
+  }
+
+  clear(inUse: ReadonlySet<string>): Promise<void> {
+    return this.ordered(async () => {
+      for (const file of await this.files()) {
+        const match = /^([a-f0-9]{64})\.json$/.exec(file);
+        if (match?.[1]) await this.drop(match[1], inUse);
       }
     });
+  }
+
+  /** Удаляет `.siq` несыгранного пакета (без `.json`): пакет больше не нужен ни одной комнате. */
+  dropUnplayed(id: string): Promise<void> {
+    return this.ordered(async () => {
+      if (!(await exists(this.path(id, 'json')))) await rm(this.path(id, 'siq'), { force: true });
+    });
+  }
+
+  /** При старте: `.siq` без `.json`, не нужные восстановленным комнатам (`keep`). */
+  pruneUnplayed(keep: ReadonlySet<string>): Promise<void> {
+    return this.ordered(async () => {
+      const files = new Set(await this.files());
+      for (const file of files) {
+        const id = file.slice(0, -4);
+        if (file.endsWith('.siq') && HistoryId.safeParse(id).success && !files.has(id + '.json') && !keep.has(id)) {
+          await rm(join(this.root, file), { force: true });
+        }
+      }
+    });
+  }
+
+  private async drop(id: string, inUse: ReadonlySet<string>): Promise<void> {
+    await rm(this.path(id, 'json'), { force: true });
+    if (!inUse.has(id)) await rm(this.path(id, 'siq'), { force: true });
+  }
+
+  /** Записи с `.json` и `.siq`, от последней сыгранной. */
+  private async entries(): Promise<PackHistoryEntry[]> {
+    const entries: PackHistoryEntry[] = [];
+    const files = new Set(await this.files());
+    for (const file of files) {
+      const id = file.slice(0, -5);
+      if (!file.endsWith('.json') || !HistoryId.safeParse(id).success || !files.has(id + '.siq')) continue;
+      const entry = await readFile(join(this.root, file), 'utf8')
+        .then((text) => PackHistoryEntry.safeParse(JSON.parse(text)))
+        .catch(() => null);
+      // битая запись не прячет остальные
+      if (entry?.success && entry.data.id === id) entries.push(entry.data);
+      else this.logger.warn({ id }, 'pack history entry skipped');
+    }
+    return entries.sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt));
+  }
+
+  private async writeAtomic(target: string, data: Uint8Array | string): Promise<void> {
+    const temp = join(this.root, randomUUID() + '.tmp');
+    try {
+      await writeFile(temp, data);
+      await rename(temp, target);
+    } finally {
+      await rm(temp, { force: true });
+    }
   }
 
   private async files() {
@@ -55,42 +136,11 @@ export class PackHistoryRepository {
       throw error;
     }
   }
+}
 
-  list(): Promise<PackHistoryEntry[]> {
-    return this.ordered(async () => {
-      const entries: PackHistoryEntry[] = [];
-      const files = new Set(await this.files());
-      for (const file of files) {
-        const id = file.slice(0, -5);
-        if (!file.endsWith('.json') || !HistoryId.safeParse(id).success || !files.has(id + '.siq')) continue;
-        const entry = await readFile(join(this.root, file), 'utf8')
-          .then((text) => PackHistoryEntry.safeParse(JSON.parse(text)))
-          .catch(() => null);
-        // битая запись не прячет остальные
-        if (entry?.success && entry.data.id === id) entries.push(entry.data);
-        else this.logger.warn({ id }, 'pack history entry skipped');
-      }
-      return entries.sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt));
-    });
-  }
-
-  read(id: string): Promise<Uint8Array> {
-    return this.ordered(() => readFile(join(this.root, HistoryId.parse(id) + '.siq')));
-  }
-
-  remove(id: string): Promise<void> {
-    return this.ordered(async () => {
-      const base = join(this.root, HistoryId.parse(id));
-      await rm(base + '.siq', { force: true });
-      await rm(base + '.json', { force: true });
-    });
-  }
-
-  clear(): Promise<void> {
-    return this.ordered(async () => {
-      for (const file of await this.files()) {
-        if (/^[a-f0-9]{64}\.(siq|json)$/.test(file)) await rm(join(this.root, file), { force: true });
-      }
-    });
-  }
+async function exists(path: string): Promise<boolean> {
+  return stat(path).then(() => true, (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  });
 }

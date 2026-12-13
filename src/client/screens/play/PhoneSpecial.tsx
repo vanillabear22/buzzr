@@ -67,7 +67,7 @@ function GiveSecret({ phase, view, targets, busy, send }: { phase: Question; vie
               <PlayerAvatar name={player.name} color={player.color} inverted className="size-9 text-[15px]" />
               <span className="min-w-0 truncate text-xl font-semibold">{player.name}</span>
               <span className="flex-1" />
-              {view.showPlayerScores && <span className="font-mono text-base font-semibold">{formatScore(player.score)}</span>}
+              {view.showPlayerScores && <span className="font-mono text-base font-semibold">{formatScore(player.score ?? 0)}</span>}
             </button>
           );
         })}

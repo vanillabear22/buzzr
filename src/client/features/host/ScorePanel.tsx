@@ -1,6 +1,6 @@
 import { Check, LayoutGrid, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import type { PlayerPublic } from '../../../shared/game/index.ts';
+import type { Player } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
 import { formatDelta, formatScore, parseScoreInput } from '@/lib/format';
@@ -13,7 +13,7 @@ import { PlayerDot } from '@/ui/player-dot';
 import { HOTKEY_LABELS } from './hotkeys.ts';
 
 interface ScorePanelProps {
-  players: readonly PlayerPublic[];
+  players: readonly Player[];
   chooserId: string | null;
   answeringId: string | null;
   /** Изменение счёта за текущий вопрос по игрокам. */
@@ -72,7 +72,7 @@ export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChoo
 }
 
 interface ScoreRowProps {
-  player: PlayerPublic;
+  player: Player;
   mark: string | null;
   active: boolean;
   delta: number;

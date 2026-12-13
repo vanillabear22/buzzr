@@ -283,6 +283,7 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
   const first = nextPlayableRound(action.pack, -1);
   const game: Game = {
     pack: action.pack,
+    media: action.media ?? {},
     roundIndex: Math.max(first, 0),
     played: [],
     chooserId: chooser?.id ?? null,

@@ -51,7 +51,7 @@ export function Scoreboard({ players, chooserId, activeId, deltas = NO_DELTAS, h
             {mark && <span className={cn('shrink-0 text-[13px] lg:text-lg', active ? 'text-ink' : 'text-haze')}>{mark}</span>}
             <span className="flex-1" />
             {!hideScores && delta !== 0 && <span className="shrink-0 font-mono text-[15px] lg:text-[22px]">{formatDelta(delta)}</span>}
-            {!hideScores && <span className="shrink-0 font-mono text-xl font-semibold whitespace-nowrap lg:text-[30px]">{formatScore(player.score)}</span>}
+            {!hideScores && <span className="shrink-0 font-mono text-xl font-semibold whitespace-nowrap lg:text-[30px]">{formatScore(player.score ?? 0)}</span>}
           </li>
         );
       })}

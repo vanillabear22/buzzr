@@ -202,7 +202,7 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
 
   return (
     <>
-      <QuestionCard view={view} phase={phase} />
+      <QuestionCard phase={phase} />
       <section className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage px-6 py-5">
         <header className="mb-1 flex items-center gap-2.5">
           <h2 className="text-[13px] font-semibold text-haze">{title}</h2>

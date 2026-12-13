@@ -11,7 +11,7 @@ import {
 import { parseV4 } from './v4.ts';
 import { parseV5 } from './v5.ts';
 import { attr, child, hasDescendant, parseXml, type XmlNode } from './xml.ts';
-import { openZip, type OpenZipOptions } from './zip.ts';
+import { openZip, type OpenZipOptions, type ZipIndex } from './zip.ts';
 
 function detectVersion(root: XmlNode): 4 | 5 {
   const raw = attr(root, 'version')?.trim();
@@ -64,6 +64,20 @@ function usedPaths(pack: Pack): Set<string> {
   return paths;
 }
 
+/** v4: цели ссылок `@id` — `Texts/authors.xml` (`<Authors>`) и `Texts/sources.xml` (`<Sources>`); битый файл — как нет. */
+function readTexts(zip: ZipIndex): XmlNode {
+  const read = (file: string): XmlNode => {
+    const entry = zip.find('Texts', file);
+    if (!entry) return {};
+    try {
+      return parseXml(strFromU8(entry.data));
+    } catch {
+      return {};
+    }
+  };
+  return { ...read('authors.xml'), ...read('sources.xml') };
+}
+
 function runParser(parse: (doc: XmlNode, ctx: ParseContext) => Pack, root: XmlNode, ctx: ParseContext): Pack {
   try {
     return parse(root, ctx);
@@ -99,7 +113,7 @@ export function importSiq(bytes: Uint8Array, options: OpenZipOptions = {}): SiqI
 
   const sourceVersion = detectVersion(root);
   const { ctx, warnings, usedMedia } = createParseSession(zip);
-  const parsed = runParser(sourceVersion === 4 ? parseV4 : parseV5, root, ctx);
+  const parsed = runParser(sourceVersion === 4 ? (doc, c) => parseV4(doc, c, readTexts(zip)) : parseV5, root, ctx);
 
   const rounds = removeEmpty(parsed.rounds, warnings);
   if (rounds.length === 0) {

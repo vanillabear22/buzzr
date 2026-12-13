@@ -253,7 +253,7 @@ describe('parseV5: правила', () => {
     expect(pack.rounds[1]?.themes[0]?.questions[0]?.authors).toEqual(['Автор раунда']);
   });
 
-  it('разрешает @id#примечание из global; нет записи — отбрасывает', () => {
+  it('разрешает @id#примечание из global; нет записи — текст ссылки без @', () => {
     const xml = pkg(
       `<round name="Р"><themes><theme name="Т"><questions>
         <question price="100"><info><sources><source>@s1#стр. 5</source><source>@missing</source></sources></info><params><param name="question"><item>?</item></param></params><right><answer>a</answer></right></question>
@@ -262,7 +262,7 @@ describe('parseV5: правила', () => {
       '<global><Sources><Source id="s1"><Title>Книга</Title><Author>Автор</Author></Source></Sources></global>',
     );
     const { pack } = run(xml);
-    expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5']);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5', 'missing']);
   });
 
   it('stakeAll даёт simple и unsupported_question_type', () => {

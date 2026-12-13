@@ -1,7 +1,6 @@
 import { FileCode2, Film, ImageIcon, Volume2 } from 'lucide-react';
 import { m } from '@/i18n';
-import { mediaUrl } from '../../../shared/game/index.ts';
-import type { ContentItem } from '../../../shared/pack/index.ts';
+import type { ScreenContentItem } from '../../../shared/game/index.ts';
 
 const MEDIA = {
   image: { label: () => m.host_media_image(), Icon: ImageIcon },
@@ -11,7 +10,7 @@ const MEDIA = {
 } as const;
 
 /** Контент вопроса для ведущего: текст и превью медиа (без звука). */
-export function ContentList({ items, packId }: { items: readonly ContentItem[]; packId?: string | undefined }) {
+export function ContentList({ items }: { items: readonly ScreenContentItem[] }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{m.host_content_empty()}</p>;
   return (
     <div className="grid gap-2">
@@ -23,8 +22,8 @@ export function ContentList({ items, packId }: { items: readonly ContentItem[]; 
                 {item.placement === 'replic' && <p className="text-xs text-muted-foreground">{m.host_content_replic()}</p>}
                 <p className={item.placement === 'replic' ? 'text-base italic' : 'text-[28px] leading-[1.4] font-medium'}>{item.text}</p>
               </>
-            ) : packId && item.kind !== 'html' ? (
-              <MediaPreview kind={item.kind} placement={item.placement} url={mediaUrl(packId, item.src)} />
+            ) : item.url && item.kind !== 'html' ? (
+              <MediaPreview kind={item.kind} placement={item.placement} url={item.url} />
             ) : (
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 {(() => {

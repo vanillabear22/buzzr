@@ -22,13 +22,14 @@ const clients: ClientSocket[] = [];
 const packSummary = { id: 'p1', name: 'Пакет', rounds: 1, questions: 1, mediaCount: 0, sizeBytes: 1, importedAt: '2026-01-01T00:00:00.000Z', sourceVersion: 5 as const, warnings: 0 };
 const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
 const packs: PackLibrary = {
-  info: () => Promise.resolve({ summary: packSummary, report, authors: [], tags: [], rounds: [] }),
+  info: () => Promise.resolve({ summary: packSummary, report, authors: [], sources: [], tags: [], rounds: [] }),
   get: (id) =>
     Promise.resolve(
       id === 'p1'
         ? {
             summary: packSummary,
             pack: samplePack(),
+            media: {},
           }
         : null,
     ),

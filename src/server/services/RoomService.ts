@@ -19,6 +19,7 @@ import {
 } from '../../shared/game/index.ts';
 import { AppError, type RoomSummary, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
+import { SiqImportError } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 import type { Broadcaster, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
 
@@ -338,14 +339,28 @@ export class RoomService implements HostPackUpload {
   }
 
   listPackHistory() { return this.deps.packs.history.list(); }
-  deleteHistoryPack(id: string) { return this.deps.packs.history.remove(id); }
-  clearPackHistory() { return this.deps.packs.history.clear(); }
+  deleteHistoryPack(id: string) { return this.deps.packs.history.remove(id, this.packsInUse()); }
+  clearPackHistory() { return this.deps.packs.history.clear(this.packsInUse()); }
 
   async selectHistoryPack(code: RoomCode, id: string): Promise<void> {
     await this.installPack(this.requireRoom(code), async () => {
-      const source = await this.deps.packs.history.read(id);
-      return this.deps.packs.importSiq(source);
+      const source = await this.deps.packs.history.read(id).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new AppError('pack_not_found');
+        throw error;
+      });
+      try {
+        return await this.deps.packs.importSiq(source);
+      } catch (error) {
+        // тот же код, что при загрузке файла (packs, И5)
+        if (error instanceof SiqImportError) throw new AppError(error.code);
+        throw error;
+      }
     });
+  }
+
+  /** id пакетов всех комнат: их `.siq` в истории не удаляется. */
+  private packsInUse(): Set<string> {
+    return new Set([...this.rooms.values()].flatMap((room) => (room.state.pack ? [room.state.pack.id] : [])));
   }
 
   private async installPack(room: Room, load: () => ReturnType<PackLibrary['importSiq']>): Promise<UploadPackResponse> {
@@ -384,9 +399,9 @@ export class RoomService implements HostPackUpload {
         if (room.importingPack || room.state.pack?.id !== ref.id) {
           throw new AppError('pack_changed');
         }
-        this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, random: this.deps.random.fraction() });
+        this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, media: found.media, random: this.deps.random.fraction() });
         // игра уже идёт: ошибка истории ведущему не мешает
-        await this.deps.packs.recordPlayed(found.summary, at).catch((error: unknown) => {
+        await this.deps.packs.recordPlayed(found.summary, at, this.packsInUse()).catch((error: unknown) => {
           this.deps.logger.error({ err: error }, 'pack history write failed');
         });
         return;

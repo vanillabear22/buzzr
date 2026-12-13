@@ -43,7 +43,7 @@ function AuctionStage({ phase, players }: { phase: Question; players: readonly P
               ) : current && countdown ? (
                 <span role="timer" aria-label={m.game_timer_aria()} className="font-mono text-base font-semibold text-primary">{formatClock(countdown.remainingMs)}</span>
               ) : (
-                <span className="font-mono text-base text-haze">{formatScore(player.score)}</span>
+                <span className="font-mono text-base text-haze">{formatScore(player.score ?? 0)}</span>
               )}
             </li>
           );
