@@ -8,7 +8,6 @@
   "play_game_over": "Игра окончена",
   "play_place": "{place} место",
   "play_score": "Счёт",
-  "play_for": "за",
   "play_question_text": "Текст вопроса",
   "play_secret_no_question": "Кот без вопроса",
   "play_correct_answer": "Правильный ответ",
@@ -67,5 +66,6 @@
   "screen_today": "Сегодня играем",
   "play_code_hint": "Код — на экране ТВ. Если сканировали QR, этот шаг пропускается.",
   "play_room_full_title": "Комната заполнена",
-  "play_in_game": "Вы в игре. Ваш цвет — {color}"
+  "play_in_game": "Вы в игре. Ваш цвет — {color}",
+  "play_theme_price": "{theme} · {price}"
 }

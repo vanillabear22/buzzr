@@ -1,20 +1,22 @@
 import type { HostView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { roundOverline, roundTitle } from '@/lib/format';
+import { questionDeltas } from '@/lib/question-deltas';
 import { useGameStore } from '@/lib/store';
-import { Card, CardContent } from '@/ui/card';
 import { ActionBar } from './ActionBar.tsx';
 import { FinishedPanel } from './FinishedPanel.tsx';
-import { GameToolbar } from './GameToolbar.tsx';
 import { HostBoard } from './HostBoard.tsx';
+import { HostJournal } from './HostJournal.tsx';
+import { HostTopBar } from './HostTopBar.tsx';
 import { QuestionCard } from './QuestionCard.tsx';
-import { RoundTimer } from './RoundTimer.tsx';
 import { ScorePanel } from './ScorePanel.tsx';
 import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
 
-/** Пульт игры: всё, что после лобби. Только отображает view и отправляет намерения. */
-export function HostGame({ view, renderControls }: { view: HostView; renderControls: (
+const NO_DELTAS: ReadonlyMap<string, number> = new Map();
+
+/** Пульт игры (Host-Game-*): шапка, слева сцена и панель шага, справа счёт. Только отображает view и шлёт намерения. */
+export function HostGame({ view, status, renderControls }: { view: HostView; status?: React.ReactNode; renderControls: (
   view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean
 ) => React.ReactNode }) {
   const { run, busy: pending, error } = useHostIntent();
@@ -30,46 +32,41 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
   const answeringId = phase.kind === 'question' ? phase.answeringId : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="sticky top-0 z-20 flex flex-col gap-3 bg-background pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <GameToolbar view={view} busy={busy} run={run} />
-          {view.roundTimer && (phase.kind === 'board' || phase.kind === 'question') && <RoundTimer timer={view.roundTimer} />}
+    <>
+      <HostTopBar code={view.code} game={{ view, busy, run }} />
+      {(status || error) && (
+        <div className="flex flex-col gap-2 px-6 pt-4">
+          {status}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
-        <ActionBar phase={phase} busy={busy} offline={!online} run={run} />
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
       )}
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_22rem]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <main className="flex min-h-0 flex-1 gap-4 px-6 py-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto">
           {phase.kind === 'roundIntro' && (
-            <Card className="gap-3 py-6">
-              <CardContent className="flex flex-col gap-3 px-4">
-                <div className="flex flex-col gap-1">
-                  {roundOverline(phase.round.name, phase.round.index) && (
-                    <p className="text-sm text-muted-foreground">{roundOverline(phase.round.name, phase.round.index)}</p>
-                  )}
-                  <h2 role="status" className="text-2xl font-semibold">
-                    {roundTitle(phase.round.name, phase.round.index)}
-                  </h2>
-                </div>
-                {phase.board.themes.length > 0 && (
-                  <section aria-label={m.host_game_themes()} className="flex flex-col gap-2">
-                    <h3 className="text-sm font-medium text-muted-foreground">{m.host_game_themes()}</h3>
-                    <ul className="flex flex-wrap gap-2">
-                      {phase.board.themes.map((theme, index) => (
-                        <li key={index} className="rounded-md border border-border px-3 py-1 text-sm wrap-anywhere">
-                          {theme.name}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-              </CardContent>
-            </Card>
+            <section className="flex flex-col gap-3 rounded-xl bg-stage p-6">
+              {roundOverline(phase.round.name, phase.round.index) && (
+                <p className="text-sm text-haze">{roundOverline(phase.round.name, phase.round.index)}</p>
+              )}
+              <h2 role="status" className="text-2xl font-semibold">
+                {roundTitle(phase.round.name, phase.round.index)}
+              </h2>
+              {phase.board.themes.length > 0 && (
+                <section aria-label={m.host_game_themes()} className="flex flex-col gap-2">
+                  <h3 className="text-sm font-medium text-haze">{m.host_game_themes()}</h3>
+                  <ul className="flex flex-wrap gap-2">
+                    {phase.board.themes.map((theme, index) => (
+                      <li key={index} className="rounded-md bg-muted px-3 py-1 text-sm wrap-anywhere">
+                        {theme.name}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </section>
           )}
           {phase.kind === 'board' && (
             <HostBoard
@@ -81,17 +78,20 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
           )}
           {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
           {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
+          <ActionBar view={view} busy={busy} offline={!online} run={run} />
           {renderControls(view, run, busy)}
+          {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} />}
         </div>
         <ScorePanel
           players={view.players}
           chooserId={chooserId}
           answeringId={answeringId}
+          deltas={phase.kind === 'question' ? questionDeltas(phase.results) : NO_DELTAS}
           canSetChooser={phase.kind === 'roundIntro' || phase.kind === 'board' || phase.kind === 'question'}
           busy={busy}
           run={run}
         />
-      </div>
-    </div>
+      </main>
+    </>
   );
 }

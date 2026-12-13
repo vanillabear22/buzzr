@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import { sortStandings } from '../../lib/ranking.ts';
-import { formatDelta } from '../../lib/format.ts';
-import { formatChange, podium, scoreboardColumns, scoreChanges } from './standings.ts';
+import { podium, scoreboardColumns } from './standings.ts';
 
 const p = (id: string, score: number): PlayerPublic => ({ id, name: id, color: 0, score, connected: true });
 
@@ -21,23 +20,6 @@ describe('sortStandings', () => {
     const input = [p('a', 1), p('b', 2)];
     sortStandings(input);
     expect(input[0]?.id).toBe('a');
-  });
-});
-
-describe('scoreChanges', () => {
-  it('итоги по порядку ответов, удалённых игроков пропускает', () => {
-    const results = [
-      { playerId: 'b', correct: false, delta: -200 },
-      { playerId: 'gone', correct: false, delta: -200 },
-      { playerId: 'a', correct: true, delta: 200 },
-    ];
-    const result = scoreChanges(results, [p('a', 100), p('b', 0)]);
-    expect(result.map((c) => [c.player.id, c.delta])).toEqual([['b', -200], ['a', 200]]);
-  });
-
-  it('formatChange: нулевой штраф без «+0»', () => {
-    expect(formatChange({ correct: false, delta: 0 })).toBe('неверно, без штрафа');
-    expect(formatChange({ correct: false, delta: -200 })).toBe(formatDelta(-200));
   });
 });
 

@@ -15,41 +15,41 @@ interface AnswerBlockProps {
   children?: ReactNode;
 }
 
-/** Правильный ответ для ведущего: ответы, неверные варианты, комментарий, источники. Пустые строки отбрасываются. */
+/** Правильный ответ для ведущего: ответы, комментарий, неверные варианты, источники. Пустые строки отбрасываются. */
 export function AnswerBlock({ answers, wrongAnswers = [], comment, sources = [], children }: AnswerBlockProps) {
   const shownAnswers = nonEmpty(answers);
   const shownWrong = nonEmpty(wrongAnswers);
   const shownSources = nonEmpty(sources);
   const shownComment = comment?.trim();
   return (
-    <section aria-label={m.host_answer_section()} className="flex flex-col gap-2 rounded-md border border-border p-3">
-      <h3 className="text-sm font-medium text-muted-foreground">{m.host_answer_title()}</h3>
+    <section aria-label={m.host_answer_section()} className="flex shrink-0 flex-col gap-1 rounded-[10px] bg-bar px-4 py-3.5">
+      <h3 className="text-xs text-haze">{m.host_answer_title()}</h3>
       {shownAnswers.length > 0 ? (
         <ul className="flex flex-col gap-0.5">
           {shownAnswers.map((answer) => (
-            <li key={answer} className="text-xl font-semibold leading-snug">
+            <li key={answer} className="text-lg leading-snug font-semibold">
               {answer}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{m.host_answer_missing()}</p>
+        <p className="text-[13px] text-haze">{m.host_answer_missing()}</p>
       )}
       {children}
-      {shownWrong.length > 0 && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">{m.host_answer_wrong_label()}</span>
-          {shownWrong.join('; ')}
-        </p>
-      )}
       {shownComment && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">{m.host_answer_comment_label()}</span>
+        <p className="text-[13px] text-haze">
+          {m.host_answer_comment_label()}
           {shownComment}
         </p>
       )}
+      {shownWrong.length > 0 && (
+        <p className="text-[13px] text-haze">
+          {m.host_answer_wrong_label()}
+          {shownWrong.join(', ')}
+        </p>
+      )}
       {shownSources.length > 0 && (
-        <p className="wrap-break-word text-xs text-muted-foreground">{m.host_answer_sources({ list: shownSources.join('; ') })}</p>
+        <p className="text-[13px] wrap-break-word text-haze">{m.host_answer_sources({ list: shownSources.join('; ') })}</p>
       )}
     </section>
   );

@@ -1,28 +1,25 @@
 import type { TimerView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { useCountdown } from '@/lib/hooks/use-countdown';
-import { isTimeUp, secondsLeft } from '@/lib/seconds';
+import { isTimeUp } from '@/lib/seconds';
+import { formatClock } from '@/lib/clock';
 
-/** Таймер шага: цифры и полоска. Только для отображения, по истечении решает ведущий. */
-export function StepTimer({ timer, label }: { timer: TimerView; label: string }) {
+/**
+ * Таймер шага: полоска и «0:05». Только для отображения, по истечении решает ведущий.
+ * `color` — цвет полосы и цифр (цвет отвечающего), по умолчанию акцент.
+ */
+export function StepTimer({ timer, label, color }: { timer: TimerView; label: string; color?: string }) {
   const countdown = useCountdown(timer);
   if (!countdown) return null;
+  const up = isTimeUp(countdown.remainingMs);
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      {isTimeUp(countdown.remainingMs) ? (
-        <span role="timer" aria-label={label} className="text-lg font-semibold text-destructive">
-          {m.host_timer_up()}
-        </span>
-      ) : (
-        <span role="timer" aria-label={label} className="inline-flex items-baseline gap-1.5">
-          <span className="font-mono text-2xl tabular-nums">{secondsLeft(countdown.remainingMs)}</span>
-          <span className="text-sm text-muted-foreground">{m.host_timer_seconds_unit()}</span>
-        </span>
-      )}
-      <div aria-hidden="true" className="h-1.5 w-32 overflow-hidden rounded-full bg-border">
-        <div className="h-full bg-foreground" style={{ width: `${Math.round(countdown.fraction * 100)}%` }} />
+    <div className={color ? 'flex items-center gap-2.5' : 'flex items-center gap-2.5 text-primary'} style={color ? { color } : undefined}>
+      <div aria-hidden="true" className="h-1.5 w-[220px] overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-current" style={{ width: `${countdown.fraction * 100}%` }} />
       </div>
+      <span role="timer" aria-label={label} className={up ? 'text-sm font-semibold text-destructive' : 'font-mono text-sm'}>
+        {up ? m.host_timer_up() : formatClock(countdown.remainingMs)}
+      </span>
     </div>
   );
 }

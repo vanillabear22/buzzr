@@ -92,7 +92,7 @@ test('пульт управляет звуком вопроса и раскры�
     await expect(audio).toHaveJSProperty('volume', 0);
 
     await host.getByRole('button', { name: /^Открыть кнопки/ }).click();
-    await phone.getByRole('button', { name: 'ЖМИ!' }).click();
+    await phone.getByRole('button', { name: 'Жми' }).click();
     await host.getByRole('button', { name: /^Верно/ }).click();
     await host.getByRole('button', { name: /^Показать ответ/ }).click();
     await expect(screen.getByText('Тишина', { exact: true })).toBeVisible();

@@ -1,4 +1,4 @@
-import { PLAYER_HEX } from '@/lib/player-colors';
+import { playerHex } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 
 /**
@@ -13,7 +13,7 @@ export function PlayerAvatar({ name, color, off = false, inverted = false, class
   inverted?: boolean;
   className?: string;
 }) {
-  const hex = PLAYER_HEX[((color % 8) + 8) % 8];
+  const hex = playerHex(color);
   const style = off
     ? { borderColor: hex, color: hex }
     : inverted

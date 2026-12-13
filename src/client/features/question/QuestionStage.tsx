@@ -1,7 +1,8 @@
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import type { ScreenContentItem } from '../../../shared/game/index.ts';
+import type { ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
+import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
@@ -42,12 +43,12 @@ function ContentPlayback({ items, media, fit = false, compact = false }: Content
     <div
       className={
         fit
-          ? 'flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-4 text-center'
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-[18px] text-left'
           : 'my-auto flex min-w-0 flex-col items-center gap-6 text-center'
       }
     >
       {layout.texts.map((text, i) => (
-        <p key={i} className={cn('max-w-6xl shrink-0 leading-snug font-semibold text-balance wrap-anywhere', textSize(fit, compact))}>
+        <p key={i} className={cn('max-w-6xl shrink-0 leading-snug font-semibold text-pretty wrap-anywhere', textSize(fit, compact))}>
           {text}
         </p>
       ))}
@@ -84,61 +85,68 @@ function ContentPlayback({ items, media, fit = false, compact = false }: Content
  */
 function textSize(fit: boolean, compact: boolean): string {
   if (compact) return 'text-[clamp(1.5rem,3.5vh,2.5rem)]';
-  return fit ? 'text-[clamp(2rem,4.5vh,3rem)]' : 'text-4xl md:text-5xl';
+  return fit ? 'text-[clamp(2rem,6.4vh,4.5rem)] leading-[1.28] font-medium' : 'text-4xl md:text-5xl';
 }
+
 
 export interface QuestionStageProps {
   /** Идентификатор для shared layout: тот же, что у ячейки табло. */
   layoutId: string;
-  themeName: string;
-  price: number;
   items: readonly ScreenContentItem[];
   answers: readonly string[] | null;
   media: ScreenPlayback;
-  /** Строка статуса (кнопки открыты, таймер и т. п.), собирается экраном. */
+  /** Полоса времени сверху карточки (окно кнопки или ответ). */
+  timer: TimerView | null;
+  /** Цвет отвечающего: рамка карточки и полоса времени. Вопрос при этом не перекрывается. */
+  answererColor?: string | undefined;
+  /** Итог перед показом ответа: занимает карточку вместо вопроса. */
+  cover?: React.ReactNode;
+  /** Строка под вопросом (особые вопросы), собирает экран. */
   children?: React.ReactNode;
-  /** Итог ответа («Борис +300») над правильным ответом, собирает экран. */
-  result?: React.ReactNode;
 }
 
-/** Экран вопроса: раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
+/** Карточка вопроса на общем экране (Main, TV-*): раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
-  const { answers, items, media } = props;
+  const { answers, items, media, answererColor } = props;
+  const countdown = useCountdown(props.timer);
   return (
     <motion.section
       layoutId={reduced ? undefined : props.layoutId}
       transition={{ duration: 0.3 }}
-      className="relative m-3 flex min-h-0 flex-1 flex-col gap-4 self-stretch overflow-hidden rounded-3xl bg-stage p-4 md:m-6 md:gap-6 md:p-10 [@media(max-height:600px)]:m-2 [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:p-3"
+      style={answererColor ? { outline: `6px solid ${answererColor}` } : undefined}
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[32px] bg-stage"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 font-title">
-        <h1 className="min-w-0 text-2xl font-bold wrap-anywhere text-haze md:text-4xl [@media(max-height:600px)]:text-2xl">{props.themeName}</h1>
-        <p className="text-3xl font-black tabular-nums md:text-6xl [@media(max-height:600px)]:text-3xl">{props.price}</p>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {answers ? (
+      {countdown && (
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-2.5 bg-muted">
+          <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 lg:px-20 lg:py-16 [@media(max-height:600px)]:p-4">
+        {props.cover ? (
+          props.cover
+        ) : answers ? (
           <motion.div
             initial={reduced ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.25 }}
-            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center"
+            className="flex min-h-0 flex-1 flex-col gap-[18px]"
           >
-            {props.result}
-            <p className="shrink-0 text-[clamp(1.25rem,3vh,1.875rem)] text-haze">{m.game_correct_answer()}</p>
-            {answers.map((answer, i) => (
-              <p key={i} className="max-w-6xl shrink-0 text-[clamp(2rem,7vh,4.5rem)] leading-tight font-black text-balance wrap-anywhere">
-                {answer}
-              </p>
-            ))}
+            <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-2">
+              <span className="font-title text-[clamp(0.8125rem,1.8vh,1.25rem)] font-medium tracking-[0.12em] text-haze uppercase">{m.game_answer_kicker()}</span>
+              {answers.map((answer, i) => (
+                <p key={i} className="font-title text-[clamp(2.5rem,6.7vh,5rem)] leading-[1.1] font-bold text-balance wrap-anywhere">
+                  {answer}
+                </p>
+              ))}
+            </div>
             {items.length > 0 && <Content items={items} media={media} fit compact />}
           </motion.div>
         ) : (
           <Content key={props.layoutId} items={items} media={media} fit />
         )}
+        {props.children}
       </div>
-
-      {props.children}
     </motion.section>
   );
 }

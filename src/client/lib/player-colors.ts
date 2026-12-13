@@ -41,3 +41,4 @@ function at<T>(list: readonly T[], color: number): T {
 export const playerBg = (color: number) => at(PLAYER_BG, color);
 export const playerText = (color: number) => at(PLAYER_TEXT, color);
 export const playerColorName = (color: number) => at(playerColorNames(), color);
+export const playerHex = (color: number) => at(PLAYER_HEX, color);

@@ -1,31 +1,220 @@
+import { Clock, MoreHorizontal, SkipForward, Square } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
+import { useState } from 'react';
+import type { HostView } from '../../../shared/game/index.ts';
+import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
+import { roundTitle } from '@/lib/format';
+import { useCountdown } from '@/lib/hooks/use-countdown';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/ui/alert-dialog';
 import { Button } from '@/ui/button';
+import { Kbd } from '@/ui/kbd';
 import { Logo } from '@/ui/logo';
+import { formatClock } from '@/lib/clock';
+import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 
-/**
- * Шапка пульта (HostTopBar). Пока только вариант лобби: «Buzzr | Комната KX7Q [Лобби] … Открыть экран».
- * Игровой вариант (раунд, фаза, таймеры, «Отменить», меню) — при переносе части «Раунд, табло, итоги».
- */
-export function HostTopBar({ code }: { code: string | null }) {
+export interface HostTopBarGame {
+  view: HostView;
+  busy: boolean;
+  run: (intent: HostIntent) => Promise<boolean>;
+}
+
+const divider = <span aria-hidden="true" className="h-5 w-px shrink-0 bg-muted" />;
+const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-nowrap text-haze';
+
+/** Шапка пульта (HostTopBar): в лобби — комната и «Открыть экран»; в игре — где мы, фаза, таймеры, отмена и меню. */
+export function HostTopBar({ code, game }: { code: string | null; game?: HostTopBarGame }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-3.5 bg-bar px-5">
       <h1><Logo className="text-base" /><span className="sr-only"> · {m.host_screen_title()}</span></h1>
       {code && (
         <>
-          <span aria-hidden="true" className="h-5 w-px bg-muted" />
+          {divider}
           <p className="flex items-center gap-2">
-            <span className="text-[13px] text-haze">{m.host_lobby_room_code()}</span>
+            <span className="text-[13px] text-haze">{game ? m.host_top_room() : m.host_lobby_room_code()}</span>
             <span aria-label={m.host_lobby_room_code_aria({ code: code.split('').join(' ') })} className="font-mono text-sm font-semibold">
               {code}
             </span>
           </p>
-          <span className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze">{m.host_screen_lobby()}</span>
-          <span className="flex-1" />
-          <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
-            <a href={`/screen/${code}`} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
-          </Button>
+          {game ? (
+            <GameBar code={code} {...game} />
+          ) : (
+            <>
+              <span className={pill}>{m.host_screen_lobby()}</span>
+              <span className="flex-1" />
+              <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
+                <a href={`/screen/${code}`} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
+              </Button>
+            </>
+          )}
         </>
       )}
     </header>
   );
+}
+
+function phaseLabel(phase: HostView['phase']): string {
+  switch (phase.kind) {
+    case 'lobby':
+      return m.host_screen_lobby();
+    case 'roundIntro':
+      return m.host_phase_round_intro();
+    case 'board':
+      return m.host_phase_board();
+    case 'final':
+      return m.host_phase_final();
+    case 'finished':
+      return m.host_phase_finished();
+    case 'question':
+      switch (phase.step.kind) {
+        case 'reading':
+          return m.host_phase_reading();
+        case 'open':
+          return m.host_phase_open();
+        case 'answering':
+          return m.host_phase_answering();
+        case 'awaitReveal':
+          return m.host_phase_await();
+        case 'reveal':
+          return m.host_phase_reveal();
+        case 'stake':
+          return m.host_status_stake();
+        case 'secretGive':
+          return m.host_status_secret_give();
+        case 'secretPrice':
+          return m.host_status_secret_price();
+      }
+  }
+}
+
+function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
+  const { phase } = view;
+  const round = phase.kind === 'lobby' || phase.kind === 'finished' ? null : phase.round;
+  const where = [view.pack?.name, round && roundTitle(round.name, round.index)].filter(Boolean).join(' · ');
+  const roundTimer = phase.kind === 'board' || phase.kind === 'question' ? view.roundTimer : null;
+  const stepTimer = phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
+  const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);
+
+  return (
+    <>
+      {divider}
+      {where && <span className="min-w-0 truncate text-[13px] text-haze">{where}</span>}
+      <span className={pill}>{phaseLabel(phase)}</span>
+      {roundTimer && <RoundClock timer={roundTimer} />}
+      <span className="flex-1" />
+      {stepTimer && <StepClock timer={stepTimer} />}
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={!view.canUndo || busy}
+        aria-keyshortcuts={HOTKEY_ARIA.undo}
+        className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze"
+        onClick={(event) => {
+          event.currentTarget.blur();
+          void run({ type: 'undo' });
+        }}
+      >
+        {m.host_toolbar_undo()}
+        <Kbd>{HOTKEY_LABELS.undo()}</Kbd>
+      </Button>
+      <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
+        <a href={`/screen/${code}`} target="_blank" rel="noreferrer">{m.host_top_screen()}</a>
+      </Button>
+      {round && (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <Button type="button" variant="ghost" aria-label={m.host_top_menu()} className="size-[34px] rounded-lg p-0 data-[state=open]:bg-muted">
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              sideOffset={4}
+              aria-label={m.host_top_menu()}
+              className="z-50 flex w-[260px] flex-col gap-0.5 rounded-xl bg-stage p-1.5 text-sm text-paper shadow-lg"
+            >
+              <DropdownMenu.Item
+                disabled={busy}
+                onSelect={() => setDialog('skip')}
+                className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+              >
+                <SkipForward aria-hidden="true" className="size-4" />
+                {m.host_top_skip()}
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="mx-1.5 my-1 h-px bg-muted" />
+              <DropdownMenu.Item
+                disabled={busy}
+                onSelect={() => setDialog('finish')}
+                className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 text-destructive outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+              >
+                <Square aria-hidden="true" className="size-4" />
+                {m.host_top_finish()}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      )}
+
+      <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        <AlertDialogContent>
+          {dialog === 'skip' && round ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{m.host_toolbar_skip_title()}</AlertDialogTitle>
+                <AlertDialogDescription>{m.host_toolbar_skip_description({ name: round.name })}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{m.host_toolbar_skip_cancel()}</AlertDialogCancel>
+                <AlertDialogAction disabled={busy} onClick={() => void run({ type: 'skipRound' })}>{m.host_toolbar_skip_round()}</AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{m.host_toolbar_finish_title()}</AlertDialogTitle>
+                <AlertDialogDescription>{m.host_toolbar_finish_description()}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{m.host_toolbar_finish_cancel()}</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void run({ type: 'finishGame' })}>
+                  {m.host_toolbar_finish_game()}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+/** Таймер раунда: только показ, конец раунда обрабатывает сервер. */
+function RoundClock({ timer }: { timer: NonNullable<HostView['roundTimer']> }) {
+  const countdown = useCountdown(timer, 500);
+  if (!countdown) return null;
+  const up = countdown.remainingMs <= 0;
+  return (
+    <span title={m.host_top_round_timer()} className="inline-flex items-center gap-1.5 text-[13px] text-haze">
+      <Clock aria-hidden="true" className="size-3.5" />
+      <span role="timer" aria-label={m.host_round_timer_label()} className="font-mono">
+        {up ? m.host_round_timer_up() : formatClock(countdown.remainingMs)}
+      </span>
+    </span>
+  );
+}
+
+function StepClock({ timer }: { timer: NonNullable<HostView['roundTimer']> }) {
+  const countdown = useCountdown(timer);
+  if (!countdown) return null;
+  return <span aria-hidden="true" className="font-mono text-[15px] font-semibold text-primary">{formatClock(countdown.remainingMs)}</span>;
 }

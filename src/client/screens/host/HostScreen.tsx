@@ -1,4 +1,3 @@
-import { ExternalLink } from 'lucide-react';
 import { HostGame } from '@/features/host/HostGame';
 import { HostTopBar } from '@/features/host/HostTopBar';
 import { renderStageControls } from './StageControls.tsx';
@@ -65,27 +64,9 @@ export function HostScreen() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="flex h-dvh min-h-[560px] flex-col text-sm">
       <ConnectionBanner />
-      <main className="mx-auto flex max-w-7xl flex-col gap-4 p-4 md:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-          <h1 className="text-2xl font-semibold">{m.host_screen_title()}</h1>
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <span>{view.pack?.name}</span>
-            <span className="font-mono" aria-label={m.host_lobby_room_code_aria({ code: view.code.split('').join(' ') })}>
-              {view.code}
-            </span>
-            <Button asChild variant="outline" size="sm">
-              <a href={`/screen/${view.code}`} target="_blank" rel="noreferrer">
-                <ExternalLink aria-hidden="true" />
-                {m.host_screen_open_screen()}
-              </a>
-            </Button>
-          </div>
-        </header>
-        {status}
-        <HostGame view={view} renderControls={renderStageControls} />
-      </main>
+      <HostGame view={view} status={session.status === 'ready' && !error ? null : status} renderControls={renderStageControls} />
     </div>
   );
 }

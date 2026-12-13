@@ -1,35 +1,35 @@
+import { Ban, Check, Lock, Mic } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { ButtonState } from '../../../shared/game/index.ts';
+import { FALSE_START_PENALTY_MS, type ButtonState, type PlayerPublic } from '../../../shared/game/index.ts';
+import { m } from '@/i18n';
 import type { Countdown } from '@/lib/hooks/use-countdown';
-import { secondsLeft } from '@/lib/seconds';
+import { playerHex } from '@/lib/player-colors';
 import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
-import { describeButton, type ButtonVariant } from './button-state.ts';
-
-const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  idle: 'border-ink/30 bg-ink/15 text-ink',
-  ready: 'border-ink bg-ink text-paper shadow-[0_0_0_6px_rgb(0_0_0/0.12)]',
-  penalty: 'border-dashed border-ink bg-transparent text-ink',
-  pressed: 'border-ink bg-paper text-ink',
-  active: 'border-ink bg-ink text-paper',
-  out: 'border-dashed border-ink/40 bg-ink/10 text-ink',
-};
+import { PlayerAvatar } from '@/ui/player-avatar';
+import { describeButton } from './button-state.ts';
 
 const FLASH_MS = 200;
 
 interface BuzzButtonProps {
   state: ButtonState;
-  /** Пояснение под подписью, например кто отвечает. */
-  hint?: string | undefined;
-  /** Таймер ответа: показывается секундами на кнопке при `answering`. */
+  /** Цвет игрока-владельца телефона: «Жми» и полоса на тёмной кнопке. */
+  color: number;
+  /** Кто сейчас отвечает (не я): его аватар на закрытой кнопке. */
+  answerer?: PlayerPublic | undefined;
+  /** Окно кнопки или время ответа: полоса сверху. */
   countdown: Countdown | null;
 }
 
-/** Нажатие в `pointerdown`: на пол-клика быстрее, чем `click`. Фальстарт и отказы решает сервер, их состояние придёт во view. */
-export function BuzzButton({ state, hint, countdown }: BuzzButtonProps) {
+/**
+ * Главная кнопка телефона (Phone-*): нижняя половина экрана. Нажатие в `pointerdown`: на пол-клика быстрее,
+ * чем `click`. Фальстарт и отказы решает сервер, их состояние придёт во view.
+ */
+export function BuzzButton({ state, color, answerer, countdown }: BuzzButtonProps) {
   const spec = describeButton(state);
   const [flash, setFlash] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hex = playerHex(color);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -56,30 +56,98 @@ export function BuzzButton({ state, hint, countdown }: BuzzButtonProps) {
     }
   };
 
-  const showSeconds = state === 'answering' && countdown;
-  const looks = flash && spec.canPress ? VARIANT_CLASSES.pressed : VARIANT_CLASSES[spec.variant];
+  const dark = state === 'open' || state === 'answering';
+  const other = answerer && (state === 'closed' || state === 'pressed');
+  const label = other
+    ? (state === 'pressed' ? m.game_other_pressed_aria : m.game_other_closed_aria)({ name: answerer.name })
+    : spec.label;
 
   return (
     <button
       type="button"
+      aria-label={label}
+      aria-disabled={!spec.canPress}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
+      style={{ WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none', ...(dark ? { color: hex } : {}) }}
       className={cn(
-        'flex min-h-48 w-full flex-1 touch-manipulation flex-col items-center justify-center gap-2 rounded-3xl border-4 p-4 text-center select-none',
+        'relative flex h-[50dvh] min-h-64 w-full shrink-0 touch-manipulation flex-col items-center justify-center gap-3.5 overflow-hidden rounded-t-[44px] select-none',
         'transition-[transform,background-color] duration-100 motion-reduce:transition-none',
-        'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink',
-        spec.canPress && 'active:scale-[0.98] motion-reduce:active:scale-100',
-        looks,
+        'focus-visible:outline-4 focus-visible:-outline-offset-8 focus-visible:outline-current',
+        spec.canPress && 'active:scale-[0.99] motion-reduce:active:scale-100',
+        dark ? 'bg-ink' : 'bg-ink/12 text-ink',
+        flash && 'bg-paper text-ink',
       )}
-      style={{ WebkitTapHighlightColor: 'transparent', WebkitTouchCallout: 'none' }}
     >
-      <span className={cn('leading-none font-black', state === 'open' ? 'text-7xl' : 'text-5xl')}>{spec.label}</span>
-      {showSeconds && (
-        <span className="font-mono text-4xl font-semibold tabular-nums" aria-hidden="true">
-          {secondsLeft(countdown.remainingMs)}
+      {countdown && (
+        <span aria-hidden="true" className={cn('absolute inset-x-0 top-0 z-10 h-2.5', dark ? 'bg-paper/15' : 'bg-ink/14')}>
+          <span className={cn('block h-full', dark ? 'bg-current' : 'bg-ink')} style={{ width: `${countdown.fraction * 100}%` }} />
         </span>
       )}
-      {hint && <span className="text-base font-medium">{hint}</span>}
+      <Face state={state} answerer={other ? answerer : undefined} hex={hex} />
     </button>
+  );
+}
+
+function Face({ state, answerer, hex }: { state: ButtonState; answerer: PlayerPublic | undefined; hex: string }) {
+  if (answerer) {
+    return (
+      <>
+        <span aria-hidden="true" className="relative inline-flex">
+          <PlayerAvatar name={answerer.name} color={answerer.color} className="size-[140px] text-[60px]" />
+          <span className="absolute right-[-4px] bottom-0.5 flex size-11 items-center justify-center rounded-full bg-ink" style={{ color: hex }}>
+            {state === 'pressed' ? <Check strokeWidth={3} className="size-6" /> : <Lock strokeWidth={2.2} className="size-[22px]" />}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-xl font-medium">{answerer.name}</span>
+      </>
+    );
+  }
+  switch (state) {
+    case 'open':
+      return <span aria-hidden="true" className="font-title text-[88px] leading-none font-bold">{describeButton('open').label}</span>;
+    case 'answering':
+      return (
+        <span aria-hidden="true" className="flex size-[172px] items-center justify-center rounded-full bg-current/14">
+          <Mic strokeWidth={1.8} className="size-[88px]" />
+        </span>
+      );
+    case 'penalty':
+      return <PenaltyRing hex={hex} />;
+    case 'excluded':
+      return <Ban aria-hidden="true" strokeWidth={1.6} className="size-[120px]" />;
+    case 'pressed':
+      return <Check aria-hidden="true" strokeWidth={2.6} className="size-[88px]" />;
+    case 'closed':
+      return <Lock aria-hidden="true" strokeWidth={1.8} className="size-[88px]" />;
+  }
+}
+
+/** Штраф за фальстарт: кольцо убывает за `FALSE_START_PENALTY_MS`, отсчёт на клиенте — только для вида. */
+function PenaltyRing({ hex }: { hex: string }) {
+  const [started] = useState(() => Date.now());
+  const [now, setNow] = useState(started);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, FALSE_START_PENALTY_MS - (now - started));
+  const percent = (left / FALSE_START_PENALTY_MS) * 100;
+  const seconds = Math.ceil(left / 1000);
+  return (
+    <span
+      role="img"
+      aria-label={m.game_penalty_aria({ seconds: Math.ceil(FALSE_START_PENALTY_MS / 1000) })}
+      className="flex size-44 items-center justify-center rounded-full"
+      style={{ background: `conic-gradient(#17142a 0 ${percent}%, rgb(23 20 42 / 0.16) ${percent}% 100%)` }}
+    >
+      <span
+        className="flex size-40 flex-col items-center justify-center gap-1.5 rounded-full"
+        style={{ background: `color-mix(in srgb, ${hex} 88%, #17142a)` }}
+      >
+        <Lock aria-hidden="true" strokeWidth={1.8} className="size-14" />
+        <span aria-hidden="true" className="font-mono text-[22px] font-semibold">{m.game_penalty_seconds({ seconds })}</span>
+      </span>
+    </span>
   );
 }

@@ -3,17 +3,17 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } 
 import { screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
-import { AnsweringOverlay, StepStatus } from '@/features/question/BuzzPanel';
 import { AwaitRevealStatus } from '@/features/question/AwaitRevealStatus';
 import { Content, QuestionStage } from '@/features/question/QuestionStage';
+import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
 import { specialStatus } from '@/features/bids/status';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
-import { ScoreChanges } from '@/features/scoreboard/ScoreChanges';
-import { scoreChanges } from '@/features/scoreboard/standings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { Timer } from '@/features/timer/Timer';
+import { playerHex } from '@/lib/player-colors';
+import { questionDeltas } from '@/lib/question-deltas';
 
 type GamePhase = Exclude<ScreenView['phase'], { kind: 'lobby' }>;
 
@@ -25,21 +25,18 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const reduced = useReducedMotion();
   const chooserId = phase.kind === 'finished' ? null : phase.chooserId;
   const chooser = view.players.find((p) => p.id === chooserId) ?? null;
-  const answering = phase.kind === 'question' ? view.players.find((p) => p.id === phase.answeringId) : undefined;
-  const timer = phase.kind === 'question' && phase.timer ? <Timer timer={phase.timer} /> : null;
-
-  const changes = phase.kind === 'question' ? scoreChanges(phase.results, view.players) : [];
-
-  const lastResult = phase.kind === 'question' ? phase.results.at(-1) : undefined;
-  const lastAnswerer = view.players.find((p) => p.id === lastResult?.playerId);
-
-  const special = phase.kind === 'question' ? specialStatus(phase, view.players) : '';
+  const question = phase.kind === 'question' ? phase : null;
+  const answering = question ? view.players.find((p) => p.id === question.answeringId) : undefined;
+  const answererColor = answering && question?.step.kind === 'answering' ? playerHex(answering.color) : undefined;
+  const lastResult = question?.results.at(-1);
+  const special = question ? specialStatus(question, view.players) : '';
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="flex h-dvh flex-col overflow-hidden">
+      <main className="relative flex h-dvh flex-col gap-4 overflow-hidden p-6 [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:p-3">
+        <div aria-hidden="true" className="bg-glow absolute -top-[22vh] left-[7vw] h-[105vh] w-[86vw]" />
         <LayoutGroup id={view.code}>
-          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="relative flex min-h-0 flex-1 flex-col gap-4">
             <AnimatePresence initial={false}>
               {phase.kind === 'board' && (
                 <motion.div
@@ -73,43 +70,43 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                 </div>
               </section>
             )}
-            {phase.kind === 'question' && (
+            {question && (
               <>
+                <TvTopBar
+                  kicker={m.common_round_number({ number: question.round.index + 1 })}
+                  theme={question.themeName}
+                  price={question.price}
+                  lock={question.step.kind === 'reading'}
+                  timer={question.timer}
+                  timerColor={answererColor}
+                  queue={question.buzzes.filter((buzz) => buzz.playerId !== question.answeringId)}
+                  players={view.players}
+                />
                 <QuestionStage
-                  key={`${phase.round.index}:${phase.themeIndex}:${phase.questionIndex}`}
-                  layoutId={cellId(phase.themeIndex, phase.questionIndex)}
-                  themeName={phase.themeName}
-                  price={phase.price}
+                  key={`${question.round.index}:${question.themeIndex}:${question.questionIndex}`}
+                  layoutId={cellId(question.themeIndex, question.questionIndex)}
                   items={items}
-                  answers={phase.answers}
+                  answers={question.answers}
                   media={media}
-                  result={phase.step.kind === 'reveal' ? <ScoreChanges changes={changes} /> : null}
+                  timer={question.step.kind === 'open' || question.step.kind === 'answering' ? question.timer : null}
+                  answererColor={answererColor}
+                  cover={
+                    question.step.kind === 'awaitReveal' ? (
+                      <AwaitRevealStatus
+                        reason={question.step.reason}
+                        answerer={view.players.find((p) => p.id === lastResult?.playerId)}
+                        delta={lastResult?.delta ?? 0}
+                      />
+                    ) : null
+                  }
                 >
-                  {phase.step.kind === 'awaitReveal' && (
-                    <AwaitRevealStatus reason={phase.step.reason} answerer={lastAnswerer}>
-                      <ScoreChanges changes={changes} />
-                    </AwaitRevealStatus>
-                  )}
-                  {special && <div className="text-center text-2xl lg:text-4xl"><p>{special}</p>{timer}</div>}
-                  {phase.solo && phase.step.kind === 'answering' && (
-                    <p role="status" className="text-center text-xl font-semibold lg:text-3xl">
-                      {m.screen_answering({ name: answering?.name ?? '', win: phase.solo.win })}
+                  {special && <p className="shrink-0 pt-4 text-center text-2xl lg:text-4xl">{special}</p>}
+                  {question.solo && question.step.kind === 'answering' && (
+                    <p role="status" className="shrink-0 pt-4 text-center text-xl font-semibold lg:text-3xl">
+                      {m.screen_answering({ name: answering?.name ?? '', win: question.solo.win })}
                     </p>
                   )}
-                  {(phase.step.kind === 'reading' || phase.step.kind === 'open') && (
-                    <StepStatus
-                      step={phase.step.kind}
-                      timer={timer}
-                      buzzes={phase.buzzes}
-                      players={view.players}
-                    />
-                  )}
                 </QuestionStage>
-                <AnimatePresence>
-                  {phase.step.kind === 'answering' && !phase.solo && (
-                    <AnsweringOverlay key={phase.answeringId ?? 'none'} player={answering} buzzes={phase.buzzes} players={view.players} timer={timer} />
-                  )}
-                </AnimatePresence>
               </>
             )}
           </div>
@@ -118,7 +115,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
           <Scoreboard
             players={view.players}
             chooserId={phase.kind === 'board' ? null : chooserId}
-            activeId={phase.kind === 'question' ? phase.answeringId : null}
+            activeId={question?.step.kind === 'answering' ? question.answeringId : null}
+            deltas={question ? questionDeltas(question.results) : undefined}
           />
         )}
       </main>

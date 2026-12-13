@@ -47,7 +47,7 @@ function ContentItems({ items, packId, mediaContext = null }: ContentListProps) 
             {item.kind === 'text' ? (
               <>
                 {item.placement === 'replic' && <p className="text-xs text-muted-foreground">{m.host_content_replic()}</p>}
-                <p className={item.placement === 'replic' ? 'text-base italic' : 'text-lg leading-snug'}>{item.text}</p>
+                <p className={item.placement === 'replic' ? 'text-base italic' : 'text-[28px] leading-[1.4] font-medium'}>{item.text}</p>
               </>
             ) : packId && item.kind !== 'html' ? (
               <div className="grid gap-2">

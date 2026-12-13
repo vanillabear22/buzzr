@@ -152,7 +152,7 @@ for (const phone of phoneSizes) {
       await expect(room.phone.getByText(boardQuestionText(0, boardPrices[0]), { exact: true })).toBeVisible();
       await noOverflow(documentOf(room.phone), 'x'); // вопрос
       await room.host.getByRole('button', { name: /^Открыть кнопки/ }).click();
-      await expect(room.phone.getByRole('button', { name: 'ЖМИ!' })).toBeVisible();
+      await expect(room.phone.getByRole('button', { name: 'Жми' })).toBeVisible();
       await noOverflow(documentOf(room.phone), 'x');
     });
   });

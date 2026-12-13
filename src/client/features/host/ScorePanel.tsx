@@ -1,60 +1,75 @@
-import { Check, Hand, Pencil, X } from 'lucide-react';
+import { Check, LayoutGrid, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
-import { formatScore, parseScoreInput } from '@/lib/format';
-import { playerText } from '@/lib/player-colors';
+import { formatDelta, formatScore, parseScoreInput } from '@/lib/format';
+import { playerBg } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { Input } from '@/ui/input';
+import { Kbd } from '@/ui/kbd';
 import { PlayerDot } from '@/ui/player-dot';
+import { HOTKEY_LABELS } from './hotkeys.ts';
 
 interface ScorePanelProps {
   players: readonly PlayerPublic[];
   chooserId: string | null;
   answeringId: string | null;
+  /** Изменение счёта за текущий вопрос по игрокам. */
+  deltas: ReadonlyMap<string, number>;
   /** Можно ли сейчас назначить выбирающего (заставка, табло, вопрос). */
   canSetChooser: boolean;
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-/** Игроки со счётом цветом игрока и правкой счёта. */
-export function ScorePanel({ players, chooserId, answeringId, canSetChooser, busy, run }: ScorePanelProps) {
+/** Панель «Счёт» справа (HostScorePanel): отметка отвечающего и выбирающего, дельта за вопрос, правка по клику. */
+export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run }: ScorePanelProps) {
   return (
-    <Card className="gap-3 py-4">
-      <CardHeader className="px-4">
-        <CardTitle className="text-sm">{m.host_score_title()}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-4">
-        <ul className="divide-y divide-border">
-          {players.map((player) => (
-            <ScoreRow
-              key={player.id}
-              player={player}
-              role={player.id === answeringId ? m.host_score_answering() : player.id === chooserId ? m.host_score_choosing() : null}
-              canChoose={canSetChooser && player.id !== chooserId}
-              busy={busy}
-              run={run}
-            />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <aside aria-label={m.host_score_title()} className="flex w-[300px] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-xl bg-stage p-4">
+      <h2 className="mb-1.5 text-[13px] font-semibold text-haze">{m.host_score_title()}</h2>
+      <ul className="flex flex-col gap-1.5">
+        {players.map((player) => (
+          <ScoreRow
+            key={player.id}
+            player={player}
+            mark={player.id === answeringId ? m.host_score_answering() : player.id === chooserId ? m.host_score_choosing() : null}
+            active={player.id === answeringId}
+            delta={deltas.get(player.id) ?? 0}
+            assign={!canSetChooser ? 'none' : player.id === chooserId ? 'spacer' : 'button'}
+            busy={busy}
+            run={run}
+          />
+        ))}
+      </ul>
+      <span className="flex-1" />
+      {canSetChooser && (
+        <p className="mb-1 flex items-center gap-2 text-[11px] text-haze">
+          <span aria-hidden="true" className="inline-flex size-[22px] items-center justify-center rounded-md bg-muted">
+            <LayoutGrid className="size-3" />
+          </span>
+          {m.host_score_assign_hint()}
+        </p>
+      )}
+      <p className="text-[11px] leading-relaxed text-haze">
+        {m.host_score_hint_edit()} · <Kbd>{HOTKEY_LABELS.undo()}</Kbd> {m.host_score_hint_undo()}
+      </p>
+    </aside>
   );
 }
 
 interface ScoreRowProps {
   player: PlayerPublic;
-  role: string | null;
-  canChoose: boolean;
+  mark: string | null;
+  active: boolean;
+  delta: number;
+  assign: 'none' | 'spacer' | 'button';
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-function ScoreRow({ player, role, canChoose, busy, run }: ScoreRowProps) {
+function ScoreRow({ player, mark, active, delta, assign, busy, run }: ScoreRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -77,38 +92,37 @@ function ScoreRow({ player, role, canChoose, busy, run }: ScoreRowProps) {
   }
 
   return (
-    <li className="flex flex-col gap-2 py-2">
-      <div className="flex items-center gap-2">
-        <PlayerDot color={player.color} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{player.name}</span>
-        {role && <span className="text-xs text-muted-foreground">{role}</span>}
+    <li className={cn('flex flex-col gap-2 rounded-lg px-3 py-2.5', active ? 'bg-accent' : 'bg-bar', !player.connected && 'opacity-70')}>
+      <div className="flex items-center gap-2.5">
+        <PlayerDot color={player.color} className="size-2.5" />
+        <span className="min-w-0 truncate font-medium">{player.name}</span>
+        {mark && <span className={cn('rounded-md px-2 py-[3px] text-xs font-medium whitespace-nowrap text-ink', playerBg(player.color))}>{mark}</span>}
         {!player.connected && <span className="text-xs text-destructive">{m.host_score_offline()}</span>}
-        <span className={cn('font-mono text-base font-semibold tabular-nums', playerText(player.color))}>
-          {formatScore(player.score)}
-        </span>
-        {canChoose && (
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled={busy}
-            aria-label={m.host_score_set_chooser({ name: player.name })}
-            title={m.host_score_set_chooser({ name: player.name })}
-            onClick={() => void run({ type: 'setChooser', playerId: player.id })}
-          >
-            <Hand aria-hidden="true" />
-          </Button>
-        )}
-        <Button
+        <span className="flex-1" />
+        {delta !== 0 && <span className="font-mono text-xs text-haze">{formatDelta(delta)}</span>}
+        <button
           type="button"
-          size="icon-sm"
-          variant="ghost"
           aria-label={m.host_score_edit({ name: player.name })}
           aria-expanded={editing}
           onClick={() => (editing ? setEditing(false) : open())}
+          className="rounded font-mono text-[15px] font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <Pencil aria-hidden="true" />
-        </Button>
+          {formatScore(player.score)}
+        </button>
+        {assign === 'spacer' && <span aria-hidden="true" className="w-7 shrink-0" />}
+        {assign === 'button' && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            aria-label={m.host_score_set_chooser({ name: player.name })}
+            title={m.host_score_set_chooser({ name: player.name })}
+            className="size-7 rounded-md p-0 text-haze"
+            onClick={() => void run({ type: 'setChooser', playerId: player.id })}
+          >
+            <LayoutGrid aria-hidden="true" className="size-3.5" />
+          </Button>
+        )}
       </div>
       {editing && (
         <form onSubmit={(event) => void submit(event)} className="flex items-start gap-2" noValidate>

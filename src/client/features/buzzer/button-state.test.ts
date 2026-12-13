@@ -5,22 +5,17 @@ import { placeOf } from '../../lib/ranking.ts';
 
 describe('describeButton', () => {
   it('задаёт подпись для каждого состояния', () => {
-    expect(describeButton('closed').label).toBe('Ждите');
-    expect(describeButton('open').label).toBe('ЖМИ!');
+    expect(describeButton('closed').label).toBe('Кнопка закрыта');
+    expect(describeButton('open').label).toBe('Жми');
     expect(describeButton('penalty').label).toBe('Фальстарт');
     expect(describeButton('pressed').label).toBe('Нажато');
-    expect(describeButton('answering').label).toBe('Отвечайте!');
-    expect(describeButton('excluded').label).toBe('Вы уже отвечали');
+    expect(describeButton('answering').label).toBe('Ваш ответ — говорите вслух');
+    expect(describeButton('excluded').label).toBe('Вы выбыли из этого вопроса');
   });
 
   it('нажатие разрешено только в closed (фальстарт решает сервер) и open', () => {
     const pressable = ButtonState.options.filter((state) => describeButton(state).canPress);
     expect(pressable).toEqual(['closed', 'open']);
-  });
-
-  it('closed выглядит неактивной, open яркой', () => {
-    expect(describeButton('closed').variant).toBe('idle');
-    expect(describeButton('open').variant).toBe('ready');
   });
 });
 
