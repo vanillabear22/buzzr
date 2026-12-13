@@ -6,9 +6,11 @@ import {
   formatDate,
   formatDelta,
   formatLag,
+  formatRelative,
   formatScore,
   normalizeCode,
   packStatsLine,
+  packStatsParts,
   parseScoreInput,
   resolveJoinUrl,
   roundOverline,
@@ -40,6 +42,7 @@ describe('format', () => {
     expect(packStatsLine({ rounds: 2, themes: 12, questions: 61 })).toBe('2 раунда · 12 тем · 61 вопрос');
     expect(packStatsLine({ questions: 5 })).toBe('5 вопросов');
     expect(packStatsLine({})).toBe('');
+    expect(packStatsParts({ rounds: 3, questions: 75 })).toEqual(['3 раунда', '75 вопросов']);
   });
 
   it('код комнаты и ссылка входа', () => {
@@ -143,5 +146,24 @@ describe('normalizeCode', () => {
   it('регистр и пробелы; неподходящий ввод не бросает', () => {
     expect(normalizeCode(' abcd ')).toBe('ABCD');
     expect(normalizeCode(' ab ')).toBe('AB');
+  });
+});
+
+describe('formatRelative', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z');
+  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
+
+  it('берёт крупнейшую подходящую единицу', () => {
+    expect(formatRelative(ago(0), now)).toBe('сейчас');
+    expect(formatRelative(ago(5 * 60), now)).toBe('5 мин. назад');
+    expect(formatRelative(ago(3 * 3600), now)).toBe('3 ч назад');
+    expect(formatRelative(ago(26 * 3600), now)).toBe('вчера');
+    expect(formatRelative(ago(14 * 86400), now)).toBe('2 нед. назад');
+    expect(formatRelative(ago(400 * 86400), now)).toBe('в прошлом году');
+  });
+
+  it('будущее и мусор', () => {
+    expect(formatRelative(ago(-600), now)).toBe('сейчас');
+    expect(formatRelative('nope', now)).toBe('');
   });
 });

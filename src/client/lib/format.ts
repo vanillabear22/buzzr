@@ -57,13 +57,41 @@ export interface PackStats {
   questions?: number;
 }
 
-/** «2 раунда · 12 тем · 60 вопросов»; незаданные поля пропускаются. */
-export function packStatsLine({ rounds, themes, questions }: PackStats): string {
+/** [«2 раунда», «12 тем», «60 вопросов»]; незаданные поля пропускаются. */
+export function packStatsParts({ rounds, themes, questions }: PackStats): string[] {
   const parts: string[] = [];
   if (rounds !== undefined) parts.push(m.packs_stat_rounds({ count: rounds }));
   if (themes !== undefined) parts.push(m.packs_stat_themes({ count: themes }));
   if (questions !== undefined) parts.push(m.packs_stat_questions({ count: questions }));
-  return parts.join(' · ');
+  return parts;
+}
+
+/** «2 раунда · 12 тем · 60 вопросов». */
+export const packStatsLine = (stats: PackStats): string => packStatsParts(stats).join(' · ');
+
+/** Единица и сколько их в следующей. */
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['second', 60],
+  ['minute', 60],
+  ['hour', 24],
+  ['day', 7],
+  ['week', 30 / 7],
+  ['month', 12],
+  ['year', Infinity],
+];
+
+/** Давность по-русски: «5 мин. назад», «вчера», «2 нед. назад», «в прошлом году». Будущее — «сейчас». Невалидная дата → пустая строка. */
+export function formatRelative(iso: string, now: number): string {
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return '';
+  let value = Math.min(0, (time - now) / 1000);
+  for (const [unit, size] of RELATIVE_UNITS) {
+    // короткий стиль читается в строке истории, но «в прошлом г.» — нет: месяцы и годы полностью
+    const style = unit === 'month' || unit === 'year' ? 'long' : 'short';
+    if (Math.abs(value) < size) return new Intl.RelativeTimeFormat('ru-RU', { numeric: 'auto', style }).format(Math.round(value), unit);
+    value /= size;
+  }
+  return '';
 }
 
 /**

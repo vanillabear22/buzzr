@@ -12,6 +12,8 @@
   --color-stage: #221e3a;
   --color-haze: #a39ec9;
   --color-paper: #f3f1fa;
+  /* панели и подложки строк */
+  --color-bar: #1d1934;
 
   --color-player-1: #f24d2e;
   --color-player-2: #f4a826;
@@ -73,6 +75,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+}
+
+/* Тёплый блик «света студии» над входными экранами */
+@utility bg-glow {
+  background: radial-gradient(ellipse at center, rgb(255 214 170 / 0.1) 0%, rgb(255 214 170 / 0) 65%);
+  pointer-events: none;
 }
 
 @layer base {

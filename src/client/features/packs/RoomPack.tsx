@@ -1,15 +1,17 @@
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ImportWarning, PackInfo } from '../../../shared/protocol/index.ts';
 import { describeError } from '@/lib/ack';
 import { m } from '@/i18n';
-import { formatBytes, formatDate, packStatsLine } from '@/lib/format';
+import { formatBytes, formatDate, packStatsParts } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { call } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
 import { UploadError, uploadErrorMessage, uploadPack } from '@/lib/upload';
+import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
+import { Panel } from '@/ui/panel';
 import { DisclosureSummary } from './Disclosure.tsx';
 import { warningContext, warningText } from './import-warnings.ts';
 
@@ -28,6 +30,8 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
   const [info, setInfo] = useState<PackInfo | null>(null);
   const [infoError, setInfoError] = useState<{ id: string; message: string } | null>(null);
   const [request, setRequest] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const id = selected?.id;
 
   useCallEffect(
@@ -67,18 +71,71 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
 
   const pack = info?.summary.id === id ? info : null;
   const selectedError = infoError?.id === id ? infoError : null;
+  const canUpload = !uploading && !starting && hostReady;
+  const pick = () => input.current?.click();
+
   return (
-    <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-      {selected && (
-        <div className="flex min-w-0 items-center gap-4">
-          {pack?.logoUrl && <img src={pack.logoUrl} alt="" className="size-14 shrink-0 rounded-md bg-muted object-contain" />}
-          <div className="min-w-0">
-            <h3 className="font-semibold wrap-anywhere">{selected.name}</h3>
-            {pack && <p className="text-sm text-muted-foreground">{packSummaryLine(pack)}</p>}
-            {!pack && !selectedError && <p role="status" className="text-sm text-muted-foreground">{m.packs_info_loading()}</p>}
-          </div>
+    <section
+      aria-labelledby="lobby-pack-heading"
+      className={cn('flex min-h-[320px] flex-1 flex-col gap-4 rounded-xl bg-stage p-6', dragging && 'ring-2 ring-primary')}
+      onDragOver={(event) => {
+        if (!canUpload || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        void handleFile(event.dataTransfer.files[0]);
+      }}
+    >
+      <input
+        ref={input}
+        type="file"
+        accept=".siq"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label={m.packs_file_label()}
+        onChange={(event) => void handleFile(event.target.files?.[0])}
+      />
+      <div className="flex items-center gap-3">
+        <h2 id="lobby-pack-heading" className="text-[13px] font-semibold text-haze">{m.host_lobby_pack_title()}</h2>
+        <span className="flex-1" />
+        {selected && (
+          <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={pick}>
+            {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
+            {uploading ? m.packs_uploading() : m.packs_replace()}
+          </Button>
+        )}
+      </div>
+
+      {selected ? (
+        <>
+          <h3 className="font-title text-[26px] font-bold wrap-anywhere">{selected.name}</h3>
+          {pack && (
+            <ul aria-label={m.packs_stats_aria()} className="flex flex-wrap gap-2">
+              {packTags(pack).map((tag) => (
+                <li key={tag} className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-nowrap text-haze">{tag}</li>
+              ))}
+            </ul>
+          )}
+          {pack && packMeta(pack) && <p className="text-sm leading-normal text-haze wrap-anywhere">{packMeta(pack)}</p>}
+          {!pack && !selectedError && <p role="status" className="text-sm text-haze">{m.packs_info_loading()}</p>}
+        </>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] bg-bar p-6 text-center">
+          <p className="text-lg font-semibold">{m.packs_empty_title()}</p>
+          <p className="text-sm text-haze">{m.packs_empty_hint()}</p>
+          <Button type="button" className="h-11 rounded-lg px-4 text-[15px] font-semibold" disabled={!canUpload} onClick={pick}>
+            {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
+            {uploading ? m.packs_uploading() : m.packs_upload()}
+          </Button>
         </div>
       )}
+
       {selectedError && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="alert" className="text-destructive">{selectedError.message}</p>
@@ -96,40 +153,46 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
           </Button>
         </div>
       )}
-      <input
-        ref={input}
-        type="file"
-        accept=".siq"
-        className="sr-only"
-        tabIndex={-1}
-        aria-label={m.packs_file_label()}
-        onChange={(event) => void handleFile(event.target.files?.[0])}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className={selected ? 'justify-self-start sm:col-start-2 sm:row-start-1 sm:self-center' : 'justify-self-start'}
-        disabled={uploading || starting || !hostReady}
-        onClick={() => input.current?.click()}
-      >
-        {uploading ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Upload aria-hidden="true" />}
-        {uploading ? m.packs_uploading() : selected ? m.packs_replace() : m.packs_upload()}
-      </Button>
-      {uploading && <p role="status" className="col-span-full text-sm text-muted-foreground">{m.packs_upload_progress()}</p>}
-      {uploadError && <p role="alert" className="col-span-full text-sm text-destructive">{uploadError}</p>}
-      {pack && <PackDetails pack={pack} />}
-    </div>
+      {uploading && <p role="status" className="text-sm text-haze">{m.packs_upload_progress()}</p>}
+      {uploadError && <p role="alert" className="text-sm text-destructive">{uploadError}</p>}
+
+      {pack && (
+        <>
+          <span className="flex-1" />
+          <div className="flex items-center gap-3 rounded-[10px] bg-bar px-4 py-3.5">
+            <span className="text-[13px] font-semibold text-primary">{m.packs_report_title()}</span>
+            <span className="min-w-0 truncate text-[13px] text-haze">{reportLine(pack)}</span>
+            <span className="flex-1" />
+            <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" onClick={() => setDetailsOpen(true)}>
+              {m.packs_more()}
+            </Button>
+          </div>
+          <Panel open={detailsOpen} onOpenChange={setDetailsOpen} title={selected?.name ?? ''}>
+            <PackDetails pack={pack} />
+          </Panel>
+        </>
+      )}
+    </section>
   );
 }
 
-function packSummaryLine({ summary, report }: PackInfo): string {
+/** Теги карточки: раунды, темы, вопросы, медиа, размер. */
+function packTags({ summary, report }: PackInfo): string[] {
   const { rounds, themes, questions, media } = report.stats;
+  return [...packStatsParts({ rounds, themes, questions }), m.packs_stat_media({ count: media }), formatBytes(summary.sizeBytes)];
+}
+
+/** «Авторы: … · сложность: …» — что из этого есть в пакете. */
+function packMeta(pack: PackInfo): string {
   return [
-    packStatsLine({ rounds, themes, questions }),
-    m.packs_stat_media({ count: media }),
-    formatBytes(summary.sizeBytes),
-  ].join(' · ');
+    pack.authors.length > 0 && `${m.packs_meta_authors()}: ${pack.authors.join(', ')}`,
+    pack.difficulty !== undefined && `${m.packs_meta_difficulty().toLowerCase()}: ${pack.difficulty}`,
+  ].filter(Boolean).join(' · ');
+}
+
+function reportLine(pack: PackInfo): string {
+  const count = pack.report.warnings.length;
+  return count === 0 ? m.packs_report_clean() : `${m.packs_stat_warnings({ count })} ${m.packs_warnings_suffix()}`;
 }
 
 function PackDetails({ pack }: { pack: PackInfo }) {

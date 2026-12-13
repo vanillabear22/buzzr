@@ -16,6 +16,8 @@ type PlayerSessionState =
   | { status: 'player' }
   /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
   | { status: 'closed' }
+  /** Все места игроков заняты (`room_full`). */
+  | { status: 'full' }
   | { status: 'error'; message: string };
 
 /** Результат `usePlayerSession` (не путать с `PlayerSession` из `lib/tokens.ts` — токенами сессии). */
@@ -71,7 +73,7 @@ export function usePlayerSession(code: string): PlayerSessionControls {
         if (isCallError(result.error, 'room_not_found')) {
           setState({ status: 'closed' });
         } else if (isCallError(result.error, 'room_full')) {
-          setState({ status: 'form', notice: m.play_notice_room_full() });
+          setState({ status: 'full' });
         } else {
           setState({ status: 'form', notice: describeError(result.error) });
         }

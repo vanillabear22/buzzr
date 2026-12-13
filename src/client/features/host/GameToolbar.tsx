@@ -15,7 +15,7 @@ import {
 import { m } from '@/i18n';
 import { Button } from '@/ui/button';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
-import { Kbd } from './Kbd.tsx';
+import { Kbd } from '@/ui/kbd';
 
 interface GameToolbarProps {
   view: HostView;

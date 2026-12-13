@@ -23,11 +23,11 @@ test('ведущий и три игрока проходят игру до ит�
       await host.goto('/');
       await expect(host.getByRole('textbox')).toHaveCount(0);
       await expect(host.getByRole('button', { name: 'Создать пакет' })).toHaveCount(0);
-      await expect(host.getByText('Скоро', { exact: true })).toBeVisible();
-      await expect(host.getByRole('link', { name: 'Присоединиться по коду' })).toHaveAttribute('href', '/play');
-      await expect(host.getByRole('link', { name: 'Открыть общий экран' })).toHaveAttribute('href', '/screen');
-      await host.getByRole('link', { name: 'Создать игру' }).click();
-      const screenLink = host.getByRole('link', { name: 'Открыть общий экран' });
+      await expect(host.getByText('скоро', { exact: true })).toBeVisible();
+      await expect(host.getByRole('link', { name: 'Войти по коду' })).toHaveAttribute('href', '/play');
+      await expect(host.getByRole('link', { name: 'Открыть экран' })).toHaveAttribute('href', '/screen');
+      await host.getByRole('link', { name: 'Создать комнату' }).click();
+      const screenLink = host.getByRole('link', { name: 'Открыть экран' });
       await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
       const screenPath = (await screenLink.getAttribute('href')) ?? '';
       const joinPath = screenPath.replace('/screen/', '/join/');
@@ -40,8 +40,6 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByText(firstPack, { exact: true })).toBeVisible();
       await expect(tv.getByRole('heading', { name: firstPack })).toBeVisible();
       await expect(tv.getByText('2 раунда · 3 темы · 5 вопросов')).toBeVisible();
-      await expect(tv.getByText('Наука · География')).toBeVisible();
-      await expect(tv.getByText('Сложность · 5')).toBeVisible();
       const qrBox = await tv.getByRole('img', { name: /QR-код для входа/ }).boundingBox();
       const packBox = await tv.getByRole('region', { name: 'Пакет' }).boundingBox();
       if (!qrBox || !packBox) throw new Error('QR и карточка пакета должны быть видны');
@@ -56,9 +54,11 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByText(firstPack, { exact: true })).toHaveCount(0);
       await host.reload();
       await expect(host.getByText(packName, { exact: true })).toBeVisible();
+      await host.getByRole('button', { name: 'Подробнее' }).click();
       await host.getByText('Сведения о пакете', { exact: true }).click();
       await host.getByText('Раунды и темы', { exact: true }).click();
       await expect(host.getByText(themeName, { exact: true })).toBeVisible();
+      await host.keyboard.press('Escape');
       await expect(host.getByRole('button', { name: 'Начать игру' })).toBeDisabled();
 
       const connected = [];
@@ -67,8 +67,8 @@ test('ведущий и три игрока проходят игру до ит�
         contexts.push(context);
         const page = await context.newPage();
         await page.goto(joinPath);
-        await page.getByLabel('Ваше имя').fill(player.name);
-        await page.getByRole('button', { name: 'Войти в игру' }).click();
+        await page.getByLabel('Как вас зовут?').fill(player.name);
+        await page.getByRole('button', { name: 'Войти' }).click();
         await expect(page.getByRole('heading', { name: player.name })).toBeVisible();
         await expect(tv.getByText(player.name, { exact: true })).toBeVisible();
         connected.push({ ...player, page });

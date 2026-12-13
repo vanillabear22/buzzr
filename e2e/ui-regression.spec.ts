@@ -53,8 +53,8 @@ async function openRoom(browser: Browser, baseURL: string | undefined, contexts:
   const phone = await open(sizes.phone, 'phone');
 
   await host.goto('/');
-  await host.getByRole('link', { name: 'Создать игру' }).click();
-  const screenLink = host.getByRole('link', { name: 'Открыть общий экран' });
+  await host.getByRole('link', { name: 'Создать комнату' }).click();
+  const screenLink = host.getByRole('link', { name: 'Открыть экран' });
   await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
   const screenPath = (await screenLink.getAttribute('href')) ?? '';
   await tv.goto(screenPath);
@@ -62,8 +62,8 @@ async function openRoom(browser: Browser, baseURL: string | undefined, contexts:
   await expect(tv.getByRole('heading', { name: 'Большое табло' })).toBeVisible();
 
   await phone.goto(screenPath.replace('/screen/', '/join/'));
-  await phone.getByLabel('Ваше имя').fill('Аня');
-  await phone.getByRole('button', { name: 'Войти в игру' }).click();
+  await phone.getByLabel('Как вас зовут?').fill('Аня');
+  await phone.getByRole('button', { name: 'Войти' }).click();
   await expect(phone.getByRole('heading', { name: 'Аня' })).toBeVisible();
   await expect(tv.getByText('Аня', { exact: true })).toBeVisible();
   return { host, tv, phone, problems };

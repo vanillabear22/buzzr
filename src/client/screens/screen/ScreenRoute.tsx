@@ -12,23 +12,34 @@ import { Logo } from '@/ui/logo';
 import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
-/** Вход на общий экран: логотип со ссылкой на главную и форма кода. */
-function ScreenGate({ title, message, children }: { title: string; message?: string; children: React.ReactNode }) {
+/** Вход на общий экран (Screen-Code): «Buzzr» со ссылкой на главную, по центру форма кода. */
+function ScreenGate({ error, initialCode }: { error?: boolean; initialCode?: string }) {
+  const navigate = useNavigate();
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="px-6 py-5 sm:px-8">
-        <Link
-          to="/"
-          aria-label={m.screen_home_aria()}
-          className="inline-flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
-        >
-          <Logo />
-        </Link>
-      </header>
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6 pb-16">
-        <h1 className="text-center text-3xl font-semibold lg:text-5xl">{title}</h1>
-        {message && <p role="alert" className="max-w-2xl text-center text-xl text-haze lg:text-2xl">{message}</p>}
-        {children}
+    <div className="relative flex min-h-dvh flex-col gap-8 overflow-hidden px-16 py-12">
+      <div aria-hidden="true" className="bg-glow absolute -top-[300px] left-[360px] h-[900px] w-[1200px]" />
+      <Link
+        to="/"
+        aria-label={m.screen_home_aria()}
+        className="relative self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
+      >
+        <Logo className="text-[28px]" />
+      </Link>
+      <main className="relative flex flex-1 flex-col items-center justify-center gap-10">
+        <h1 className="sr-only">{m.screen_title()}</h1>
+        <CodeForm
+          variant="tv"
+          invalid={error}
+          initialCode={initialCode}
+          hint={m.screen_code_hint()}
+          alert={error && (
+            <div role="alert" className="flex flex-col items-center gap-2.5 text-center">
+              <p className="font-title text-[40px] font-bold text-destructive">{m.screen_not_found_title()}</p>
+              <p className="text-[26px] text-haze">{m.screen_not_found_message()}</p>
+            </div>
+          )}
+          onSubmit={(code) => void navigate(`/screen/${code}`)}
+        />
       </main>
     </div>
   );
@@ -36,22 +47,7 @@ function ScreenGate({ title, message, children }: { title: string; message?: str
 
 /** `/screen` без кода: ввод кода комнаты. */
 export function ScreenEntry() {
-  const navigate = useNavigate();
-  return (
-    <ScreenGate title={m.screen_title()}>
-      <CodeForm submitLabel={m.screen_open()} onSubmit={(code) => void navigate(`/screen/${code}`)} />
-    </ScreenGate>
-  );
-}
-
-/** Комнаты с этим кодом нет (неверный код или сервер перезапускался). */
-function ScreenClosed() {
-  const navigate = useNavigate();
-  return (
-    <ScreenGate title={m.screen_not_found_title()} message={m.screen_not_found_message()}>
-      <CodeForm submitLabel={m.screen_open()} onSubmit={(code) => void navigate(`/screen/${code}`)} />
-    </ScreenGate>
-  );
+  return <ScreenGate />;
 }
 
 function SoundButton({ onEnable }: { onEnable: () => void }) {
@@ -60,7 +56,7 @@ function SoundButton({ onEnable }: { onEnable: () => void }) {
       type="button"
       autoFocus
       onClick={onEnable}
-      className="fixed top-3 right-3 z-40 flex items-center gap-2 rounded-xl bg-paper px-4 py-2 text-base font-bold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
+      className="fixed top-6 right-8 z-40 flex h-14 items-center gap-2 rounded-full bg-muted px-6 text-xl font-medium text-paper focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary lg:top-12 lg:right-16"
     >
       <Volume2 className="size-5" aria-hidden="true" />
       {m.game_sound_enable()}
@@ -76,7 +72,8 @@ function ScreenStage({ code }: { code: string }) {
   const view = session.status !== 'closed' && stored?.code === code ? stored : null;
   const media = useScreenPlayback(view?.mediaContext ?? null, view?.phase.kind === 'question' ? view.phase.step.kind : null);
   const sounds = useGameSounds(view?.phase ?? null);
-  if (session.status === 'closed') return <ScreenClosed />;
+  // Комнаты с этим кодом нет (неверный код или сервер перезапускался).
+  if (session.status === 'closed') return <ScreenGate error initialCode={code} />;
 
   const needsSound = (sounds.supported && !sounds.enabled) || Boolean(media.context && !media.soundOn);
 

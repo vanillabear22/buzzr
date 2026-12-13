@@ -47,14 +47,14 @@ test('пульт управляет звуком вопроса и раскры�
     const screen = await screenContext.newPage();
     const phone = await phoneContext.newPage();
     await host.goto('/');
-    await host.getByRole('link', { name: 'Создать игру' }).click();
-    const screenLink = host.getByRole('link', { name: 'Открыть общий экран' });
+    await host.getByRole('link', { name: 'Создать комнату' }).click();
+    const screenLink = host.getByRole('link', { name: 'Открыть экран' });
     await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
     const screenPath = (await screenLink.getAttribute('href')) ?? '';
     await screen.goto(screenPath);
     await phone.goto(screenPath.replace('/screen/', '/join/'));
-    await phone.getByLabel('Ваше имя').fill('Аня');
-    await phone.getByRole('button', { name: 'Войти в игру' }).click();
+    await phone.getByLabel('Как вас зовут?').fill('Аня');
+    await phone.getByRole('button', { name: 'Войти' }).click();
     await host.getByLabel('Файл пакета .siq').setInputFiles(makeMediaPack());
     await host.getByRole('button', { name: 'Начать игру' }).click();
     await host.getByRole('button', { name: /^Начать раунд/ }).click();

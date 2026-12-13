@@ -9,7 +9,7 @@ import { formatScore } from '@/lib/format';
 import { AnswerBlock } from '@/features/host/AnswerBlock';
 import { ContentList } from '@/features/host/ContentList';
 import { finalNextState, firstUnjudged, HOTKEY_ARIA, HOTKEY_LABELS } from '@/features/host/hotkeys';
-import { Kbd } from '@/features/host/Kbd';
+import { Kbd } from '@/ui/kbd';
 import { StepTimer } from '@/features/host/StepTimer';
 import { Button } from '@/ui/button';
 import { PlayerName } from '@/ui/player-dot';

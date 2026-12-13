@@ -169,7 +169,7 @@
   "packs_history_loading": "Загружаем историю…",
   "packs_history_empty": "Здесь появятся пакеты, с которыми вы начали игру.",
   "packs_last_played": "Последняя игра",
-  "packs_select": "Выбрать пакет",
+  "packs_select": "Открыть",
   "packs_delete": "Удалить",
   "packs_clear_all": "Очистить всё",
   "packs_clear_title": "Очистить историю пакетов?",
@@ -185,8 +185,8 @@
   "packs_retry": "Повторить",
   "packs_file_label": "Файл пакета .siq",
   "packs_uploading": "Загружаем…",
-  "packs_replace": "Заменить пакет",
-  "packs_upload": "Загрузить .siq",
+  "packs_replace": "Сменить",
+  "packs_upload": "Выбрать пакет .siq",
   "packs_upload_progress": "Загружаем пакет, это может занять несколько секунд…",
   "packs_meta_authors": "Авторы",
   "packs_meta_publisher": "Издатель",
@@ -200,5 +200,12 @@
   "packs_details_title": "Сведения о пакете",
   "packs_rounds_title": "Раунды и темы",
   "packs_final": "Финал",
-  "packs_warnings_suffix": "при импорте"
+  "packs_warnings_suffix": "при импорте",
+  "packs_stats_aria": "Состав пакета",
+  "packs_empty_title": "Пакет не выбран",
+  "packs_empty_hint": "Перетащите файл .siq сюда или выберите на диске",
+  "packs_report_title": "Отчёт импорта",
+  "packs_report_clean": "без предупреждений",
+  "packs_more": "Подробнее",
+  "packs_history_all": "Все · {count}"
 }

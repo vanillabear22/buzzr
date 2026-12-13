@@ -1,30 +1,12 @@
-import { Dialog } from 'radix-ui';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, type GameSettings } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
-import { Input } from '@/ui/input';
-import { Label } from '@/ui/label';
+import { Kbd } from '@/ui/kbd';
+import { Panel } from '@/ui/panel';
 import { fieldBounds, parseField, withField, type NumericSettingKey } from './settings-form.ts';
 import { useHostIntent } from './use-host-intent.ts';
-
-interface FieldDef {
-  key: NumericSettingKey;
-  label: () => string;
-}
-
-const TIME_FIELDS: readonly FieldDef[] = [
-  { key: 'buzzSec', label: () => m.host_settings_buzz() },
-  { key: 'answerSec', label: () => m.host_settings_answer() },
-  { key: 'stakeSec', label: () => m.host_settings_stake() },
-  { key: 'roundMin', label: () => m.host_settings_round() },
-];
-
-const FINAL_FIELDS: readonly FieldDef[] = [
-  { key: 'finalRemoveSec', label: () => m.host_settings_final_remove() },
-  { key: 'finalStakeSec', label: () => m.host_settings_final_stake() },
-  { key: 'finalAnswerSec', label: () => m.host_settings_final_answer() },
-];
 
 type Drafts = Record<NumericSettingKey, string>;
 
@@ -41,14 +23,107 @@ function toDrafts(settings: GameSettings): Drafts {
   };
 }
 
-const radioClass =
-  'size-4 accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const SLIDERS: readonly { key: NumericSettingKey; label: () => string; hint?: () => string }[] = [
+  { key: 'buzzSec', label: () => m.host_settings_buzz() },
+  { key: 'answerSec', label: () => m.host_settings_answer() },
+  { key: 'roundMin', label: () => m.host_settings_round(), hint: () => m.host_settings_round_hint() },
+  { key: 'stakeSec', label: () => m.host_settings_stake() },
+];
+
+const FINAL_FIELDS: readonly { key: NumericSettingKey; label: () => string }[] = [
+  { key: 'finalRemoveSec', label: () => m.host_settings_final_remove() },
+  { key: 'finalStakeSec', label: () => m.host_settings_final_stake() },
+  { key: 'finalAnswerSec', label: () => m.host_settings_final_answer() },
+];
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col">
+      <h3 className="pb-1 text-xs font-semibold tracking-[0.06em] text-haze uppercase">{title}</h3>
+      <div className="flex flex-col rounded-xl bg-bar px-4 py-0.5">{children}</div>
+    </section>
+  );
+}
+
+function RowLabel({ id, label, hint }: { id?: string; label: string; hint?: string }) {
+  return (
+    <div className="flex flex-1 flex-col gap-0.5">
+      <span id={id} className="text-sm font-medium">{label}</span>
+      {hint && <span className="text-xs leading-snug text-haze">{hint}</span>}
+    </div>
+  );
+}
+
+function Switch({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-4 py-2">
+      <RowLabel label={label} hint={hint} />
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          'relative h-6 w-[42px] shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
+          checked ? 'bg-primary' : 'bg-muted',
+        )}
+      >
+        <span className={cn('absolute top-[3px] size-[18px] rounded-full transition-[left] duration-150', checked ? 'left-[21px] bg-ink' : 'left-[3px] bg-haze')} />
+      </button>
+    </label>
+  );
+}
+
+function Segmented<T extends string>({ label, value, options, disabled, onChange, after }: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  disabled: boolean;
+  onChange: (next: T) => void;
+  after?: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2 py-[9px]">
+      <RowLabel id={id} label={label} />
+      <div className="flex items-center gap-2.5">
+        <div role="group" aria-labelledby={id} className="flex flex-1 gap-0.5 rounded-[9px] bg-ink p-[3px]">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={value === option.value}
+              disabled={disabled}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                'h-8 flex-1 rounded-[7px] text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50',
+                value === option.value ? 'bg-muted text-paper' : 'text-haze hover:text-paper',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {after}
+      </div>
+    </div>
+  );
+}
+
+const numberInput = 'h-[34px] rounded-lg bg-muted text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary aria-invalid:ring-2 aria-invalid:ring-destructive disabled:text-haze';
 
 /**
- * Настройки партии в лобби. Числа сохраняются по уходу из поля, переключатели и «Сбросить» — сразу.
- * Источник правды — `settings` из view: черновики пересобираются, когда оно изменилось.
+ * Настройки комнаты (Host-Settings) — выезжающая справа панель. Слайдеры и поля сохраняются, когда их отпустили
+ * или ушли из поля; переключатели и «Сбросить» — сразу. Источник правды — `settings` из view:
+ * черновики пересобираются, когда оно изменилось.
  */
-export function SettingsForm({ settings, disabled }: { settings: GameSettings; disabled: boolean }) {
+export function SettingsForm({ settings, disabled, open, onOpenChange }: {
+  settings: GameSettings;
+  disabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { run, busy, error } = useHostIntent();
   const content = useRef<HTMLDivElement>(null);
   const [drafts, setDrafts] = useState<Drafts>(() => toDrafts(settings));
@@ -59,180 +134,170 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
   }
 
   const send = (next: GameSettings) => void run({ type: 'updateSettings', settings: next });
+  const commit = (key: NumericSettingKey) => {
+    const next = withField(settings, key, drafts[key]);
+    if (next) send(next);
+  };
+  const setDraft = (key: NumericSettingKey, value: string) => setDrafts((prev) => ({ ...prev, [key]: value }));
 
-  function onOpenChange(open: boolean) {
+  function close(next: boolean) {
+    // поле, из которого не ушли, сохраняется по blur — до закрытия
     const active = document.activeElement;
-    if (!open && active instanceof HTMLInputElement && content.current?.contains(active)) active.blur();
+    if (!next && active instanceof HTMLInputElement && content.current?.contains(active)) active.blur();
+    onOpenChange(next);
   }
 
-  const renderField = ({ key, label }: FieldDef) => {
-    const { min, max } = fieldBounds(key);
-    const invalid = !parseField(key, drafts[key]).ok;
-    const id = `settings-${key}`;
-    return (
-      <div key={key} className="flex flex-col gap-1">
-        <Label htmlFor={id} className="text-xs text-muted-foreground">
-          {label()}
-        </Label>
-        <Input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={drafts[key]}
-          disabled={disabled}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? `${id}-error` : undefined}
-          className="h-8 w-24 font-mono tabular-nums"
-          onChange={(event) => setDrafts((prev) => ({ ...prev, [key]: event.target.value }))}
-          onBlur={() => {
-            const next = withField(settings, key, drafts[key]);
-            if (next) send(next);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur();
-          }}
-        />
-        {invalid && (
-          <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
-            {m.host_settings_range({ min, max })}
-          </p>
-        )}
-      </div>
-    );
-  };
+  const invalidKeys = (Object.keys(drafts) as NumericSettingKey[]).filter((key) => !parseField(key, drafts[key]).ok);
+
+  const numberField = (key: NumericSettingKey, label: string, className: string, off = false) => (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={label}
+      value={drafts[key]}
+      disabled={disabled || off}
+      aria-invalid={invalidKeys.includes(key)}
+      className={cn(numberInput, className)}
+      onChange={(event) => setDraft(key, event.target.value)}
+      onBlur={() => commit(key)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+      }}
+    />
+  );
 
   return (
-    <Dialog.Root onOpenChange={onOpenChange}>
-      <Dialog.Trigger asChild>
-        <Button type="button" variant="outline" size="sm">{m.host_settings_title()}</Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content
-          ref={content}
-          className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6"
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <Dialog.Title className="text-base font-semibold">{m.host_settings_title()}</Dialog.Title>
-              <Dialog.Description className="text-xs text-muted-foreground">{m.host_settings_hint()}</Dialog.Description>
+    <Panel
+      open={open}
+      onOpenChange={close}
+      side="right"
+      title={m.host_settings_title()}
+      description={m.host_settings_hint()}
+      contentRef={content}
+      onKeyDown={(event) => {
+        // Enter вне полей и кнопок — «Готово»
+        const target = event.target;
+        if (event.key === 'Enter' && !(target instanceof HTMLInputElement) && !(target instanceof HTMLButtonElement)) close(false);
+      }}
+      footer={
+        <>
+          <Button type="button" variant="ghost" size="sm" className="text-haze" disabled={disabled || busy} onClick={() => send(DEFAULT_SETTINGS)}>
+            {m.host_settings_reset()}
+          </Button>
+          {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
+          <span className="flex-1" />
+          <Button type="button" className="h-11 rounded-lg px-4 text-[15px] font-semibold" onClick={() => close(false)}>
+            {m.host_settings_done()}
+            <Kbd>Enter</Kbd>
+          </Button>
+        </>
+      }
+    >
+      <Group title={m.host_settings_group_times()}>
+        {SLIDERS.map(({ key, label, hint }) => {
+          const { min, max } = fieldBounds(key);
+          const parsed = parseField(key, drafts[key]);
+          const value = parsed.ok ? parsed.value : settings[key];
+          const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
+          return (
+            <div key={key} className="flex items-center gap-4 py-2">
+              <RowLabel id={`settings-${key}`} label={label()} hint={hint?.()} />
+              <span className="flex w-[200px] shrink-0 items-center gap-3">
+                <input
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={1}
+                  value={value}
+                  disabled={disabled}
+                  aria-labelledby={`settings-${key}`}
+                  style={{ background: `linear-gradient(to right, var(--color-primary) ${percent}%, var(--color-muted) ${percent}%)` }}
+                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:opacity-50 [&::-moz-range-thumb]:size-[18px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-paper [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-paper"
+                  onChange={(event) => setDraft(key, event.target.value)}
+                  onPointerUp={() => commit(key)}
+                  onKeyUp={() => commit(key)}
+                />
+                <span aria-hidden="true" className="w-10 text-right font-mono text-[13px]">{value}</span>
+              </span>
             </div>
-            <Dialog.Close asChild>
-              <Button type="button" variant="ghost" size="sm">{m.host_settings_close()}</Button>
-            </Dialog.Close>
+          );
+        })}
+        <div className="flex items-center gap-4 py-2">
+          <RowLabel label={m.host_settings_group_final()} hint={m.host_settings_final_hint()} />
+          <div className="flex gap-2">
+            {FINAL_FIELDS.map(({ key, label }) => (
+              <label key={key} className="flex flex-col items-center gap-1">
+                {numberField(key, label(), 'w-16')}
+                <span aria-hidden="true" className="text-[11px] text-haze">{label()}</span>
+              </label>
+            ))}
           </div>
-          <div className="mt-4 flex flex-col gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">{m.host_settings_group_times()}</legend>
-                <div className="grid grid-cols-2 gap-3">{TIME_FIELDS.map(renderField)}</div>
-              </fieldset>
+        </div>
+        <Switch
+          label={m.host_settings_false_starts()}
+          hint={m.host_settings_false_starts_hint()}
+          checked={settings.falseStarts}
+          disabled={disabled}
+          onChange={(falseStarts) => send({ ...settings, falseStarts })}
+        />
+      </Group>
 
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">{m.host_settings_group_final()}</legend>
-                <div className="grid grid-cols-2 gap-3">{FINAL_FIELDS.map(renderField)}</div>
-              </fieldset>
-            </div>
-
-         <fieldset className="flex flex-col gap-3" disabled={disabled}>
-           <legend className="mb-1 text-sm font-medium">{m.host_settings_group_rules()}</legend>
-           <div className="flex items-start gap-2">
-             <input
-               id="settings-falseStarts"
-               type="checkbox"
-               className={radioClass}
-               checked={settings.falseStarts}
-               onChange={(event) => send({ ...settings, falseStarts: event.target.checked })}
-             />
-             <div className="flex flex-col gap-0.5">
-               <Label htmlFor="settings-falseStarts">{m.host_settings_false_starts()}</Label>
-               <p className="text-xs text-muted-foreground">{m.host_settings_false_starts_hint()}</p>
-             </div>
-           </div>
-           <div className="flex items-start gap-2">
-             <input
-               id="settings-showPlayerScores"
-               type="checkbox"
-               className={radioClass}
-               checked={settings.showPlayerScores}
-               aria-describedby="settings-showPlayerScores-hint"
-               onChange={(event) => send({ ...settings, showPlayerScores: event.target.checked })}
-             />
-             <div className="flex flex-col gap-0.5">
-               <Label htmlFor="settings-showPlayerScores">{m.host_settings_show_scores()}</Label>
-               <p id="settings-showPlayerScores-hint" className="text-xs text-muted-foreground">
-                 {m.host_settings_show_scores_hint()}
-               </p>
-             </div>
-           </div>
-           <div role="radiogroup" aria-label={m.host_settings_reveal_label()} className="flex flex-col gap-1.5">
-             <p className="text-sm">{m.host_settings_reveal_label()}</p>
-             <div className="flex flex-wrap gap-x-4 gap-y-1">
-               {(['host', 'auto'] as const).map((value) => (
-                 <label key={value} className="flex items-center gap-2 text-sm">
-                   <input
-                     type="radio"
-                     name="settings-revealAfterCorrect"
-                     className={radioClass}
-                     checked={settings.revealAfterCorrect === value}
-                     onChange={() => send({ ...settings, revealAfterCorrect: value })}
-                   />
-                   {value === 'host' ? m.host_settings_reveal_host() : m.host_settings_reveal_auto()}
-                 </label>
-               ))}
-             </div>
-           </div>
-           <div role="radiogroup" aria-label={m.host_settings_open_label()} className="flex flex-col gap-1.5">
-             <p className="text-sm">{m.host_settings_open_label()}</p>
-             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-               {(['host', 'auto'] as const).map((value) => (
-                 <label key={value} className="flex items-center gap-2 text-sm">
-                   <input
-                     type="radio"
-                     name="settings-openButtons"
-                     className={radioClass}
-                     checked={settings.openButtons === value}
-                     onChange={() => send({ ...settings, openButtons: value })}
-                   />
-                   {value === 'host' ? m.host_settings_open_host() : m.host_settings_open_auto()}
-                 </label>
-               ))}
-             </div>
-             {settings.openButtons === 'auto' && renderField({ key: 'openDelaySec', label: () => m.host_settings_open_delay() })}
-           </div>
-           <div role="radiogroup" aria-label={m.host_settings_answer_order_label()} className="flex flex-col gap-1.5">
-             <p className="text-sm">{m.host_settings_answer_order_label()}</p>
-             <div className="flex flex-wrap gap-x-4 gap-y-1">
-               {(['rebuzz', 'queue'] as const).map((value) => (
-                 <label key={value} className="flex items-center gap-2 text-sm">
-                   <input
-                     type="radio"
-                     name="settings-answerOrder"
-                     className={radioClass}
-                     checked={settings.answerOrder === value}
-                     onChange={() => send({ ...settings, answerOrder: value })}
-                   />
-                   {value === 'rebuzz' ? m.host_settings_answer_order_rebuzz() : m.host_settings_answer_order_queue()}
-                 </label>
-               ))}
-             </div>
-           </div>
-         </fieldset>
-
-         <div className="flex flex-wrap items-center gap-3">
-           <Button type="button" variant="outline" size="sm" disabled={disabled || busy} onClick={() => send(DEFAULT_SETTINGS)}>
-             {m.host_settings_reset()}
-           </Button>
-           {error && (
-             <p role="alert" className="text-sm text-destructive">
-               {error}
-             </p>
-           )}
-         </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      <Group title={m.host_settings_group_rules()}>
+        <Segmented
+          label={m.host_settings_open_label()}
+          value={settings.openButtons}
+          disabled={disabled}
+          options={[
+            { value: 'host', label: m.host_settings_open_host() },
+            { value: 'auto', label: m.host_settings_open_auto() },
+          ]}
+          onChange={(openButtons) => send({ ...settings, openButtons })}
+          after={
+            <>
+              <span className="text-[13px] text-haze">{m.host_settings_open_after()}</span>
+              {numberField('openDelaySec', m.host_settings_open_delay(), 'w-[52px]', settings.openButtons === 'host')}
+              <span className="text-[13px] text-haze">{m.host_settings_seconds()}</span>
+            </>
+          }
+        />
+        <Segmented
+          label={m.host_settings_answer_order_label()}
+          value={settings.answerOrder}
+          disabled={disabled}
+          options={[
+            { value: 'rebuzz', label: m.host_settings_answer_order_rebuzz() },
+            { value: 'queue', label: m.host_settings_answer_order_queue() },
+          ]}
+          onChange={(answerOrder) => send({ ...settings, answerOrder })}
+        />
+        <Segmented
+          label={m.host_settings_reveal_label()}
+          value={settings.revealAfterCorrect}
+          disabled={disabled}
+          options={[
+            { value: 'host', label: m.host_settings_reveal_host() },
+            { value: 'auto', label: m.host_settings_reveal_auto() },
+          ]}
+          onChange={(revealAfterCorrect) => send({ ...settings, revealAfterCorrect })}
+        />
+        <Switch
+          label={m.host_settings_show_scores()}
+          hint={m.host_settings_show_scores_hint()}
+          checked={settings.showPlayerScores}
+          disabled={disabled}
+          onChange={(showPlayerScores) => send({ ...settings, showPlayerScores })}
+        />
+      </Group>
+      {invalidKeys.length > 0 && (
+        <p role="alert" className="text-xs text-destructive">
+          {invalidKeys.map((key) => {
+            const { min, max } = fieldBounds(key);
+            const label = FINAL_FIELDS.find((field) => field.key === key)?.label() ?? m.host_settings_open_delay();
+            return `${label}: ${m.host_settings_range({ min, max })}`;
+          }).join(' ')}
+        </p>
+      )}
+    </Panel>
   );
 }

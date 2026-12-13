@@ -1,13 +1,13 @@
 import { m } from '@/i18n';
+import { Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PLAYER_NAME_MAX_LENGTH } from '../../../shared/game/index.ts';
 import { usePlayerSession } from '@/lib/hooks/use-player-session';
 import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
-import { Input } from '@/ui/input';
-import { Label } from '@/ui/label';
 import { CodeForm } from '@/features/lobby/CodeForm';
+import { HomeLink, PhoneShell } from './PhoneShell';
 import { PlayerGame } from './PlayerGame';
 import { PlayerWaiting } from './PlayerWaiting';
 
@@ -26,30 +26,50 @@ export function PlayerRoom({ code }: { code: string }) {
   }, [inRoom, location.pathname, code, navigate]);
 
   if (state.status === 'player') {
-    if (!player) return <Loading />;
+    if (!player) return <Connecting />;
     return player.phase.kind === 'lobby' ? <PlayerWaiting me={player.me} players={player.players} /> : <PlayerGame view={player} />;
   }
-  if (state.status === 'connecting') return <Loading />;
+  if (state.status === 'connecting') return <Connecting />;
   if (state.status === 'closed') {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-semibold">{m.play_room_closed()}</h1>
-          <p role="status" className="mt-2 text-haze">
-            {m.play_room_closed_hint()}
-          </p>
-        </div>
-        <CodeForm submitLabel={m.play_continue()} onSubmit={(next) => void navigate(`/join/${next}`)} />
-      </main>
+      <PhoneShell right="home">
+        <main className="flex flex-1 flex-col">
+          <CodeForm
+            variant="phone"
+            invalid
+            initialCode={code}
+            alert={
+              <div role="alert" className="flex flex-col gap-1.5">
+                <h1 className="font-title text-2xl font-bold text-destructive">{m.play_room_closed()}</h1>
+                <p className="text-[15px] leading-normal text-haze">{m.play_room_closed_hint()}</p>
+              </div>
+            }
+            onSubmit={(next) => void navigate(`/join/${next}`)} />
+        </main>
+      </PhoneShell>
+    );
+  }
+  if (state.status === 'full') {
+    return (
+      <PhoneShell right={{ code }}>
+        <main className="flex flex-1 flex-col justify-center gap-3.5">
+          <span className="grid size-16 place-items-center rounded-full bg-muted">
+            <Users aria-hidden="true" className="size-8" strokeWidth={1.8} />
+          </span>
+          <h1 className="font-title text-[28px] font-bold">{m.play_room_full_title()}</h1>
+          <p className="text-[17px] leading-normal text-haze">{m.play_notice_room_full()}</p>
+        </main>
+        <HomeLink className="self-center p-4 text-base font-semibold" />
+      </PhoneShell>
     );
   }
   if (state.status === 'error') {
     return (
-      <main className="flex min-h-dvh items-center justify-center p-6">
-        <p role="alert" className="text-destructive">
-          {state.message}
-        </p>
-      </main>
+      <PhoneShell>
+        <main className="flex flex-1 items-center justify-center">
+          <p role="alert" className="text-destructive">{state.message}</p>
+        </main>
+      </PhoneShell>
     );
   }
 
@@ -60,49 +80,42 @@ export function PlayerRoom({ code }: { code: string }) {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
-      <header>
-        <p className="text-sm text-haze">{m.play_room_label()}</p>
-        <p className="font-mono text-3xl font-semibold tracking-[0.3em]">{code}</p>
-      </header>
-
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="player-name">{m.play_name_label()}</Label>
-          <Input
+    <PhoneShell right={{ code }}>
+      <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
+        <div className="flex flex-1 flex-col justify-center gap-4">
+          <label htmlFor="player-name" className="font-title text-[26px] font-bold">{m.play_name_label()}</label>
+          <input
             id="player-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={PLAYER_NAME_MAX_LENGTH}
             autoComplete="nickname"
             autoFocus
-            className="h-12 text-lg md:text-lg"
+            aria-describedby="player-name-hint"
+            className="h-20 rounded-[28px] bg-stage px-7 text-[30px] font-medium outline-none focus-visible:ring-4 focus-visible:ring-primary"
           />
+          {state.notice && <p role="alert" className="text-[15px] leading-normal">{state.notice}</p>}
+          <p id="player-name-hint" className="text-[15px] leading-normal text-haze">{m.play_name_hint()}</p>
         </div>
-        {state.notice && (
-          <p role="alert" className="text-sm text-paper">
-            {state.notice}
-          </p>
-        )}
-        <Button type="submit" disabled={!trimmed || submitting} aria-describedby="join-reason" className="h-12 text-base">
+        <Button type="submit" size="phone" disabled={!trimmed || submitting}>
           {m.play_join()}
         </Button>
-        {!trimmed && (
-          <p id="join-reason" className="-mt-2 text-center text-sm text-haze">
-            {m.play_name_hint()}
-          </p>
-        )}
       </form>
-    </main>
+    </PhoneShell>
   );
 }
 
-function Loading() {
+/** Phone-Connecting: дуга лаванды крутится, при reduced-motion стоит. */
+function Connecting() {
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
-      <p className="text-haze" role="status">
-        {m.play_connecting()}
-      </p>
-    </main>
+    <PhoneShell>
+      <main className="flex flex-1 flex-col items-center justify-center gap-[22px]" role="status">
+        <svg aria-hidden="true" width="72" height="72" viewBox="0 0 48 48" fill="none" className="animate-spin motion-reduce:animate-none">
+          <circle cx="24" cy="24" r="20" className="stroke-muted" strokeWidth="5" />
+          <path d="M24 4a20 20 0 0 1 20 20" className="stroke-primary" strokeWidth="5" strokeLinecap="round" />
+        </svg>
+        <p className="text-[22px] font-medium">{m.play_connecting()}</p>
+      </main>
+    </PhoneShell>
   );
 }
