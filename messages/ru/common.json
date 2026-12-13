@@ -108,6 +108,7 @@
   "error_invalid_bid": "Такая ставка недопустима.",
   "error_invalid_stake": "Ставка должна быть от 1 до вашего счёта.",
   "error_not_participant": "Вы не участвуете в финале.",
+  "error_host_disconnected": "Ведущий отключился — ждём его возвращения.",
   "error_invalid_payload": "Данные не подошли. Проверьте ввод.",
   "error_not_found": "Не найдено. Обновите страницу.",
   "error_pack_not_found": "Пакет не найден.",

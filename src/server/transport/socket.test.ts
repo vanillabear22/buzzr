@@ -93,6 +93,25 @@ function once<E extends keyof ServerToClientEvents>(socket: ClientSocket, event:
 }
 
 describe('socket transport', () => {
+  it('вход пульта (создание и возврат) и его закрытие доходят до RoomService', async () => {
+    const entered = vi.spyOn(rooms, 'hostEntered');
+    const left = vi.spyOn(rooms, 'disconnect');
+    const host = await client();
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = created.data['code'];
+    expect(entered).toHaveBeenLastCalledWith(code);
+    const again = await client();
+    expect(await call(again, 'host:resume', { code, hostToken: created.data['hostToken'] })).toMatchObject({ ok: true });
+    expect(entered).toHaveBeenCalledTimes(2);
+    const closed = new Promise<void>((resolve) => left.mockImplementationOnce((who) => {
+      expect(who).toMatchObject({ code, role: 'host' });
+      resolve();
+    }));
+    host.disconnect();
+    await closed;
+  });
+
   it('два игрока с телефонов проходят финал и снова оказываются в лобби', async () => {
     const host = await client();
     const screen = await client();

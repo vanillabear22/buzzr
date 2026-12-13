@@ -222,9 +222,11 @@ export const State = z.object({
   phase: Phase,
   game: Game.nullable(),
   settings: GameSettings.default(DEFAULT_SETTINGS),
+  /** Ведущий отключился: с этого момента игра стоит (connection, «Отключение ведущего»); `null` — идёт. */
+  pausedAt: z.number().nullable().default(null),
 });
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
-  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS };
+  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS, pausedAt: null };
 }

@@ -344,6 +344,55 @@ describe('RoomService', () => {
       expect(() => rooms.screenMediaStatus(code, status)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
     });
 
+    describe('ведущий отключился', () => {
+      it('пульт вернулся за 3 с (F5) — паузы нет', async () => {
+        const env = await inGame();
+        const { rooms, code, clock } = env;
+        rooms.hostEntered(code);
+        await openQuestion(env);
+        rooms.disconnect({ code, role: 'host' });
+        clock.advance(2000);
+        rooms.hostEntered(code);
+        clock.advance(5000);
+        expect(rooms.screenView(code).hostConnected).toBe(true);
+        expect(stepOf(rooms, code)).toBe('awaitReveal');
+      });
+
+      it('нет пульта дольше 3 с — пауза с момента закрытия, при возврате окно кнопки дорабатывает остаток', async () => {
+        const env = await inGame();
+        const { rooms, code, clock, ids } = env;
+        rooms.hostEntered(code);
+        await openQuestion(env);
+        clock.advance(1000);
+        rooms.disconnect({ code, role: 'host' });
+        clock.advance(2999);
+        expect(rooms.screenView(code).hostConnected).toBe(true);
+        clock.advance(1);
+        expect(rooms.screenView(code).hostConnected).toBe(false);
+        expect(rooms.playerView(code, ids[0] as string).phase).toMatchObject({ timer: { pausedAt: clock.time - 3000 } });
+        clock.advance(60_000);
+        expect(stepOf(rooms, code)).toBe('open');
+        expect(() => rooms.buzz(code, ids[0] as string)).toThrowError(expect.objectContaining({ code: 'host_disconnected' }));
+
+        rooms.hostEntered(code);
+        expect(rooms.screenView(code).hostConnected).toBe(true);
+        clock.advance(3999);
+        expect(stepOf(rooms, code)).toBe('open');
+        clock.advance(1);
+        expect(stepOf(rooms, code)).toBe('awaitReveal');
+      });
+
+      it('закрылась одна из двух вкладок пульта — паузы нет', async () => {
+        const env = await inGame();
+        const { rooms, code, clock } = env;
+        rooms.hostEntered(code);
+        rooms.hostEntered(code);
+        rooms.disconnect({ code, role: 'host' });
+        clock.advance(10_000);
+        expect(rooms.screenView(code).hostConnected).toBe(true);
+      });
+    });
+
     it('никто не нажал → awaitReveal по таймеру (5 с по умолчанию)', async () => {
       const env = await inGame();
       await openQuestion(env);

@@ -369,8 +369,8 @@ describe('время раунда', () => {
 
   it('HostView.roundTimer: на табло и в вопросе, не в заставке', () => {
     const state = board({ roundMin: 3 });
-    expect(toHostView(state, 0).roundTimer).toEqual({ startedAt: 1, durationMs: 180000 });
-    expect(toHostView(pick(state), 0).roundTimer).toEqual({ startedAt: 1, durationMs: 180000 });
+    expect(toHostView(state, 0).roundTimer).toEqual({ startedAt: 1, durationMs: 180000, pausedAt: null });
+    expect(toHostView(pick(state), 0).roundTimer).toEqual({ startedAt: 1, durationMs: 180000, pausedAt: null });
     expect(toHostView(run(lobbyWith(2), { type: 'startGame', at: 0, pack: samplePack(), random: 0 }), 0).roundTimer).toBeNull();
   });
 });

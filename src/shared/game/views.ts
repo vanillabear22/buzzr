@@ -35,7 +35,8 @@ export const BoardView = z.object({
 export type BoardView = z.infer<typeof BoardView>;
 
 /** Таймер для отображения: клиент рисует остаток от `startedAt + durationMs` по часам сервера. */
-export const TimerView = z.object({ startedAt: z.number(), durationMs: z.number() });
+/** `pausedAt` — ведущий отключился, отсчёт стоит с этого момента (`null` — идёт). */
+export const TimerView = z.object({ startedAt: z.number(), durationMs: z.number(), pausedAt: z.number().nullable() });
 export type TimerView = z.infer<typeof TimerView>;
 
 /** `lagMs` — отставание от первого нажатия. */
@@ -294,6 +295,8 @@ export const HostView = z.object({
   settings: GameSettings,
   /** Время раунда: от `startedAt` на `durationMs`; `null`, если ограничения нет, раунд не начат или идёт финал. */
   roundTimer: TimerView.nullable(),
+  /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
+  hostConnected: z.boolean(),
 });
 export type HostView = z.infer<typeof HostView>;
 
@@ -305,6 +308,8 @@ export const ScreenView = z.object({
   pack: PackRef.nullable(),
   phase: ScreenPhaseView,
   mediaContext: z.string().nullable(),
+  /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
+  hostConnected: z.boolean(),
 });
 export type ScreenView = z.infer<typeof ScreenView>;
 
@@ -316,6 +321,8 @@ export const PlayerView = z.object({
   showPlayerScores: z.boolean(),
   pack: PackRef.nullable(),
   phase: PlayerPhaseView,
+  /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
+  hostConnected: z.boolean(),
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
@@ -380,11 +387,17 @@ function questionStepView(step: QuestionPhase['step']): { kind: StepKind; reason
   return { kind: step.kind, reason: step.kind === 'awaitReveal' ? step.reason : null };
 }
 
-function questionTimer(phase: QuestionPhase, settings: State['settings']): TimerView | null {
+/** Таймер для представления: на паузе (ведущий отключился) отсчёт стоит с `pausedAt`. */
+function timerView(timer: { startedAt: number; durationMs: number } | null, state: State): TimerView | null {
+  return timer && { ...timer, pausedAt: state.pausedAt };
+}
+
+function questionTimer(phase: QuestionPhase, state: State): TimerView | null {
   const { step } = phase;
-  if (step.kind === 'open' && step.buzzes.length === 0) return { startedAt: step.openedAt, durationMs: settings.buzzSec * 1000 };
-  if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: settings.answerSec * 1000 };
-  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 };
+  const { settings } = state;
+  if (step.kind === 'open' && step.buzzes.length === 0) return timerView({ startedAt: step.openedAt, durationMs: settings.buzzSec * 1000 }, state);
+  if (step.kind === 'answering') return timerView({ startedAt: step.startedAt, durationMs: settings.answerSec * 1000 }, state);
+  if (step.kind === 'stake') return timerView({ startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 }, state);
   return null;
 }
 
@@ -457,7 +470,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     price: phase.solo?.win ?? question.price,
     step: questionStepView(phase.step),
     excluded: [...phase.excluded],
-    timer: questionTimer(phase, state.settings),
+    timer: questionTimer(phase, state),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     solo: phase.solo && { ...phase.solo },
@@ -478,7 +491,7 @@ function finalData(state: State, phase: FinalPhase) {
     themes: round.themes.flatMap((t, index) => t.questions.length ? [{ index, name: t.name, removed: phase.removed.includes(index) }] : []),
     participants: [...phase.participants], step: { kind: phase.step.kind },
     removerId: phase.step.kind === 'remove' ? phase.step.turnId : null,
-    timer: finalTimer(phase, state.settings), themeName: theme?.name ?? null,
+    timer: timerView(finalTimer(phase, state.settings), state), themeName: theme?.name ?? null,
     submitted: { stakes: Object.keys(phase.stakes), answers: Object.keys(phase.answers) },
     revealed: phase.revealOrder.slice(0, phase.revealed).map(playerId => ({
       playerId, answer: phase.answers[playerId] ?? '', stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
@@ -674,7 +687,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         price: base.price,
         step: questionStepView(phase.step),
         excluded: [...phase.excluded],
-        timer: questionTimer(phase, state.settings),
+        timer: questionTimer(phase, state),
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },
@@ -696,7 +709,7 @@ function hostRoundTimer(state: State): TimerView | null {
   if (!game || game.roundStartedAt === null) return null;
   if (state.phase.kind !== 'board' && state.phase.kind !== 'question') return null;
   const end = roundEnd(state, game);
-  return end === null ? null : { startedAt: game.roundStartedAt, durationMs: end - game.roundStartedAt };
+  return end === null ? null : timerView({ startedAt: game.roundStartedAt, durationMs: end - game.roundStartedAt }, state);
 }
 
 export function toHostView(state: State, now: number): HostView {
@@ -710,6 +723,7 @@ export function toHostView(state: State, now: number): HostView {
     canUndo: (state.game?.history.length ?? 0) > 0,
     settings: { ...state.settings },
     roundTimer: hostRoundTimer(state),
+    hostConnected: state.pausedAt === null,
   };
 }
 
@@ -722,6 +736,7 @@ export function toScreenView(state: State, now: number): ScreenView {
     pack: packRef(state.pack),
     phase: screenPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
+    hostConnected: state.pausedAt === null,
   };
 }
 
@@ -737,5 +752,6 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
     phase: playerPhase(state, playerId, now),
+    hostConnected: state.pausedAt === null,
   };
 }

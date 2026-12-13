@@ -70,6 +70,7 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     /** Ведущий входит в комнату и получает первое view и адреса. */
     function enterHost(code: RoomCode): void {
       enter({ code, role: 'host' }, roomNames.host(code));
+      rooms.hostEntered(code);
       socket.emit('view:host', rooms.hostView(code));
       socket.emit('host:addresses', rooms.hostAddresses(code));
     }

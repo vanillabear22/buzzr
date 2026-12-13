@@ -38,6 +38,8 @@ export const RULE_ERROR_CODES = [
   'invalid_stake',
   /** Игрок не участвует в финале. */
   'not_participant',
+  /** Ведущий отключился: игра на паузе, действие игрока ждёт его возврата. */
+  'host_disconnected',
 ] as const;
 type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

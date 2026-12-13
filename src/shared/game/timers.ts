@@ -28,6 +28,8 @@ export function readingEnd(state: State, step: Extract<Step, { kind: 'reading' }
  */
 export function nextDeadline(state: State): Deadline | null {
   const { phase, settings } = state;
+  // на паузе (ведущий отключился) время стоит: сроков нет
+  if (state.pausedAt !== null) return null;
   if (phase.kind === 'final') {
     const timer = finalTimer(phase, settings);
     return timer && { at: timer.startedAt + timer.durationMs };

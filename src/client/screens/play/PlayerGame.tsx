@@ -11,6 +11,7 @@ import { playerBg, playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { awaitRevealText } from '@/features/question/await-reveal';
+import { HostGoneNote } from '@/features/lobby/HostGone';
 import { PhoneHeader } from './PhoneHeader.tsx';
 import { PhoneSpecial } from './PhoneSpecial.tsx';
 import { StageActions } from './StageActions.tsx';
@@ -148,7 +149,11 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {header}
-        <PhoneSpecial phase={phase} view={view} />
+        {!view.hostConnected && <HostGoneNote />}
+        {/* без ведущего ход кота и аукциона ждёт его: fieldset гасит все кнопки разом */}
+        <fieldset disabled={!view.hostConnected} className="contents">
+          <PhoneSpecial phase={phase} view={view} />
+        </fieldset>
       </div>
     );
   }
@@ -210,7 +215,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           </p>
         </section>
       ) : (
-        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} />
+        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} />
       )}
     </>
   );

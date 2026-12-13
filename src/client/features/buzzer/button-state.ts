@@ -16,7 +16,9 @@ const SPECS: Record<ButtonState, Omit<ButtonSpec, 'label'> & { label: () => stri
   excluded: { label: m.game_button_excluded, canPress: false },
 };
 
-export function describeButton(state: ButtonState): ButtonSpec {
+/** `hostConnected: false` — ведущий отключился, кнопка неактивна до его возврата (Phone-HostGone). */
+export function describeButton(state: ButtonState, hostConnected = true): ButtonSpec {
+  if (!hostConnected) return { label: m.game_host_gone_wait(), canPress: false };
   const spec = SPECS[state];
   return { ...spec, label: spec.label() };
 }

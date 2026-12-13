@@ -17,6 +17,12 @@ describe('describeButton', () => {
     const pressable = ButtonState.options.filter((state) => describeButton(state).canPress);
     expect(pressable).toEqual(['closed', 'open']);
   });
+
+  it('без ведущего кнопка неактивна в любом состоянии', () => {
+    for (const state of ButtonState.options) {
+      expect(describeButton(state, false)).toEqual({ label: 'Ведущий отключился, ждём', canPress: false });
+    }
+  });
 });
 
 describe('placeOf', () => {

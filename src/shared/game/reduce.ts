@@ -1,5 +1,6 @@
 import type { Action } from './actions.ts';
 import { enterFinal, playFinal } from './final.ts';
+import { blockedOnPause, resumeTimes } from './pause.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Round } from '../pack/index.ts';
 import {
@@ -50,6 +51,14 @@ export function uniqueName(name: string, taken: readonly string[]): string {
 
 
 export function reduce(state: State, action: Action): ReduceResult {
+  if (action.type === 'setHostConnected') {
+    if (action.connected) return ok(resumeTimes(state, action.at));
+    return state.pausedAt === null ? ok({ ...state, pausedAt: action.at }) : ok(state);
+  }
+  if (state.pausedAt !== null) {
+    if (action.type === 'timeout') return ok(state);
+    if (blockedOnPause(action)) return fail('host_disconnected');
+  }
   if (state.phase.kind === 'final' && state.game) {
     switch (action.type) {
       case 'next':

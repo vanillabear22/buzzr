@@ -10,6 +10,7 @@ const view: PlayerView = {
   showPlayerScores: true,
   pack: null,
   phase: { kind: 'lobby' },
+  hostConnected: true,
 };
 
 describe('store', () => {
@@ -26,6 +27,7 @@ describe('store', () => {
       canUndo: false,
       settings: DEFAULT_SETTINGS,
       roundTimer: null,
+      hostConnected: true,
     };
     const store = useGameStore.getState();
     store.setConnected(true);

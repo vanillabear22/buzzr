@@ -1,4 +1,4 @@
-import { Ban, Check, Lock, Mic } from 'lucide-react';
+import { Ban, Check, Lock, Mic, Pause } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { FALSE_START_PENALTY_MS, type ButtonState, type PlayerPublic } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
@@ -19,14 +19,16 @@ interface BuzzButtonProps {
   answerer?: PlayerPublic | undefined;
   /** Окно кнопки или время ответа: полоса сверху. */
   countdown: Countdown | null;
+  /** `false` — ведущий отключился: кнопка неактивна (Phone-HostGone). */
+  hostConnected?: boolean;
 }
 
 /**
  * Главная кнопка телефона (Phone-*): нижняя половина экрана. Нажатие в `pointerdown`: на пол-клика быстрее,
  * чем `click`. Фальстарт и отказы решает сервер, их состояние придёт во view.
  */
-export function BuzzButton({ state, color, answerer, countdown }: BuzzButtonProps) {
-  const spec = describeButton(state);
+export function BuzzButton({ state, color, answerer, countdown, hostConnected = true }: BuzzButtonProps) {
+  const spec = describeButton(state, hostConnected);
   const [flash, setFlash] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hex = playerHex(color);
@@ -56,10 +58,10 @@ export function BuzzButton({ state, color, answerer, countdown }: BuzzButtonProp
     }
   };
 
-  const dark = state === 'open' || state === 'answering';
-  const other = answerer && (state === 'closed' || state === 'pressed');
+  const dark = hostConnected && (state === 'open' || state === 'answering');
+  const other = hostConnected && answerer && (state === 'closed' || state === 'pressed') ? answerer : undefined;
   const label = other
-    ? (state === 'pressed' ? m.game_other_pressed_aria : m.game_other_closed_aria)({ name: answerer.name })
+    ? (state === 'pressed' ? m.game_other_pressed_aria : m.game_other_closed_aria)({ name: other.name })
     : spec.label;
 
   return (
@@ -84,7 +86,14 @@ export function BuzzButton({ state, color, answerer, countdown }: BuzzButtonProp
           <span className={cn('block h-full', dark ? 'bg-current' : 'bg-ink')} style={{ width: `${countdown.fraction * 100}%` }} />
         </span>
       )}
-      <Face state={state} answerer={other ? answerer : undefined} hex={hex} />
+      {hostConnected ? <Face state={state} answerer={other} hex={hex} /> : (
+        <>
+          <span aria-hidden="true" className="flex size-[120px] items-center justify-center rounded-full bg-ink/12">
+            <Pause strokeWidth={2} className="size-14" />
+          </span>
+          <span aria-hidden="true" className="text-xl font-medium">{spec.label}</span>
+        </>
+      )}
     </button>
   );
 }

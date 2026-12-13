@@ -3,6 +3,7 @@ import { VolumeX } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
+import { HostGoneOverlay } from '@/features/lobby/HostGone';
 import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { useGameSounds } from '@/features/sound/use-game-sounds';
 import { useScreenSession } from '@/lib/hooks/use-screen-session';
@@ -82,6 +83,7 @@ function ScreenStage({ code }: { code: string }) {
       {view && view.phase.kind !== 'lobby'
         ? <ScreenGame view={view} phase={view.phase} media={media} />
         : <ScreenLobby code={code} session={session} view={view} />}
+      {view && !view.hostConnected && <HostGoneOverlay />}
       {session.status === 'ready' && needsSound && (
         <SoundButton onEnable={() => {
           sounds.enable();

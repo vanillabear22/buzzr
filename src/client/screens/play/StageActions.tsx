@@ -11,6 +11,7 @@ import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerText } from '@/lib/player-colors';
 import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
+import { HostGoneNote } from '@/features/lobby/HostGone';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
 type Final = Extract<PlayerPhaseView, { kind: 'final' }>;
@@ -252,7 +253,10 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
           <Info rows={[[m.play_final_now(), stepLabel(step)], [m.play_final_participants(), names]]} />
         </>
       ) : step === 'remove' ? (
-        <Strike phase={phase} view={view} color={view.me.color} busy={busy} send={send} />
+        <>
+          {!view.hostConnected && <HostGoneNote />}
+          <Strike phase={phase} view={view} color={view.me.color} busy={busy || !view.hostConnected} send={send} />
+        </>
       ) : step === 'stake' ? (
         <Stake phase={phase} color={view.me.color} busy={busy} send={send} />
       ) : step === 'answer' ? (

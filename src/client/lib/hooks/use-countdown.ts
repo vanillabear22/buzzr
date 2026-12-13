@@ -11,7 +11,9 @@ export interface Countdown {
 
 /** Сколько осталось по таймеру сервера на момент `localNow`. `offset` = serverNow − локальное время получения view. */
 export function remaining(timer: TimerView, offset: number, localNow: number): Countdown {
-  const elapsed = localNow + offset - timer.startedAt;
+  // на паузе (ведущий отключился) время стоит с `pausedAt`
+  const now = localNow + offset;
+  const elapsed = (timer.pausedAt === null ? now : Math.min(now, timer.pausedAt)) - timer.startedAt;
   const remainingMs = Math.max(0, timer.durationMs - elapsed);
   const fraction = timer.durationMs > 0 ? remainingMs / timer.durationMs : 0;
   return { remainingMs, fraction };
@@ -24,7 +26,7 @@ export function remaining(timer: TimerView, offset: number, localNow: number): C
 export function useCountdown(timer: TimerView | null, intervalMs = 100): Countdown | null {
   const offset = useGameStore((s) => s.clockOffset);
   // таймер приходит новым объектом с каждым view, поэтому сравниваем по значению
-  const key = timer ? `${timer.startedAt}:${timer.durationMs}` : null;
+  const key = timer ? `${timer.startedAt}:${timer.durationMs}:${timer.pausedAt}` : null;
   // время «замерзает», пока таймера нет; привязываем его к ключу, чтобы новый таймер не взял старое значение
   const [tick, setTick] = useState<{ key: string | null; localNow: number }>(() => ({ key, localNow: Date.now() }));
 

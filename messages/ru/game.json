@@ -92,5 +92,8 @@
   "game_final_stake": "Ставка",
   "game_final_theme": "Тема финала",
   "game_final_staking": "Участники делают ставки",
-  "game_offline_banner_screen": "Нет соединения — переподключаемся. Показано последнее состояние"
+  "game_offline_banner_screen": "Нет соединения — переподключаемся. Показано последнее состояние",
+  "game_host_gone_title": "Ведущий отключился",
+  "game_host_gone_hint": "Ждём, пока вернётся. Таймеры остановлены",
+  "game_host_gone_wait": "Ведущий отключился, ждём"
 }

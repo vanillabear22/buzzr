@@ -43,6 +43,7 @@ const MESSAGES: Record<CallErrorCode, () => string> = {
   invalid_bid: m.error_invalid_bid,
   invalid_stake: m.error_invalid_stake,
   not_participant: m.error_not_participant,
+  host_disconnected: m.error_host_disconnected,
   invalid_payload: m.error_invalid_payload,
   not_found: m.error_not_found,
   pack_not_found: m.error_pack_not_found,

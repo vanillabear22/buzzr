@@ -82,7 +82,15 @@ interface Room {
   deadlineTimer: unknown;
   /** Таймер переразсылки views, когда у фальстартера кончается штраф. */
   penaltyTimer: unknown;
+  /** Открытые сокеты пульта; при 0 через `HOST_GRACE_MS` игра встаёт на паузу. */
+  hostSockets: number;
+  /** Когда закрылся последний пульт: с этого момента считается пауза. */
+  hostLeftAt: number;
+  hostGoneTimer: unknown;
 }
+
+/** Сколько ждать возврата пульта до паузы: обновление страницы (F5) паузы не вызывает. */
+const HOST_GRACE_MS = 3000;
 
 export class RoomService implements HostPackUpload {
   private readonly rooms = new Map<RoomCode, Room>();
@@ -106,6 +114,9 @@ export class RoomService implements HostPackUpload {
       importingPack: false,
       deadlineTimer: null,
       penaltyTimer: null,
+      hostSockets: 0,
+      hostLeftAt: 0,
+      hostGoneTimer: null,
     };
     this.rooms.set(code, room);
     return { code, hostToken: room.hostToken };
@@ -328,10 +339,33 @@ export class RoomService implements HostPackUpload {
     }
   }
 
-  /** Сокет закрылся. Когда закрылся последний сокет игрока, он помечается отключённым. */
+  /** Сокет вошёл пультом. Если игра стояла без ведущего — пауза снимается. */
+  hostEntered(code: RoomCode): void {
+    const room = this.requireRoom(code);
+    room.hostSockets += 1;
+    if (room.hostGoneTimer !== null) {
+      this.deps.scheduler.clearTimeout(room.hostGoneTimer);
+      room.hostGoneTimer = null;
+    }
+    if (room.state.pausedAt === null) return;
+    this.run(room, { type: 'setHostConnected', at: this.deps.now(), connected: true });
+    this.publish(room);
+  }
+
+  /**
+   * Сокет закрылся. Когда закрылся последний сокет игрока, он помечается отключённым;
+   * последний пульт — через `HOST_GRACE_MS` без возврата игра встаёт на паузу с момента закрытия.
+   */
   disconnect(who: Participant): void {
     const room = this.rooms.get(who.code);
     if (!room) return;
+    if (who.role === 'host') {
+      room.hostSockets = Math.max(0, room.hostSockets - 1);
+      if (room.hostSockets > 0) return;
+      room.hostLeftAt = this.deps.now();
+      room.hostGoneTimer = this.deps.scheduler.setTimeout(() => this.onHostGone(room), HOST_GRACE_MS);
+      return;
+    }
     if (who.role !== 'player' || !who.id) return;
     const left = (room.connections.get(who.id) ?? 0) - 1;
     if (left > 0) {
@@ -458,7 +492,7 @@ export class RoomService implements HostPackUpload {
   /** Момент, когда у фальстартера открытого шага кончается штраф (view зависит от времени). */
   private penaltyEnd(state: State): number | null {
     const { phase } = state;
-    if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
+    if (state.pausedAt !== null || phase.kind !== 'question' || phase.step.kind !== 'open') return null;
     if (Object.keys(phase.step.falseStarts).length === 0) return null;
     return phase.step.openedAt + FALSE_START_PENALTY_MS;
   }
@@ -472,6 +506,17 @@ export class RoomService implements HostPackUpload {
       if (room.state === before) this.reschedule(room, 1);
     } catch (error) {
       this.deps.logger.error({ err: error, code: room.state.code }, 'room timeout failed');
+    }
+  }
+
+  private onHostGone(room: Room): void {
+    room.hostGoneTimer = null;
+    if (room.hostSockets > 0 || room.state.pausedAt !== null) return;
+    try {
+      this.run(room, { type: 'setHostConnected', at: room.hostLeftAt, connected: false });
+      this.publish(room);
+    } catch (error) {
+      this.deps.logger.error({ err: error, code: room.state.code }, 'host pause failed');
     }
   }
 
