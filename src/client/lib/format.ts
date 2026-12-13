@@ -137,3 +137,9 @@ export function roundOverline(name: string, index: number): string | null {
 export function roundTitle(name: string, index: number): string {
   return name.trim() || m.common_round_number({ number: index + 1 });
 }
+
+/** Ступень размера шрифта по длине текста: `sizes[i]` для длины до `limits[i]`, последний — для длиннее. */
+export function sizeByLength(text: string, limits: readonly number[], sizes: readonly string[]): string {
+  const step = limits.findIndex((limit) => text.length <= limit);
+  return sizes[step === -1 ? limits.length : step] ?? '';
+}

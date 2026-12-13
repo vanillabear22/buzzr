@@ -8,6 +8,7 @@ import {
   formatLag,
   formatRelative,
   formatScore,
+  sizeByLength,
   normalizeCode,
   packStatsLine,
   packStatsParts,
@@ -165,5 +166,14 @@ describe('formatRelative', () => {
   it('будущее и мусор', () => {
     expect(formatRelative(ago(-600), now)).toBe('сейчас');
     expect(formatRelative('nope', now)).toBe('');
+  });
+});
+
+describe('sizeByLength', () => {
+  const sizes = ['big', 'mid', 'small'];
+  it('picks the step by text length', () => {
+    expect(sizeByLength('a'.repeat(10), [10, 50], sizes)).toBe('big');
+    expect(sizeByLength('a'.repeat(11), [10, 50], sizes)).toBe('mid');
+    expect(sizeByLength('a'.repeat(51), [10, 50], sizes)).toBe('small');
   });
 });

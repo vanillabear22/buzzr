@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
+import { sizeByLength } from '@/lib/format';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
 import { contentSequence, readingTimeMs } from './sequence.ts';
@@ -88,6 +89,15 @@ function textSize(fit: boolean, compact: boolean): string {
   return fit ? 'text-[clamp(2rem,6.4vh,4.5rem)] leading-[1.28] font-medium' : 'text-4xl md:text-5xl';
 }
 
+/** Ответ на экране мельчает с длиной, но не ниже 32 px. */
+function screenAnswerSize(answer: string): string {
+  return sizeByLength(answer, [40, 90, 160], [
+    'text-[clamp(2.5rem,6.7vh,5rem)]',
+    'text-[clamp(2rem,5vh,3.75rem)]',
+    'text-[clamp(2rem,4vh,3rem)]',
+    'text-[clamp(2rem,3.2vh,2.5rem)]',
+  ]);
+}
 
 export interface QuestionStageProps {
   /** Идентификатор для shared layout: тот же, что у ячейки табло. */
@@ -139,7 +149,7 @@ export function QuestionStage(props: QuestionStageProps) {
             <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-2">
               <span className="font-title text-[clamp(0.8125rem,1.8vh,1.25rem)] font-medium tracking-[0.12em] text-haze uppercase">{m.game_answer_kicker()}</span>
               {answers.map((answer, i) => (
-                <p key={i} className="font-title text-[clamp(2.5rem,6.7vh,5rem)] leading-[1.1] font-bold text-balance wrap-anywhere">
+                <p key={i} className={cn('font-title leading-[1.1] font-bold text-balance wrap-break-word', screenAnswerSize(answer))}>
                   {answer}
                 </p>
               ))}

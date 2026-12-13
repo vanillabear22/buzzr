@@ -3,7 +3,7 @@ import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import type { PlayerPublic, ScreenPhaseView } from '../../../shared/game/index.ts';
 import { formatClock } from '@/lib/clock';
-import { formatScore } from '@/lib/format';
+import { formatScore, sizeByLength } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerBg, playerHex } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
@@ -127,7 +127,7 @@ function Reveal({ phase, players, answerContent }: { phase: Phase; players: read
       {phase.answers && (
         <div className="flex min-h-24 shrink-0 items-center gap-5 rounded-[20px] bg-muted py-3 pr-4 pl-7">
           <span className="text-[15px] text-haze lg:text-2xl">{m.game_correct_answer()}</span>
-          <span className="font-title text-[34px] font-bold wrap-anywhere lg:text-5xl">{phase.answers.join(', ')}</span>
+          <span className={cn('font-title font-bold wrap-break-word', sizeByLength(phase.answers.join(', '), [40, 100], ['text-[34px] lg:text-5xl', 'text-[28px] lg:text-[36px]', 'text-2xl lg:text-[32px]']))}>{phase.answers.join(', ')}</span>
           <span className="flex-1" />
           {answerContent && <div className="flex max-h-[30vh] min-w-0 max-w-[40%]">{answerContent}</div>}
         </div>

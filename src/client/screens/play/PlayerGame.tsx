@@ -5,7 +5,7 @@ import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
 import { useCountdown } from '@/lib/hooks/use-countdown';
-import { formatDelta, formatScore, roundOverline, roundTitle } from '@/lib/format';
+import { formatDelta, formatScore, roundOverline, roundTitle, sizeByLength } from '@/lib/format';
 import { placeOf, sortStandings } from '@/lib/ranking';
 import { playerBg, playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
@@ -201,7 +201,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
         )}
       </div>
       {revealed ? (
-        <section role="status" className="flex h-[50dvh] min-h-64 shrink-0 flex-col items-center justify-center gap-3.5 rounded-t-[44px] bg-ink p-8 text-center">
+        <section role="status" className="flex h-[50dvh] min-h-64 shrink-0 flex-col items-center justify-center-safe gap-3.5 overflow-y-auto rounded-t-[44px] bg-ink p-8 text-center">
           <span className={cn('flex size-11 items-center justify-center rounded-full bg-current/16', playerText(me.color))}>
             <Check
               role="img"
@@ -210,7 +210,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
               className="size-6"
             />
           </span>
-          <p className="font-title text-4xl leading-[1.15] font-bold wrap-anywhere text-paper">
+          <p className={cn('font-title leading-[1.15] font-bold wrap-break-word text-paper', sizeByLength(phase.answers?.join(', ') ?? '', [30, 70, 140], ['text-4xl', 'text-2xl', 'text-xl', 'text-lg']))}>
             {phase.answers?.join(', ')}
           </p>
         </section>
