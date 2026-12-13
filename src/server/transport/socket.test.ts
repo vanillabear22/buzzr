@@ -96,6 +96,11 @@ function once<E extends keyof ServerToClientEvents>(socket: ClientSocket, event:
 }
 
 describe('socket transport', () => {
+  it('clock:sync отвечает временем сервера без входа в комнату', async () => {
+    vi.spyOn(rooms, 'now').mockReturnValue(123_456);
+    expect(await call(await client(), 'clock:sync', {})).toEqual({ ok: true, data: { serverNow: 123_456 } });
+  });
+
   it('вход пульта (создание и возврат) и его закрытие доходят до RoomService', async () => {
     const entered = vi.spyOn(rooms, 'hostEntered');
     const left = vi.spyOn(rooms, 'disconnect');

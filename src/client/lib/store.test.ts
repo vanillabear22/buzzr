@@ -43,6 +43,18 @@ describe('store', () => {
     expect(useGameStore.getState().hostReady).toBe(true);
   });
 
+  it('после замера часов view не перезаписывают сдвиг; обрыв возвращает грубый сдвиг по view', () => {
+    const store = useGameStore.getState();
+    store.setConnected(true);
+    store.setClockOffset(1234);
+    store.setPlayer({ ...view, serverNow: Date.now() + 99_999 });
+    expect(useGameStore.getState()).toMatchObject({ clockOffset: 1234, clockSynced: true });
+    store.setConnected(false);
+    store.setPlayer({ ...view, serverNow: Date.now() + 50_000 });
+    expect(useGameStore.getState().clockSynced).toBe(false);
+    expect(useGameStore.getState().clockOffset).toBeGreaterThan(40_000);
+  });
+
   it('clearRemoved не стирает view игрока, пришедший до ack входа', () => {
     useGameStore.getState().setPlayer(view);
     useGameStore.getState().markRemoved();

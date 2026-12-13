@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock } from './clock.ts';
+import { clockOffset, formatClock } from './clock.ts';
+
+describe('clockOffset', () => {
+  it('учитывает половину RTT: ответ сервера шёл примерно RTT/2', () => {
+    // отправили в 1000, ответ в 1100 (RTT 100), сервер ответил в 5050 → на момент получения у сервера 5100
+    expect(clockOffset(5050, 1000, 1100)).toBe(4000);
+    expect(clockOffset(5000, 1000, 1000)).toBe(4000);
+  });
+});
 
 describe('formatClock', () => {
   it('форматирует мм:сс с округлением вверх', () => {

@@ -17,8 +17,13 @@ export interface GameStore {
   removed: boolean;
   /** Комнату взял другой пульт: этот не возвращается сам, пока ведущий не нажмёт «Управлять отсюда». */
   hostReplaced: boolean;
-  /** Сдвиг часов: `serverNow` последнего view минус локальное время его получения, мс. */
+  /**
+   * Сдвиг часов сервера относительно локальных, мс. Пока на этом соединении нет замера с RTT (`clock:sync`),
+   * берётся грубо из `serverNow` view; после замера view его не перезаписывают.
+   */
   clockOffset: number;
+  clockSynced: boolean;
+  setClockOffset: (offset: number) => void;
   setConnected: (connected: boolean) => void;
   setHost: (view: HostView) => void;
   setAddresses: (addresses: HostAddresses) => void;
@@ -30,9 +35,9 @@ export interface GameStore {
   clearRemoved: () => void;
 }
 
-/** Считается в момент получения view, а не в render. */
-function offsetOf(serverNow: number): number {
-  return serverNow - Date.now();
+/** Грубый сдвиг по view до замера: считается в момент получения view, а не в render. */
+function viewOffset(state: GameStore, serverNow: number): Partial<Pick<GameStore, 'clockOffset'>> {
+  return state.clockSynced ? {} : { clockOffset: serverNow - Date.now() };
 }
 
 export const useGameStore = create<GameStore>()((set) => ({
@@ -46,12 +51,14 @@ export const useGameStore = create<GameStore>()((set) => ({
   removed: false,
   hostReplaced: false,
   clockOffset: 0,
-  setConnected: (connected) => set(connected ? { connected } : { connected, hostReady: false }),
-  setHost: (host) => set({ host, hostReady: true, clockOffset: offsetOf(host.serverNow) }),
+  clockSynced: false,
+  setConnected: (connected) => set(connected ? { connected } : { connected, hostReady: false, clockSynced: false }),
+  setClockOffset: (clockOffset) => set({ clockOffset, clockSynced: true }),
+  setHost: (host) => set((state) => ({ host, hostReady: true, ...viewOffset(state, host.serverNow) })),
   setAddresses: (addresses) => set({ addresses }),
-  setScreen: (screen) => set({ screen, clockOffset: offsetOf(screen.serverNow) }),
+  setScreen: (screen) => set((state) => ({ screen, ...viewOffset(state, screen.serverNow) })),
   setJoinUrl: (joinUrl) => set({ joinUrl }),
-  setPlayer: (player) => set({ player, removed: false, clockOffset: offsetOf(player.serverNow) }),
+  setPlayer: (player) => set((state) => ({ player, removed: false, ...viewOffset(state, player.serverNow) })),
   markRemoved: () => set({ removed: true, player: null }),
   setHostReplaced: (hostReplaced) => set(hostReplaced ? { hostReplaced, hostReady: false } : { hostReplaced }),
   /** Только снимает флаг: view:player приходит до ack входа, сбрасывать его нельзя. */

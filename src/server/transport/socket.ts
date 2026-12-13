@@ -109,6 +109,8 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       }
     }
 
+    on('clock:sync', () => ({ serverNow: rooms.now() }));
+
     on('room:create', () => {
       requireLocal();
       const { code, hostToken } = rooms.createRoom();

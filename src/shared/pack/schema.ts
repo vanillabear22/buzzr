@@ -9,7 +9,7 @@ const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 /**
  * Безопасно ли имя файла для хранения на диске (в т. ч. в Windows): непустое, без `/`, `\`,
  * запрещённых символов, не `.`/`..`, без точки или пробела в конце, не имя устройства (CON, NUL, COM1…).
- * Защита от zip-slip: сервер пишет файлы в `data/packs/<id>/<path>`.
+ * Защита от zip-slip и путей вне папки медиа в пакете; на диск сервер пишет под своими случайными именами.
  */
 export function isSafeMediaFileName(name: string): boolean {
   return (

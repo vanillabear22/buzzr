@@ -113,6 +113,8 @@ export type HostAddresses = z.infer<typeof HostAddresses>;
  * После успешных join/resume сервер сам шлёт сокету его view.
  */
 export const clientEvents = {
+  /** Сверка часов: клиент меряет RTT до ответа и считает смещение (connection, З12). Роль не нужна. */
+  'clock:sync': { payload: Empty, ack: z.object({ serverNow: z.number() }) },
   /** Сокет становится хостом новой комнаты; сервер шлёт `view:host` и `host:addresses`. */
   'room:create': { payload: Empty, ack: z.object({ code: RoomCode, hostToken: Token }) },
   /** Возврат хоста в комнату (после перезагрузки/обрыва). Неверный код или токен → `not_found`. */

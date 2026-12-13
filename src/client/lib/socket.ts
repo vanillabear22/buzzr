@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents } from '../../shared/protocol/index.ts';
 import { createCaller, type Send } from './ack.ts';
+import { clockOffset } from './clock.ts';
 import { useGameStore } from './store.ts';
 
 /** Порядок generic-параметров на клиенте обратный серверному. */
@@ -23,12 +24,26 @@ export const call = createCaller(send);
 
 let started = false;
 
+/** Замер RTT после каждого подключения; без ответа остаётся грубый сдвиг по view. */
+async function syncClock(): Promise<void> {
+  const sentAt = Date.now();
+  try {
+    const { serverNow } = await call('clock:sync', {});
+    if (socket.connected) useGameStore.getState().setClockOffset(clockOffset(serverNow, sentAt, Date.now()));
+  } catch {
+    // нет ответа — отсчёты идут по сдвигу из view
+  }
+}
+
 /** Подписывает сокет на стор и подключает его. Вызывать один раз при старте приложения. */
 export function startConnection(): void {
   if (started) return;
   started = true;
   const store = useGameStore.getState();
-  socket.on('connect', () => store.setConnected(true));
+  socket.on('connect', () => {
+    store.setConnected(true);
+    void syncClock();
+  });
   socket.on('disconnect', () => store.setConnected(false));
   socket.on('view:host', (view) => store.setHost(view));
   socket.on('host:addresses', (addresses) => store.setAddresses(addresses));

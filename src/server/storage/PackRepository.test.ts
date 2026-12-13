@@ -81,16 +81,6 @@ describe('PackRepository', () => {
     ]);
   });
 
-  it('list игнорирует .tmp-*, init их удаляет', async () => {
-    const id = await saveSample();
-    await mkdir(join(dir, 'packs', '.tmp-dead'), { recursive: true });
-    expect((await repo.list()).map((s) => s.id)).toEqual([id]);
-
-    const fresh = new PackRepository(join(dir, 'packs'));
-    await fresh.init();
-    expect(await readdir(join(dir, 'packs'))).toEqual([id]);
-  });
-
   it('readSummary/readPack: чтение и null для отсутствующего или невалидного id', async () => {
     const id = await saveSample();
     expect((await repo.readSummary(id))?.id).toBe(id);

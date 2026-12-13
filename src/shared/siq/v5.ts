@@ -15,7 +15,7 @@ import { attr, child, children, parseBool, parseDuration, parseInteger, text, ty
  * - вопросы с `price="-1"` пропускает с `empty_question_removed`; нецелая/невалидная цена → `invalid_price`
  *   (вопрос пропускается);
  * - неизвестный тип вопроса играется как `simple` + `unknown_question_type`; `stakeAll`/`forAll` → `simple`
- *   + `unknown_question_type` (тип пока не поддерживается); неизвестный тип раунда → `standard` + `unknown_round_type`;
+ *   + `unsupported_question_type` (тип пока не поддерживается); неизвестный тип раунда → `standard` + `unknown_round_type`;
  * - допуск числового ответа сохраняет в комментарии ведущему, если автор не указал его в тексте;
  * - неподдерживаемые параметры → `unsupported_param`; неизвестный `item type` → `unknown_content_type`;
  * - медиа-элементы с `isRef=false` (внешние URL) отбрасывает с `ctx.warn('external_media', ...)`;

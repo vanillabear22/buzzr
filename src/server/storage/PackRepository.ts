@@ -4,7 +4,6 @@ import { join, resolve } from 'node:path';
 import { PackId, PackSummary } from '../../shared/protocol/index.ts';
 import type { ImportReport, MediaFile } from '../../shared/siq/index.ts';
 
-const TMP_PREFIX = '.tmp-';
 const SAFE_EXTENSION = /^[a-z0-9]{1,5}$/;
 
 const PENDING_SUMMARY = 'summary.pending';
@@ -42,7 +41,7 @@ export class PackRepository {
     this.root = resolve(root);
   }
 
-  /** Создаёт корень и удаляет недописанные `.tmp-*`. Идемпотентно; остальные методы вызывают его сами. */
+  /** Создаёт корень и удаляет недописанные пакеты (`summary.pending` без `summary.json`). Идемпотентно; остальные методы вызывают его сами. */
   init(): Promise<void> {
     this.ready ??= this.cleanup();
     return this.ready;
@@ -80,7 +79,7 @@ export class PackRepository {
     const entries = await readdir(this.root, { withFileTypes: true });
     const result: PackSummary[] = [];
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name.startsWith(TMP_PREFIX)) continue;
+      if (!entry.isDirectory()) continue;
       const summary = await this.readSummary(entry.name);
       if (summary) result.push(summary);
     }
@@ -151,10 +150,6 @@ export class PackRepository {
     await mkdir(this.root, { recursive: true });
     for (const entry of await readdir(this.root, { withFileTypes: true })) {
       const dir = join(this.root, entry.name);
-      if (entry.name.startsWith(TMP_PREFIX)) {
-        await rm(dir, { recursive: true, force: true });
-        continue;
-      }
       if (!entry.isDirectory() || !PackId.safeParse(entry.name).success) continue;
       const files = await readdir(dir);
       if (files.includes(PENDING_SUMMARY) && !files.includes('summary.json')) {

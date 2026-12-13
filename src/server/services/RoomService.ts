@@ -338,6 +338,9 @@ export class RoomService implements HostPackUpload {
     return this.installPack(room, () => this.deps.packs.importSiq(bytes));
   }
 
+  /** Время сервера для сверки часов клиента. */
+  now(): number { return this.deps.now(); }
+
   listPackHistory() { return this.deps.packs.history.list(); }
   deleteHistoryPack(id: string) { return this.deps.packs.history.remove(id, this.packsInUse()); }
   clearPackHistory() { return this.deps.packs.history.clear(this.packsInUse()); }
