@@ -28,7 +28,7 @@ export function HomeScreen() {
         <h1><Logo className="text-[56px]" /></h1>
         <p className="text-xl text-haze">{m.home_title()}</p>
       </div>
-      <div className="relative grid gap-5 sm:grid-cols-2 xl:h-[280px] xl:grid-cols-4">
+      <div className="relative grid gap-5 md:grid-cols-3 xl:h-[280px]">
         <RoleCard title={m.home_host_title()} text={session ? m.home_host_return({ code: session.code }) : m.home_host_new()}>
           <Button asChild className={cardButton}>
             <Link to="/host">{session ? m.home_host_open() : m.home_host_create()}</Link>
@@ -37,11 +37,6 @@ export function HomeScreen() {
         <RoleCard title={m.home_player_title()} text={m.home_player_text()}>
           <Button asChild variant="secondary" className={cardButton}>
             <Link to="/play">{m.home_player_join()}</Link>
-          </Button>
-        </RoleCard>
-        <RoleCard title={m.home_screen_title()} text={m.home_screen_text()}>
-          <Button asChild variant="secondary" className={cardButton}>
-            <Link to="/screen">{m.home_screen_open()}</Link>
           </Button>
         </RoleCard>
         <RoleCard title={m.home_own_title()} text={m.home_own_text()} muted>
