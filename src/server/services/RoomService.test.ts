@@ -291,9 +291,9 @@ describe('RoomService', () => {
     }
 
     async function openQuestion(env: Awaited<ReturnType<typeof inGame>>) {
-      const { rooms, code, ids } = env;
+      const { rooms, code } = env;
       await rooms.hostAction(code, { type: 'next' });
-      rooms.pick(code, ids[0] as string, 0, 0);
+      await rooms.hostAction(code, { type: 'pick', themeIndex: 0, questionIndex: 0 });
       await rooms.hostAction(code, { type: 'openButtons' });
     }
 
@@ -378,7 +378,7 @@ describe('RoomService', () => {
       const { rooms, clock } = env;
       const { code, hostToken } = rooms.createRoom();
       await rooms.replacePack(hostToken, Uint8Array.of(1));
-      const ids = [rooms.joinPlayer(code, 'Аня').playerId];
+      rooms.joinPlayer(code, 'Аня');
       await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 2, roundMin: 1 } });
       expect(rooms.hostView(code)).toMatchObject({ settings: { buzzSec: 2, roundMin: 1 } });
       await rooms.hostAction(code, { type: 'start' });
@@ -387,7 +387,7 @@ describe('RoomService', () => {
       clock.advance(60000);
       expect(rooms.hostView(code).phase.kind).toBe('roundIntro');
       await rooms.hostAction(code, { type: 'next' });
-      rooms.pick(code, ids[0] as string, 0, 0);
+      await rooms.hostAction(code, { type: 'pick', themeIndex: 0, questionIndex: 0 });
       await rooms.hostAction(code, { type: 'openButtons' });
       clock.advance(1999);
       expect(stepOf(rooms, code)).toBe('open');
@@ -418,7 +418,7 @@ describe('RoomService', () => {
       const env = await inGame();
       const { rooms, code, ids, clock, broadcaster } = env;
       await rooms.hostAction(code, { type: 'next' });
-      rooms.pick(code, ids[0] as string, 0, 0);
+      await rooms.hostAction(code, { type: 'pick', themeIndex: 0, questionIndex: 0 });
       rooms.buzz(code, ids[1] as string); // до открытия кнопок
       await rooms.hostAction(code, { type: 'openButtons' });
       const buttonOf = () => {
@@ -444,10 +444,9 @@ describe('RoomService', () => {
       expect(stepOf(env.rooms, env.code)).toBe('awaitReveal');
     });
 
-    it('права и ошибки правил: pick не того игрока → not_your_turn', async () => {
+    it('ошибки правил: pick вне табло → wrong_phase', async () => {
       const env = await inGame();
-      await env.rooms.hostAction(env.code, { type: 'next' });
-      expect(() => env.rooms.pick(env.code, env.ids[1] as string, 0, 0)).toThrowError(expect.objectContaining({ code: 'not_your_turn' }));
+      await expect(env.rooms.hostAction(env.code, { type: 'pick', themeIndex: 0, questionIndex: 0 })).rejects.toMatchObject({ code: 'wrong_phase' });
     });
 
     it('ошибка в обработчике таймера логируется и не падает', async () => {

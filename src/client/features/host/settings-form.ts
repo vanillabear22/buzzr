@@ -11,7 +11,9 @@ export interface FieldBounds {
 }
 
 export function fieldBounds(key: NumericSettingKey): FieldBounds {
-  const schema = GameSettings.shape[key];
+  const field = GameSettings.shape[key];
+  // поля, добавленные позже, обёрнуты в `.default` для старых вкладок
+  const schema = 'unwrap' in field ? field.unwrap() : field;
   return { min: schema.minValue ?? 0, max: schema.maxValue ?? Number.MAX_SAFE_INTEGER };
 }
 

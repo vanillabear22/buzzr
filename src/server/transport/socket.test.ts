@@ -368,7 +368,6 @@ describe('socket transport', () => {
 
     // права
     expect(await call(host, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(await call(host, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(await call(spectator, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(await call(phone, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(await call(spectator, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
@@ -379,12 +378,11 @@ describe('socket transport', () => {
     expect(await call(host, 'host:action', { type: 'start' })).toEqual({ ok: true, data: {} });
     expect(await call(host, 'host:action', { type: 'next' })).toEqual({ ok: true, data: {} });
 
-    expect(await call(phone, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toEqual({ ok: true, data: {} });
+    expect(await call(host, 'host:action', { type: 'pick', themeIndex: 0, questionIndex: 0 })).toEqual({ ok: true, data: {} });
     expect(rooms.playerView(code as string, joined.data['playerId'] as string).phase.kind).toBe('question');
     expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: true });
     expect(await call(host, 'host:action', { type: 'openButtons' })).toEqual({ ok: true, data: {} });
     // нажал до открытия кнопок — штраф, ошибка правил приходит с кодом
     expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'false_start' } });
-    expect(await call(phone, 'player:pick', { themeIndex: 0, questionIndex: 0 })).toMatchObject({ ok: false });
   });
 });

@@ -287,6 +287,10 @@ export class RoomService implements HostPackUpload {
         if (previous) await this.removeUnusedPack(previous.id);
         return;
       }
+      case 'next':
+      case 'skipRound':
+        this.dispatch(room, { type: intent.type, at, random: this.deps.random.fraction() });
+        return;
       default:
         this.dispatch(room, { ...intent, at });
     }
@@ -300,10 +304,6 @@ export class RoomService implements HostPackUpload {
     } else {
       this.dispatch(room, { ...intent, by: playerId, at });
     }
-  }
-
-  pick(code: RoomCode, playerId: string, themeIndex: number, questionIndex: number): void {
-    this.dispatch(this.requireRoom(code), { type: 'pick', at: this.deps.now(), playerId, themeIndex, questionIndex });
   }
 
   buzz(code: RoomCode, playerId: string): void {

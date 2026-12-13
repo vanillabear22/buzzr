@@ -17,7 +17,7 @@ describe('вопрос без риска', () => {
     const answering = run(lobbyWith(2),
       { type: 'startGame', at: 0, pack, random: 0.9 },
       { type: 'next', at: 1 },
-      { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0, playerId: 'p2' },
+      { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 },
     );
     expect(answering.phase).toMatchObject({ step: { kind: 'answering', playerId: 'p2' }, solo: { win: 400, lose: 0 } });
     expect(code(answering, { type: 'buzz', playerId: 'p1', at: 3 })).toBe('single_answerer');
@@ -111,24 +111,23 @@ describe('next / pick', () => {
     expect(run(started(), { type: 'next', at: 1 }).phase).toEqual({ kind: 'board' });
   });
 
-  it('pick выбирающего и pick ведущего → question/reading', () => {
+  it('pick ведущего → question/reading', () => {
     const board = run(started(), { type: 'next', at: 1 });
-    const byPlayer = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 1, playerId: 'p1' });
-    expect(byPlayer.phase).toEqual({
+    const picked = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 1 });
+    expect(picked.phase).toEqual({
       kind: 'question',
       themeIndex: 0,
       questionIndex: 1,
       excluded: [],
       solo: null,
       results: [],
-      step: { kind: 'reading', falseStarts: {} },
+      step: { kind: 'reading', startedAt: 2, falseStarts: {} },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
   });
 
-  it('чужой pick → not_your_turn; нет ячейки → question_not_found', () => {
+  it('нет ячейки → question_not_found', () => {
     const board = run(started(), { type: 'next', at: 1 });
-    expect(code(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0, playerId: 'p2' })).toBe('not_your_turn');
     expect(code(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 5 })).toBe('question_not_found');
     expect(code(board, { type: 'pick', at: 2, themeIndex: 9, questionIndex: 0 })).toBe('question_not_found');
   });
@@ -539,5 +538,56 @@ describe('results вопроса', () => {
     expect(adjusted.phase).toMatchObject({ results: (second.phase as { results: unknown[] }).results });
     const nextQuestion = run(second, { type: 'reveal', at: 13900 }, { type: 'next', at: 14000 }, { type: 'pick', at: 14001, themeIndex: 0, questionIndex: 1 });
     expect(nextQuestion.phase).toMatchObject({ results: [] });
+  });
+});
+
+describe('выбирающий: новый раунд и setChooser', () => {
+  const twoRounds = {
+    ...samplePack(),
+    rounds: [
+      { name: 'Р1', kind: 'standard' as const, themes: [{ name: 'А', questions: [question(100, 'Q1')] }] },
+      { name: 'Р2', kind: 'standard' as const, themes: [{ name: 'Б', questions: [question(200, 'Q2')] }] },
+    ],
+  };
+  const round1 = (count = 3) => run(lobbyWith(count), { type: 'startGame', at: 0, pack: twoRounds, random: 0 }, { type: 'next', at: 1 });
+  const code = (state: State, action: Action) => {
+    const result = reduce(state, action);
+    return result.ok ? 'ok' : result.error.code;
+  };
+
+  it('во втором раунде выбирает игрок с наименьшим счётом', () => {
+    const state = run(round1(), { type: 'adjustScore', at: 2, playerId: 'p1', score: 500 }, { type: 'adjustScore', at: 2, playerId: 'p3', score: -100 },
+      { type: 'skipRound', at: 3, random: 0 });
+    expect(state.phase.kind).toBe('roundIntro');
+    expect(state.game?.chooserId).toBe('p3');
+  });
+
+  it('при равенстве выбор зависит от random; переход по next тоже выбирает', () => {
+    const tied = run(round1(), { type: 'adjustScore', at: 2, playerId: 'p1', score: 500 });
+    expect(run(tied, { type: 'skipRound', at: 3, random: 0 }).game?.chooserId).toBe('p2');
+    expect(run(tied, { type: 'skipRound', at: 3, random: 0.99 }).game?.chooserId).toBe('p3');
+    const viaNext = run(tied, { type: 'pick', at: 4, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 5 }, { type: 'next', at: 6, random: 0.99 });
+    expect(viaNext.phase.kind).toBe('roundIntro');
+    expect(viaNext.game?.chooserId).toBe('p3');
+  });
+
+  it('первый раунд — случайный при старте; undo возвращает прежнего выбирающего', () => {
+    expect(round1().game?.chooserId).toBe('p1');
+    const state = run(round1(), { type: 'adjustScore', at: 2, playerId: 'p1', score: 500 }, { type: 'skipRound', at: 3, random: 0 });
+    expect(run(state, { type: 'undo', at: 4 }).game?.chooserId).toBe('p1');
+  });
+
+  it('setChooser меняет ход в игре и отменяется', () => {
+    const state = run(round1(), { type: 'setChooser', at: 2, playerId: 'p2' });
+    expect(state.game?.chooserId).toBe('p2');
+    expect(state.phase.kind).toBe('board');
+    expect(run(state, { type: 'undo', at: 3 }).game?.chooserId).toBe('p1');
+  });
+
+  it('setChooser: ошибки', () => {
+    expect(code(round1(), { type: 'setChooser', at: 2, playerId: 'nobody' })).toBe('player_not_found');
+    expect(code(lobbyWith(2), { type: 'setChooser', at: 2, playerId: 'p1' })).toBe('not_playing');
+    const finished = run(round1(), { type: 'finishGame', at: 2 });
+    expect(code(finished, { type: 'setChooser', at: 3, playerId: 'p1' })).toBe('wrong_phase');
   });
 });

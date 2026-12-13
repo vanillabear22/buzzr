@@ -4,7 +4,7 @@ import type { HostIntent } from '../../../shared/protocol/index.ts';
 
 /** Подсказки для kbd: единый источник, чтобы кнопки и обработчик не расходились. */
 export const HOTKEY_LABELS = {
-  openButtons: () => 'Enter',
+  openButtons: () => m.host_hotkey_space(),
   reveal: () => m.host_hotkey_space(),
   next: () => m.host_hotkey_space(),
   correct: () => 'Y',
@@ -14,7 +14,7 @@ export const HOTKEY_LABELS = {
 
 /** Значения `aria-keyshortcuts` для тех же клавиш. */
 export const HOTKEY_ARIA = {
-  openButtons: 'Enter',
+  openButtons: 'Space',
   reveal: 'Space',
   next: 'Space',
   correct: 'Y',
@@ -133,11 +133,13 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
   // Пробел и Enter на фокусированной кнопке — её собственное действие
   if (target !== 'free') return null;
 
+  // Пробел — главное действие шага: в чтении открыть кнопки, дальше — показать ответ
   if (press.code === 'Space') {
     if (phase === 'roundIntro') return { type: 'next' };
+    if (phase === 'question' && step === 'reading') return { type: 'openButtons' };
     if (phase === 'question' && step === 'reveal') return { type: 'next' };
     if (final && (final.step === 'judge' || final.step === 'reveal') && final.canNext) return { type: 'next' };
-    if (phase === 'question' && (step === 'open' || step === 'reading' || step === 'answering' || step === 'awaitReveal')) return { type: 'reveal' };
+    if (phase === 'question' && (step === 'open' || step === 'answering' || step === 'awaitReveal')) return { type: 'reveal' };
     return null;
   }
   if (press.code === 'Enter' || press.code === 'NumpadEnter') {

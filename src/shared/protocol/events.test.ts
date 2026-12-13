@@ -105,6 +105,8 @@ describe('http', () => {
       expect(payload.safeParse({ type }).success).toBe(true);
     }
     expect(payload.safeParse({ type: 'judge', correct: true }).success).toBe(true);
+    expect(payload.safeParse({ type: 'setChooser', playerId: 'p1' }).success).toBe(true);
+    expect(payload.safeParse({ type: 'setChooser' }).success).toBe(false);
     expect(payload.safeParse({ type: 'judge' }).success).toBe(false);
     expect(payload.safeParse({ type: 'pick', themeIndex: -1, questionIndex: 0 }).success).toBe(false);
     expect(payload.safeParse({ type: 'pick', themeIndex: 0, questionIndex: 1.5 }).success).toBe(false);
@@ -120,9 +122,8 @@ describe('http', () => {
     expect(payload.safeParse({ type: 'updateSettings' }).success).toBe(false);
   });
 
-  it('player:pick и player:buzz', () => {
-    expect(clientEvents['player:pick'].payload.safeParse({ themeIndex: 0, questionIndex: 3 }).success).toBe(true);
-    expect(clientEvents['player:pick'].payload.safeParse({ themeIndex: 0 }).success).toBe(false);
+  it('player:buzz; выбора вопроса у игрока нет', () => {
+    expect('player:pick' in clientEvents).toBe(false);
     expect(clientEvents['player:buzz'].payload.safeParse({}).success).toBe(true);
   });
 

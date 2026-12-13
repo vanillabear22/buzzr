@@ -195,6 +195,51 @@ describe('answerOrder: queue', () => {
   });
 });
 
+describe('openButtons', () => {
+  it('схема: без полей — host и задержка по умолчанию; задержка целая, не меньше 0', () => {
+    const legacy: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    delete legacy.openButtons;
+    delete legacy.openDelaySec;
+    expect(GameSettings.parse(legacy)).toMatchObject({ openButtons: 'host', openDelaySec: DEFAULT_SETTINGS.openDelaySec });
+    for (const openDelaySec of [-1, 1.5]) {
+      expect(GameSettings.safeParse({ ...DEFAULT_SETTINGS, openDelaySec }).success).toBe(false);
+    }
+    expect(GameSettings.safeParse({ ...DEFAULT_SETTINGS, openDelaySec: 0 }).success).toBe(true);
+  });
+
+  it('host: у чтения нет срока, timeout ничего не меняет', () => {
+    const reading = pick(board({}));
+    expect(nextDeadline(reading)).toBeNull();
+    expect(must(reduce(reading, { type: 'timeout', at: 999999, random: 0 }))).toBe(reading);
+  });
+
+  it('auto: кнопки открываются через openDelaySec от начала чтения, фальстарты сохраняются', () => {
+    const reading = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'buzz', at: 500, playerId: 'p2' });
+    expect(nextDeadline(reading)).toEqual({ at: 4002 });
+    expect(must(reduce(reading, { type: 'timeout', at: 4001, random: 0 }))).toBe(reading);
+    expect(step(run(reading, { type: 'timeout', at: 4002, random: 0 }))).toEqual({
+      kind: 'open', openedAt: 4002, falseStarts: { p2: 500 }, buzzes: [],
+    });
+  });
+
+  it('auto: ведущий открывает раньше, срок чтения пропадает', () => {
+    const open = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'openButtons', at: 1000 });
+    expect(step(open)).toMatchObject({ kind: 'open', openedAt: 1000 });
+    expect(nextDeadline(open)).toEqual({ at: 1000 + DEFAULT_SETTINGS.buzzSec * 1000 });
+  });
+
+  it('auto с задержкой 0: вопрос сразу с открытыми кнопками', () => {
+    expect(step(pick(board({ openButtons: 'auto', openDelaySec: 0 })))).toEqual({ kind: 'open', openedAt: 2, falseStarts: {}, buzzes: [] });
+  });
+
+  it('undo, вернувший чтение, перезапускает отсчёт', () => {
+    const open = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'openButtons', at: 1000 });
+    const undone = run(open, { type: 'undo', at: 9000 });
+    expect(step(undone)).toMatchObject({ kind: 'reading', startedAt: 9000 });
+    expect(nextDeadline(undone)).toEqual({ at: 13000 });
+  });
+});
+
 describe('falseStarts', () => {
   it('false: нажатие во время чтения игнорируется без штрафа (state не меняется)', () => {
     const reading = pick(board({ falseStarts: false }));

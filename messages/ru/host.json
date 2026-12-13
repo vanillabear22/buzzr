@@ -34,7 +34,7 @@
   ],
   "host_action_start_round": "Начать раунд",
   "host_action_play_again": "Сыграть ещё",
-  "host_action_board_hint": "Игрок выбирает вопрос на телефоне, или выберите за него на табло.",
+  "host_action_board_hint": "Игрок называет вопрос вслух — выберите его на табло.",
   "host_action_open_buttons": "Открыть кнопки",
   "host_action_reveal": "Показать ответ",
   "host_action_correct": "Верно",
@@ -130,6 +130,7 @@
   "host_score_choosing": "выбирает",
   "host_score_offline": "нет связи",
   "host_score_edit": "Изменить счёт: {name}",
+  "host_score_set_chooser": "Ход выбирать вопрос — {name}",
   "host_score_new_label": "Новый счёт: {name}",
   "host_score_invalid": "Введите целое число, например 300 или −100.",
   "host_score_save": "Сохранить счёт",
@@ -190,6 +191,10 @@
   "host_settings_answer_order_label": "После неверного ответа",
   "host_settings_answer_order_rebuzz": "Кнопки снова",
   "host_settings_answer_order_queue": "Очередь нажавших",
+  "host_settings_open_label": "Кнопки открывает",
+  "host_settings_open_host": "Ведущий",
+  "host_settings_open_auto": "Автоматически",
+  "host_settings_open_delay": "Через, с",
   "host_settings_reset": "Сбросить",
   "host_settings_close": "Закрыть"
 }

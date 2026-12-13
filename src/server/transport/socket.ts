@@ -153,12 +153,6 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
-    on('player:pick', ({ themeIndex, questionIndex }) => {
-      const { code, playerId } = requirePlayer();
-      rooms.pick(code, playerId, themeIndex, questionIndex);
-      return {};
-    });
-
     on('player:action', (intent) => {
       const { code, playerId } = requirePlayer();
       rooms.playerAction(code, playerId, intent);

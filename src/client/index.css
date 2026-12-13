@@ -10,7 +10,7 @@
 @theme {
   --color-ink: #17142a;
   --color-stage: #221e3a;
-  --color-haze: #8e89b3;
+  --color-haze: #a39ec9;
   --color-paper: #f3f1fa;
 
   --color-player-1: #f24d2e;
@@ -36,18 +36,18 @@
   --card-foreground: var(--color-paper);
   --popover: var(--color-stage);
   --popover-foreground: var(--color-paper);
-  --primary: var(--color-paper);
+  --primary: #c4b5fd;
   --primary-foreground: var(--color-ink);
   --secondary: var(--color-stage);
   --secondary-foreground: var(--color-paper);
-  --muted: var(--color-stage);
+  --muted: #2c2748;
   --muted-foreground: var(--color-haze);
-  --accent: #2e2950;
+  --accent: #2f2950;
   --accent-foreground: var(--color-paper);
-  --destructive: #f26d78;
-  --border: #38325c;
-  --input: #38325c;
-  --ring: var(--color-haze);
+  --destructive: #f2727f;
+  --border: #342e55;
+  --input: #342e55;
+  --ring: #c4b5fd;
 }
 
 @theme inline {

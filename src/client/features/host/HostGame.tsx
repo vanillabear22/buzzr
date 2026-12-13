@@ -83,7 +83,14 @@ export function HostGame({ view, renderControls }: { view: HostView; renderContr
           {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
           {renderControls(view, run, busy)}
         </div>
-        <ScorePanel players={view.players} chooserId={chooserId} answeringId={answeringId} busy={busy} run={run} />
+        <ScorePanel
+          players={view.players}
+          chooserId={chooserId}
+          answeringId={answeringId}
+          canSetChooser={phase.kind === 'roundIntro' || phase.kind === 'board' || phase.kind === 'question'}
+          busy={busy}
+          run={run}
+        />
       </div>
     </div>
   );

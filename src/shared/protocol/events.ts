@@ -48,6 +48,8 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('undo') }),
   z.object({ type: z.literal('skipRound') }),
   z.object({ type: z.literal('finishGame') }),
+  /** Назначить, у кого ход выбирать вопрос. */
+  z.object({ type: z.literal('setChooser'), playerId: Id }),
   /** Ниже — ведущий действует за игрока, чей ход. */
   z.object({ type: z.literal('giveSecret'), targetId: Id }),
   z.object({ type: z.literal('choosePrice'), price: Amount }),
@@ -131,7 +133,6 @@ export const clientEvents = {
   'host:mediaCommand': { payload: MediaCommand, ack: Empty },
   'screen:mediaStatus': { payload: MediaStatus, ack: Empty },
   /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
-  'player:pick': { payload: z.object({ themeIndex: Index, questionIndex: Index }), ack: Empty },
   /** Действие игрока в спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
   'player:action': { payload: PlayerIntent, ack: Empty },
   /** Нажатие кнопки; время фиксирует сервер. */

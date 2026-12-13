@@ -72,6 +72,9 @@ export const GameSettings = z.object({
   answerOrder: z.enum(['rebuzz', 'queue']).default('rebuzz'),
   /** Показывать ли строку счёта на общем экране и телефонах игроков. */
   showPlayerScores: z.boolean().default(true),
+  /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от начала чтения (0 — сразу, без чтения). */
+  openButtons: z.enum(['host', 'auto']).default('host'),
+  openDelaySec: z.int().min(0).max(60).default(3),
 });
 export type GameSettings = z.infer<typeof GameSettings>;
 
@@ -87,6 +90,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   revealAfterCorrect: 'host',
   answerOrder: 'rebuzz',
   showPlayerScores: true,
+  openButtons: 'host',
+  openDelaySec: 3,
 };
 
 /** Фальстарты: игрок → время первого раннего нажатия. */
@@ -98,8 +103,8 @@ export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong
 export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
 
 export const Step = z.discriminatedUnion('kind', [
-  /** Контент показан, кнопки закрыты. */
-  z.object({ kind: z.literal('reading'), falseStarts: FalseStarts }),
+  /** Контент показан, кнопки закрыты; `startedAt` — начало чтения (для автооткрытия). */
+  z.object({ kind: z.literal('reading'), startedAt: z.number().default(0), falseStarts: FalseStarts }),
   /** Кнопки открыты; непустой `buzzes` — идёт окно одновременных нажатий. */
   z.object({ kind: z.literal('open'), openedAt: z.number(), falseStarts: FalseStarts, buzzes: z.array(Buzz) }),
   /** Отвечает победитель; `buzzes` — все нажатия (для показа отставания). */

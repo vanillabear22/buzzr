@@ -18,7 +18,6 @@
   "game_secret_give": "Кот в мешке · {name} выбирает игрока{price}",
   "game_secret_price": "Кот в мешке · {name} выбирает цену",
   "game_secret_solo": "Кот без вопроса · {name} {win}",
-  "game_pick_aria": "Темы и цены",
   "game_score_aria": "Счёт",
   "game_scoreboard_aria": "Счёт игроков",
   "game_status_choosing": "выбирает",

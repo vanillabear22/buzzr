@@ -74,7 +74,7 @@ function ScreenStage({ code }: { code: string }) {
   const stored = useGameStore((s) => s.screen);
   // После перезапуска сервера в store остаётся view пропавшей комнаты.
   const view = session.status !== 'closed' && stored?.code === code ? stored : null;
-  const media = useScreenPlayback(view?.mediaContext ?? null);
+  const media = useScreenPlayback(view?.mediaContext ?? null, view?.phase.kind === 'question' ? view.phase.step.kind : null);
   const sounds = useGameSounds(view?.phase ?? null);
   if (session.status === 'closed') return <ScreenClosed />;
 

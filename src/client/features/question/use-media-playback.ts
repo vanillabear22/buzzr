@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MediaCommand, MediaStatus } from '../../../shared/protocol/index.ts';
 import { call, socket } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
+import { autoPauseAction } from './media-autopause.ts';
 
 type ClipCommand = Exclude<MediaCommand, { type: 'enableSound' }>;
 
@@ -10,13 +11,32 @@ interface Clip {
   index: number;
   play: () => Promise<boolean>;
   handle: (command: ClipCommand) => void;
+  isPlaying: () => boolean;
 }
 
-export function useScreenPlayback(context: string | null) {
+/** `step` — шаг текущего вопроса (`null` вне вопроса): по нему медиа встаёт на автопаузу на время ответа. */
+export function useScreenPlayback(context: string | null, step: string | null = null) {
   const [soundOn, setSoundOn] = useState(false);
   const enabled = useRef(false);
   const pendingContext = useRef<string | null>(null);
   const clips = useRef(new Set<Clip>());
+  const autoPaused = useRef(new Set<Clip>());
+  const previousStep = useRef(step);
+
+  useEffect(() => {
+    const action = autoPauseAction(previousStep.current, step);
+    previousStep.current = step;
+    if (action === 'pause') {
+      for (const clip of clips.current) {
+        if (clip.context !== context || !clip.isPlaying()) continue;
+        clip.handle({ type: 'pause', context: clip.context, index: clip.index });
+        autoPaused.current.add(clip);
+      }
+    } else if (action === 'resume') {
+      for (const clip of autoPaused.current) if (clips.current.has(clip)) void clip.play();
+      autoPaused.current.clear();
+    }
+  }, [context, step]);
 
   const rememberSound = useCallback(() => {
     pendingContext.current = null;
@@ -53,7 +73,10 @@ export function useScreenPlayback(context: string | null) {
       if (useGameStore.getState().screen?.mediaContext !== command.context) return;
       const currentClips = Array.from(clips.current).filter(clip => clip.context === command.context);
       if (command.type !== 'enableSound') {
-        currentClips.find(clip => clip.index === command.index)?.handle(command);
+        const clip = currentClips.find(item => item.index === command.index);
+        // команда ведущего важнее автопаузы: после неё экран сам клип не продолжает
+        if (clip) autoPaused.current.delete(clip);
+        clip?.handle(command);
         return;
       }
       pendingContext.current = command.context;
@@ -179,7 +202,7 @@ export function useMediaPlayback(
     for (const event of playbackEvents) target.addEventListener(event, onMediaEvent);
     target.addEventListener('playing', onPlaying);
     playCurrent.current = play;
-    const unregister = register({ context: currentContext, index, play, handle });
+    const unregister = register({ context: currentContext, index, play, handle, isPlaying: () => playing && !target.paused });
     const heartbeat = window.setInterval(onMediaEvent, REPORT_INTERVAL_MS);
     sendStatus();
 

@@ -37,6 +37,7 @@ function toDrafts(settings: GameSettings): Drafts {
     finalRemoveSec: String(settings.finalRemoveSec),
     finalStakeSec: String(settings.finalStakeSec),
     finalAnswerSec: String(settings.finalAnswerSec),
+    openDelaySec: String(settings.openDelaySec),
   };
 }
 
@@ -181,6 +182,24 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
                  </label>
                ))}
              </div>
+           </div>
+           <div role="radiogroup" aria-label={m.host_settings_open_label()} className="flex flex-col gap-1.5">
+             <p className="text-sm">{m.host_settings_open_label()}</p>
+             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+               {(['host', 'auto'] as const).map((value) => (
+                 <label key={value} className="flex items-center gap-2 text-sm">
+                   <input
+                     type="radio"
+                     name="settings-openButtons"
+                     className={radioClass}
+                     checked={settings.openButtons === value}
+                     onChange={() => send({ ...settings, openButtons: value })}
+                   />
+                   {value === 'host' ? m.host_settings_open_host() : m.host_settings_open_auto()}
+                 </label>
+               ))}
+             </div>
+             {settings.openButtons === 'auto' && renderField({ key: 'openDelaySec', label: () => m.host_settings_open_delay() })}
            </div>
            <div role="radiogroup" aria-label={m.host_settings_answer_order_label()} className="flex flex-col gap-1.5">
              <p className="text-sm">{m.host_settings_answer_order_label()}</p>

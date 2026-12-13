@@ -1,5 +1,5 @@
 import { BUZZ_WINDOW_MS } from './config.ts';
-import type { Game, State } from './state.ts';
+import type { Game, State, Step } from './state.ts';
 import { finalTimer } from './final.ts';
 
 export interface Deadline {
@@ -15,6 +15,12 @@ export function roundEnd(state: State, game: Game): number | null {
   return game.roundStartedAt + roundMin * 60000;
 }
 
+/** Срок автооткрытия кнопок в чтении; `null`, если кнопки открывает ведущий. */
+export function readingEnd(state: State, step: Extract<Step, { kind: 'reading' }>): number | null {
+  const { openButtons, openDelaySec } = state.settings;
+  return openButtons === 'auto' ? step.startedAt + openDelaySec * 1000 : null;
+}
+
 /**
  * Ближайший дедлайн, после которого нужен `timeout`: конец окна одновременных нажатий,
  * тайм-аут «никто не нажал», ход ставки/финала или конец времени раунда на табло.
@@ -28,6 +34,10 @@ export function nextDeadline(state: State): Deadline | null {
   }
   if (phase.kind === 'board' && state.game) {
     const end = roundEnd(state, state.game);
+    return end === null ? null : { at: end };
+  }
+  if (phase.kind === 'question' && phase.step.kind === 'reading') {
+    const end = readingEnd(state, phase.step);
     return end === null ? null : { at: end };
   }
   if (phase.kind === 'question' && phase.step.kind === 'stake') {

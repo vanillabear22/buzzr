@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from 'lucide-react';
+import { Check, Hand, Pencil, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
@@ -15,12 +15,14 @@ interface ScorePanelProps {
   players: readonly PlayerPublic[];
   chooserId: string | null;
   answeringId: string | null;
+  /** Можно ли сейчас назначить выбирающего (заставка, табло, вопрос). */
+  canSetChooser: boolean;
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
 /** Игроки со счётом цветом игрока и правкой счёта. */
-export function ScorePanel({ players, chooserId, answeringId, busy, run }: ScorePanelProps) {
+export function ScorePanel({ players, chooserId, answeringId, canSetChooser, busy, run }: ScorePanelProps) {
   return (
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
@@ -33,6 +35,7 @@ export function ScorePanel({ players, chooserId, answeringId, busy, run }: Score
               key={player.id}
               player={player}
               role={player.id === answeringId ? m.host_score_answering() : player.id === chooserId ? m.host_score_choosing() : null}
+              canChoose={canSetChooser && player.id !== chooserId}
               busy={busy}
               run={run}
             />
@@ -46,11 +49,12 @@ export function ScorePanel({ players, chooserId, answeringId, busy, run }: Score
 interface ScoreRowProps {
   player: PlayerPublic;
   role: string | null;
+  canChoose: boolean;
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-function ScoreRow({ player, role, busy, run }: ScoreRowProps) {
+function ScoreRow({ player, role, canChoose, busy, run }: ScoreRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -82,6 +86,19 @@ function ScoreRow({ player, role, busy, run }: ScoreRowProps) {
         <span className={cn('font-mono text-base font-semibold tabular-nums', playerText(player.color))}>
           {formatScore(player.score)}
         </span>
+        {canChoose && (
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            disabled={busy}
+            aria-label={m.host_score_set_chooser({ name: player.name })}
+            title={m.host_score_set_chooser({ name: player.name })}
+            onClick={() => void run({ type: 'setChooser', playerId: player.id })}
+          >
+            <Hand aria-hidden="true" />
+          </Button>
+        )}
         <Button
           type="button"
           size="icon-sm"

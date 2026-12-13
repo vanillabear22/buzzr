@@ -14,8 +14,9 @@ const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
 const question = (step: HotkeyContext['step'], canUndo = true): HotkeyContext => ({ phase: 'question', step, canUndo, online: true });
 
 describe('intentForKey', () => {
-  it('пробел показывает ответ на reading, open и answering', () => {
-    for (const step of ['reading', 'open', 'answering'] as const) {
+  it('пробел — главное действие шага: на reading открывает кнопки, на open и answering показывает ответ', () => {
+    expect(intentForKey(press('Space'), question('reading'), 'free')).toEqual({ type: 'openButtons' });
+    for (const step of ['open', 'answering'] as const) {
       expect(intentForKey(press('Space'), question(step), 'free')).toEqual({ type: 'reveal' });
     }
   });
@@ -32,7 +33,7 @@ describe('intentForKey', () => {
     expect(intentForKey(press('Space'), { phase: 'roundIntro', step: null, canUndo: false, online: true }, 'free')).toEqual({ type: 'next' });
   });
 
-  it('Enter открывает кнопки только на reading', () => {
+  it('Enter тоже открывает кнопки, только на reading', () => {
     expect(intentForKey(press('Enter'), question('reading'), 'free')).toEqual({ type: 'openButtons' });
     expect(intentForKey(press('Enter'), question('open'), 'free')).toBeNull();
     expect(intentForKey(press('Enter'), question('reveal'), 'free')).toBeNull();

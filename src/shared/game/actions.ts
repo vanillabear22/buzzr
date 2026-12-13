@@ -33,9 +33,10 @@ export const Action = z.discriminatedUnion('type', [
   /** Только лобби: `pack` — полный пакет, выбранный через `selectPack`. */
   z.object({ type: z.literal('startGame'), at, pack: Pack, random }),
   /** Ведущий: заставка → табло; показ ответа → следующий вопрос/раунд. */
-  z.object({ type: z.literal('next'), at }),
+  /** `random` — выбор выбирающего среди игроков с наименьшим счётом, если переход начинает новый раунд. */
+  z.object({ type: z.literal('next'), at, random: random.optional() }),
   /** Без `playerId` — ведущий выбирает за игрока с ходом. */
-  z.object({ type: z.literal('pick'), at, themeIndex: index, questionIndex: index, playerId: ParticipantId.optional() }),
+  z.object({ type: z.literal('pick'), at, themeIndex: index, questionIndex: index }),
   z.object({ type: z.literal('openButtons'), at }),
   z.object({ type: z.literal('buzz'), at, playerId: ParticipantId }),
   /** Шлёт сервер по таймеру (`nextDeadline`). */
@@ -44,7 +45,9 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reveal'), at }),
   /** Абсолютное значение счёта. */
   z.object({ type: z.literal('adjustScore'), at, playerId: ParticipantId, score: z.number() }),
-  z.object({ type: z.literal('skipRound'), at }),
+  z.object({ type: z.literal('skipRound'), at, random: random.optional() }),
+  /** Ведущий назначает, у кого ход выбирать вопрос. */
+  z.object({ type: z.literal('setChooser'), at, playerId: ParticipantId }),
   z.object({ type: z.literal('finishGame'), at }),
   z.object({ type: z.literal('undo'), at }),
   /** Передать вопрос (`secret*`). */

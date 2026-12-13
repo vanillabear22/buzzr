@@ -1,7 +1,6 @@
 import { m } from '@/i18n';
 import type { PlayerPhaseView, PlayerView } from '../../../shared/game/index.ts';
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
-import { PickBoard } from '@/features/buzzer/PickBoard';
 import { useScoreResult } from '@/features/buzzer/score-result';
 import { ScoreStrip } from '@/features/buzzer/ScoreStrip';
 import { TimerBar } from '@/features/buzzer/TimerBar';
@@ -50,18 +49,11 @@ function RoundIntroBody({ phase }: { phase: Phase<'roundIntro'> }) {
 }
 
 function BoardBody({ phase, chooser }: { phase: Phase<'board'>; chooser: string }) {
-  if (!phase.myTurn) {
-    return (
-      <p className="my-auto text-3xl leading-tight font-bold break-words" role="status">
-        {chooser ? m.play_chooser({ name: chooser }) : m.play_choosing()}
-      </p>
-    );
-  }
+  // вопрос называют вслух, ячейку выбирает ведущий
   return (
-    <>
-      <h1 className="text-2xl font-black">{m.play_your_turn_pick()}</h1>
-      <PickBoard board={phase.board} />
-    </>
+    <p className="my-auto text-3xl leading-tight font-bold break-words" role="status">
+      {phase.myTurn ? m.play_your_turn_pick() : chooser ? m.play_chooser({ name: chooser }) : m.play_choosing()}
+    </p>
   );
 }
 

@@ -11,8 +11,8 @@ import {
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 import type { RuleError } from './errors.ts';
-import { roundEnd } from './timers.ts';
-import type { Game, Phase, PlayerStats, Snapshot, State, Step } from './state.ts';
+import { readingEnd, roundEnd } from './timers.ts';
+import type { Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
 export type { ReduceResult } from './result.ts';
@@ -128,15 +128,14 @@ export function reduce(state: State, action: Action): ReduceResult {
     case 'startGame':
       return startGame(state, action);
     case 'next':
-      return next(state, action.at);
+      return next(state, action.at, action.random ?? 0);
     case 'pick':
       return pick(state, action);
     case 'openButtons': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
       if (q.phase.step.kind !== 'reading') return fail('wrong_phase');
-      const step: Step = { kind: 'open', openedAt: action.at, falseStarts: q.phase.step.falseStarts, buzzes: [] };
-      return ok(withHistory(state, q.game, { ...q.phase, step }));
+      return ok(withHistory(state, q.game, { ...q.phase, step: openStep(q.phase.step, action.at) }));
     }
     case 'buzz':
       return buzz(state, action);
@@ -146,7 +145,7 @@ export function reduce(state: State, action: Action): ReduceResult {
       if (state.phase.kind === 'board' && state.game) {
         const end = roundEnd(state, state.game);
         if (end === null || action.at < end) return ok(state);
-        return ok(advanceRound(state, pushHistory(state, state.game), action.at));
+        return ok(advanceRound(state, pushHistory(state, state.game), action.at, action.random));
       }
       return timeout(state, action);
     case 'judge':
@@ -172,7 +171,14 @@ export function reduce(state: State, action: Action): ReduceResult {
       const game = state.game;
       if (!game || state.phase.kind === 'lobby') return fail('not_playing');
       if (state.phase.kind === 'finished') return fail('wrong_phase');
-      return ok(advanceRound(state, pushHistory(state, game), action.at));
+      return ok(advanceRound(state, pushHistory(state, game), action.at, action.random ?? 0));
+    }
+    case 'setChooser': {
+      const game = state.game;
+      if (!game || state.phase.kind === 'lobby') return fail('not_playing');
+      if (state.phase.kind === 'finished') return fail('wrong_phase');
+      if (!state.players.some((player) => player.id === action.playerId)) return fail('player_not_found');
+      return ok({ ...state, game: { ...pushHistory(state, game), chooserId: action.playerId } });
     }
     case 'finishGame': {
       const { game, phase } = state;
@@ -300,18 +306,26 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
 }
 
 /** Переход к следующему играбельному раунду (заставка) или к итогам. */
-function advanceRound(state: State, game: Game, at: number): State {
+/** Первый выбирающий нового раунда: случайный из игроков с наименьшим счётом. */
+function lowestScorer(players: readonly Player[], random: number): string | null {
+  const min = Math.min(...players.map((player) => player.score));
+  const candidates = players.filter((player) => player.score === min);
+  return candidates[Math.min(candidates.length - 1, Math.floor(random * candidates.length))]?.id ?? null;
+}
+
+function advanceRound(state: State, game: Game, at: number, random: number): State {
   for (let index = game.roundIndex + 1; index < game.pack.rounds.length; index++) {
     const round = game.pack.rounds[index];
     if (!round || !round.themes.some(theme => theme.questions.length)) continue;
     const phase: Phase = round.kind === 'final' ? enterFinal(round, state.players, at) : { kind: 'roundIntro' };
     if (phase.kind === 'finished') continue;
-    return { ...state, phase, game: { ...game, roundIndex: index, played: [], roundStartedAt: null } };
+    const chooserId = phase.kind === 'roundIntro' ? lowestScorer(state.players, random) : game.chooserId;
+    return { ...state, phase, game: { ...game, roundIndex: index, played: [], roundStartedAt: null, chooserId } };
   }
   return { ...state, phase: { kind: 'finished' }, game };
 }
 
-function next(state: State, at: number): ReduceResult {
+function next(state: State, at: number, random: number): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind === 'roundIntro') return ok(withHistory(state, { ...game, roundStartedAt: at }, { kind: 'board' }));
@@ -321,16 +335,13 @@ function next(state: State, at: number): ReduceResult {
   const updated: Game = { ...game, played, history: pushHistory(state, game).history };
   const expired = roundEnd(state, game);
   if (round && played.length < totalQuestions(round) && (expired === null || at < expired)) return ok({ ...state, phase: { kind: 'board' }, game: updated });
-  return ok(advanceRound(state, updated, at));
+  return ok(advanceRound(state, updated, at, random));
 }
 
 function pick(state: State, action: PickAction): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind !== 'board') return fail('wrong_phase');
-  if (action.playerId !== undefined && action.playerId !== game.chooserId) {
-    return fail('not_your_turn');
-  }
   const question = game.pack.rounds[game.roundIndex]?.themes[action.themeIndex]?.questions[action.questionIndex];
   if (!question) return fail('question_not_found');
   if (game.played.includes(cellKey(action.themeIndex, action.questionIndex))) {
@@ -397,8 +408,17 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
 }
 
 /** Если срок не наступил или таймера нет — возвращает ту же ссылку на state. */
+function openStep(step: Extract<Step, { kind: 'reading' }>, at: number): Step {
+  return { kind: 'open', openedAt: at, falseStarts: step.falseStarts, buzzes: [] };
+}
+
 function timeout(state: State, action: TimeoutAction): ReduceResult {
   const { phase } = state;
+  if (phase.kind === 'question' && phase.step.kind === 'reading') {
+    const end = readingEnd(state, phase.step);
+    if (end === null || action.at < end) return ok(state);
+    return ok({ ...state, phase: { ...phase, step: openStep(phase.step, action.at) } });
+  }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return ok(state);
   const { step } = phase;
   const first = step.buzzes[0];
@@ -493,5 +513,6 @@ function isKnownId(state: State, id: string): boolean {
 function restartTurn(phase: Phase, at: number): Phase {
   if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
   if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
+  if (phase.kind === 'question' && phase.step.kind === 'reading') return { ...phase, step: { ...phase.step, startedAt: at } };
   return phase;
 }

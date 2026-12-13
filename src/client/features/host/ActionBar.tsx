@@ -9,7 +9,8 @@ interface IntentButtonProps {
   intent: HostIntent;
   run: (intent: HostIntent) => Promise<boolean>;
   busy: boolean;
-  hotkey: keyof typeof HOTKEY_LABELS;
+  /** Без клавиши — когда пробел на этом шаге занят главным действием. */
+  hotkey?: keyof typeof HOTKEY_LABELS;
   variant?: React.ComponentProps<typeof Button>['variant'];
   children: React.ReactNode;
 }
@@ -25,14 +26,14 @@ function IntentButton({ intent, run, busy, hotkey, variant = 'default', children
       size="lg"
       variant={variant}
       disabled={busy}
-      aria-keyshortcuts={HOTKEY_ARIA[hotkey]}
+      aria-keyshortcuts={hotkey && HOTKEY_ARIA[hotkey]}
       onClick={(event) => {
         event.currentTarget.blur();
         void run(intent);
       }}
     >
       {children}
-      <Kbd>{HOTKEY_LABELS[hotkey]()}</Kbd>
+      {hotkey && <Kbd>{HOTKEY_LABELS[hotkey]()}</Kbd>}
     </Button>
   );
 }
@@ -78,7 +79,7 @@ export function ActionBar({ phase, busy, offline = false, run }: ActionBarProps)
         <IntentButton intent={{ type: 'judge', correct: false }} hotkey="wrong" variant="destructive" run={run} busy={busy || step !== 'answering'}>
           {m.host_action_wrong()}
         </IntentButton>
-        <IntentButton intent={{ type: 'reveal' }} hotkey="reveal" variant="outline" run={run} busy={busy || !canReveal}>
+        <IntentButton intent={{ type: 'reveal' }} hotkey={step === 'reading' ? undefined : 'reveal'} variant="outline" run={run} busy={busy || !canReveal}>
           {m.host_action_reveal()}
         </IntentButton>
         <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || step !== 'reveal'}>
