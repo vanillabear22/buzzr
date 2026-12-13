@@ -132,7 +132,7 @@
   "host_round_timer_label": "До конца раунда",
   "host_round_timer_up": "Время раунда вышло",
   "host_settings_title": "Настройки комнаты",
-  "host_settings_hint": "Менять настройки можно до начала игры.",
+  "host_settings_hint": "Изменения действуют сразу, в том числе посреди игры.",
   "host_settings_group_times": "Время",
   "host_settings_group_final": "Финал, с",
   "host_settings_group_rules": "Игра",

@@ -114,10 +114,9 @@ function apply(state: State, action: Action): ReduceResult {
       if (!isLobby(state)) return fail('not_in_lobby');
       return ok({ ...state, pack: action.pack });
     }
-    case 'updateSettings': {
-      if (!isLobby(state)) return fail('not_in_lobby');
+    case 'updateSettings':
+      // в любой фазе; сроки считаются из настроек, так что идущие отсчёты подхватывают новое значение сразу
       return ok({ ...state, settings: action.settings });
-    }
     case 'startGame':
       return startGame(state, action);
     case 'next':

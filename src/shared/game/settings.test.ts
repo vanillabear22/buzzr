@@ -37,11 +37,11 @@ function judged(patch: Partial<Settings>, correct: boolean, count = 3): State {
 }
 
 describe('GameSettings и updateSettings', () => {
-  it('в лобби меняет настройки, вне лобби — not_in_lobby, resetToLobby их сохраняет', () => {
+  it('меняет настройки в лобби и в игре, resetToLobby их сохраняет', () => {
     const custom = withSettings({ buzzSec: 3, falseStarts: false });
     const state = run(lobbyWith(1), { type: 'updateSettings', at: 0, settings: custom });
     expect(state.settings).toEqual(custom);
-    expect(code(started(), { type: 'updateSettings', at: 0, settings: custom })).toBe('not_in_lobby');
+    expect(run(started(), { type: 'updateSettings', at: 0, settings: custom }).settings).toEqual(custom);
     const again = run(state, { type: 'startGame', at: 0, pack: samplePack(), random: 0 }, { type: 'skipRound', at: 1 });
     expect(again.phase.kind).toBe('roundIntro');
     expect(again.settings).toEqual(custom);
@@ -63,6 +63,33 @@ describe('GameSettings и updateSettings', () => {
     const oldGame: Record<string, unknown> = { ...started().game };
     delete oldGame.roundStartedAt;
     expect(State.parse({ ...started(), game: oldGame }).game?.roundStartedAt).toBeNull();
+  });
+});
+
+describe('updateSettings в игре: действует сразу', () => {
+  it('окно кнопки удлиняется: прежний срок игнорируется, новый закрывает кнопки, таймер показывает новую длительность', () => {
+    const open = run(pick(board({ buzzSec: 5 })), { type: 'openButtons', at: 1000 });
+    const longer = run(open, { type: 'updateSettings', at: 4000, settings: withSettings({ buzzSec: 10 }) });
+    expect(nextDeadline(longer)).toEqual({ at: 11000 });
+    expect(toHostView(longer, 4000).phase).toMatchObject({ timer: { startedAt: 1000, durationMs: 10000 } });
+    expect(step(run(longer, { type: 'timeout', at: 6000, random: 0 }))?.kind).toBe('open');
+    expect(step(run(longer, { type: 'timeout', at: 11000, random: 0 }))).toMatchObject({ kind: 'awaitReveal', reason: 'noBuzz' });
+  });
+
+  it('время раунда ниже прошедшего: срок уже наступил, timeout сразу завершает раунд', () => {
+    const late = run(board({ roundMin: 60 }), { type: 'updateSettings', at: 20 * 60000, settings: withSettings({ roundMin: 10 }) });
+    expect(nextDeadline(late)?.at).toBeLessThan(20 * 60000);
+    const ended = run(late, { type: 'timeout', at: 20 * 60000, random: 0 });
+    expect(ended.phase.kind).toBe('roundIntro');
+  });
+
+  it('смена настроек не попадает в историю: undo откатывает прежнее действие, настройки остаются', () => {
+    const picked = pick(board({}));
+    const changed = run(picked, { type: 'updateSettings', at: 3, settings: withSettings({ showPlayerScores: false }) });
+    expect(changed.game?.history).toEqual(picked.game?.history);
+    const undone = run(changed, { type: 'undo', at: 4 });
+    expect(undone.phase.kind).toBe('board');
+    expect(undone.settings.showPlayerScores).toBe(false);
   });
 });
 

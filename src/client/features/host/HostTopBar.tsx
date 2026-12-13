@@ -1,4 +1,4 @@
-import { Clock, MoreHorizontal, SkipForward, Square } from 'lucide-react';
+import { Clock, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
@@ -23,6 +23,7 @@ import { formatClock } from '@/lib/clock';
 import { useGameStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
+import { SettingsForm } from './SettingsForm.tsx';
 
 export interface HostTopBarGame {
   view: HostView;
@@ -119,6 +120,8 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
   const roundTimer = phase.kind === 'board' || phase.kind === 'question' ? view.roundTimer : null;
   const stepTimer = phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
   const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const online = useGameStore((s) => s.connected && s.hostReady);
   const actionRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -160,6 +163,10 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
               aria-label={m.host_top_menu()}
               className="z-50 flex w-[260px] flex-col gap-0.5 rounded-xl bg-stage p-1.5 text-sm text-paper shadow-lg"
             >
+              <DropdownMenu.Item onSelect={() => setSettingsOpen(true)} className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent">
+                <Settings2 aria-hidden="true" className="size-4" />
+                {m.host_settings_open()}
+              </DropdownMenu.Item>
               <DropdownMenu.Item
                 disabled={busy}
                 onSelect={() => setDialog('skip')}
@@ -181,6 +188,8 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       )}
+
+      <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent

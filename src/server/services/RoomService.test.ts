@@ -539,11 +539,16 @@ describe('RoomService', () => {
       expect(stepOf(rooms, code)).toBe('reveal');
     });
 
-    it('updateSettings вне лобби → not_in_lobby', async () => {
+    it('updateSettings в игре перепланирует таймер никто-не-нажал по новому buzzSec', async () => {
       const env = await inGame();
-      await expect(env.rooms.hostAction(env.code, { type: 'updateSettings', settings: DEFAULT_SETTINGS })).rejects.toMatchObject({
-        code: 'not_in_lobby',
-      });
+      const { rooms, code, clock } = env;
+      await openQuestion(env);
+      clock.advance(3000);
+      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 10 } });
+      clock.advance(6999);
+      expect(stepOf(rooms, code)).toBe('open');
+      clock.advance(1);
+      expect(stepOf(rooms, code)).toBe('awaitReveal');
     });
 
     it('при смене состояния прежний таймер заменяется (один на комнату)', async () => {
