@@ -2,6 +2,13 @@ import type { Pack } from '../../shared/pack/index.ts';
 import type { HostAddresses, MediaCommand, MediaStatus, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
+import type { SavedRoom } from '../storage/RoomRepository.ts';
+
+/** Сохранение комнат на диск (connection, З3). Не ждёт записи; ошибки — в лог. */
+export interface RoomStore {
+  save(room: SavedRoom): void;
+  remove(code: RoomCode): void;
+}
 
 /**
  * Рассылка view. Реализация (transport) знает про сокеты и комнаты Socket.IO; RoomService — нет.

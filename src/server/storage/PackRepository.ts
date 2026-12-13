@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { PackId, PackSummary } from '../../shared/protocol/index.ts';
@@ -44,11 +43,6 @@ export class PackRepository {
   init(): Promise<void> {
     this.ready ??= this.cleanup();
     return this.ready;
-  }
-
-  /** Генерирует `PackId`. */
-  newId(): string {
-    return randomUUID().replaceAll('-', '');
   }
 
   async save(id: string, input: SavePackInput): Promise<void> {

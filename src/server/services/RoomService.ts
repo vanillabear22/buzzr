@@ -19,7 +19,8 @@ import {
 } from '../../shared/game/index.ts';
 import { AppError, type RoomSummary, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
-import type { Broadcaster, HostPackUpload, PackLibrary, Scheduler } from './ports.ts';
+import type { SavedRoom } from '../storage/RoomRepository.ts';
+import type { Broadcaster, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player';
 
@@ -66,6 +67,8 @@ export interface RoomServiceDeps {
   /** Порт в ссылке входа (в dev — порт Vite). */
   publicPort: number;
   logger: RoomLogger;
+  /** Куда сохранять комнаты; без него комнаты живут только в памяти. */
+  store?: RoomStore;
 }
 
 interface Room {
@@ -93,10 +96,16 @@ interface Room {
   lastActiveAt: number;
   /** Ключ общего экрана: короткий, чтобы набрать на ТВ. */
   screenKey: string;
+  /** Открытые сокеты общих экранов. */
+  screenSockets: number;
+  /** Отсчёт до удаления комнаты без подключений. */
+  idleTimer: unknown;
 }
 
 /** Сколько ждать возврата пульта до паузы: обновление страницы (F5) паузы не вызывает. */
 const HOST_GRACE_MS = 3000;
+/** Комната без единого подключения столько времени удаляется. */
+export const ROOM_IDLE_MS = 30 * 60_000;
 /** 8 символов алфавита кода (~10¹² вариантов): угадать нельзя, набрать на ТВ можно. */
 const SCREEN_KEY_LENGTH = 8;
 
@@ -111,13 +120,38 @@ export class RoomService implements HostPackUpload {
 
   createRoom(): { code: RoomCode; hostToken: string } {
     const code = this.uniqueCode();
+    const room = this.newRoom(createLobby(code), this.deps.random.token(), null);
+    room.screenKey = this.randomCode(SCREEN_KEY_LENGTH);
+    this.rooms.set(code, room);
+    this.persist(room);
+    return { code, hostToken: room.hostToken };
+  }
+
+  /**
+   * Комнаты с диска после перезапуска: все отключены, игра на паузе с момента последней записи (как без ведущего).
+   * Возвращение — по тем же коду и токенам; без подключений комната удаляется через `ROOM_IDLE_MS`.
+   */
+  restore(saved: readonly SavedRoom[]): void {
+    for (const item of saved) {
+      const players = item.state.players.map((player) => ({ ...player, connected: false }));
+      const paused = reduce({ ...item.state, players }, { type: 'setHostConnected', at: item.savedAt, connected: false });
+      if (!paused.ok) continue;
+      const room = this.newRoom(paused.state, item.hostToken, item.selected);
+      room.playerTokens = new Map(item.playerTokens);
+      room.screenKey = item.screenKey;
+      this.rooms.set(room.state.code, room);
+      this.watchIdle(room);
+    }
+  }
+
+  private newRoom(state: State, hostToken: string, selected: string | null): Room {
     const addresses = this.deps.addresses();
-    const room: Room = {
-      state: createLobby(code),
-      hostToken: this.deps.random.token(),
+    return {
+      state,
+      hostToken,
       playerTokens: new Map(),
       addresses,
-      selected: addresses[0]?.address ?? 'localhost',
+      selected: addresses.some((item) => item.address === selected) && selected ? selected : addresses[0]?.address ?? 'localhost',
       connections: new Map(),
       importingPack: false,
       deadlineTimer: null,
@@ -127,10 +161,10 @@ export class RoomService implements HostPackUpload {
       hostGoneTimer: null,
       claims: [],
       lastActiveAt: this.deps.now(),
-      screenKey: this.randomCode(SCREEN_KEY_LENGTH),
+      screenKey: '',
+      screenSockets: 0,
+      idleTimer: null,
     };
-    this.rooms.set(code, room);
-    return { code, hostToken: room.hostToken };
   }
 
   /** Активные комнаты, свежие первыми. */
@@ -152,6 +186,7 @@ export class RoomService implements HostPackUpload {
   takeOver(code: RoomCode): { code: RoomCode; hostToken: string } {
     const room = this.requireRoom(code);
     room.hostToken = this.deps.random.token();
+    this.persist(room);
     return { code, hostToken: room.hostToken };
   }
 
@@ -175,7 +210,10 @@ export class RoomService implements HostPackUpload {
   }
 
   joinScreen(code: RoomCode, key: string): void {
-    if (!safeEqual(this.requireRoom(code).screenKey, key)) throw new AppError('screen_key_invalid');
+    const room = this.requireRoom(code);
+    if (!safeEqual(room.screenKey, key)) throw new AppError('screen_key_invalid');
+    room.screenSockets += 1;
+    this.watchIdle(room);
   }
 
   hostMediaCommand(code: RoomCode, command: MediaCommand): void {
@@ -203,6 +241,7 @@ export class RoomService implements HostPackUpload {
     const token = this.deps.random.token();
     room.playerTokens.set(token, playerId);
     room.connections.set(playerId, 1);
+    this.watchIdle(room);
     this.publish(room);
     return { playerId, token };
   }
@@ -263,6 +302,7 @@ export class RoomService implements HostPackUpload {
       const token = this.deps.random.token();
       room.playerTokens.set(token, claim.playerId);
       result = { playerId: claim.playerId, token };
+      this.persist(room);
     }
     this.sendHostView(room);
     this.deps.broadcaster.sendClaimResult(code, claimId, result);
@@ -389,6 +429,7 @@ export class RoomService implements HostPackUpload {
       throw new AppError('address_not_found');
     }
     room.selected = address;
+    this.persist(room);
     const addresses = this.hostAddresses(code);
     this.deps.broadcaster.sendAddressesToHost(code, addresses);
     this.deps.broadcaster.sendJoinUrlToScreens(code, addresses.joinUrl);
@@ -417,6 +458,7 @@ export class RoomService implements HostPackUpload {
     const room = this.requireRoom(code);
     room.lastActiveAt = this.deps.now();
     room.hostSockets += 1;
+    this.watchIdle(room);
     if (room.hostGoneTimer !== null) {
       this.deps.scheduler.clearTimeout(room.hostGoneTimer);
       room.hostGoneTimer = null;
@@ -434,6 +476,18 @@ export class RoomService implements HostPackUpload {
     const room = this.rooms.get(who.code);
     if (!room) return;
     room.lastActiveAt = this.deps.now();
+    try {
+      this.closeSocket(room, who);
+    } finally {
+      this.watchIdle(room);
+    }
+  }
+
+  private closeSocket(room: Room, who: Participant): void {
+    if (who.role === 'screen') {
+      room.screenSockets = Math.max(0, room.screenSockets - 1);
+      return;
+    }
     if (who.role === 'host') {
       room.hostSockets = Math.max(0, room.hostSockets - 1);
       if (room.hostSockets > 0) return;
@@ -515,12 +569,48 @@ export class RoomService implements HostPackUpload {
   private addConnection(room: Room, id: string): void {
     const count = room.connections.get(id) ?? 0;
     room.connections.set(id, count + 1);
+    this.watchIdle(room);
     if (count === 0) {
       this.run(room, { type: 'setConnected', at: this.deps.now(), id, connected: true });
       // игрок вернулся сам: запрос на его место больше не нужен
       this.dropClaims(room, id);
       this.publish(room);
     }
+  }
+
+  /** Без единого подключения запускается отсчёт до удаления комнаты; любое подключение его снимает. */
+  private watchIdle(room: Room): void {
+    let open = room.hostSockets + room.screenSockets;
+    for (const count of room.connections.values()) open += count;
+    if (open > 0) {
+      if (room.idleTimer !== null) this.deps.scheduler.clearTimeout(room.idleTimer);
+      room.idleTimer = null;
+    } else if (room.idleTimer === null) {
+      room.idleTimer = this.deps.scheduler.setTimeout(() => void this.deleteRoom(room), ROOM_IDLE_MS);
+    }
+  }
+
+  /** Брошенная комната: таймеры, токены, файл и ставший ненужным пакет уходят вместе с ней. */
+  private async deleteRoom(room: Room): Promise<void> {
+    const { code } = room.state;
+    if (this.rooms.get(code) !== room) return;
+    for (const timer of [room.deadlineTimer, room.penaltyTimer, room.hostGoneTimer, room.idleTimer]) {
+      if (timer !== null) this.deps.scheduler.clearTimeout(timer);
+    }
+    this.rooms.delete(code);
+    this.deps.store?.remove(code);
+    if (room.state.pack) await this.removeUnusedPack(room.state.pack.id);
+  }
+
+  private persist(room: Room): void {
+    this.deps.store?.save({
+      state: room.state,
+      hostToken: room.hostToken,
+      playerTokens: [...room.playerTokens],
+      selected: room.selected,
+      screenKey: room.screenKey,
+      savedAt: this.deps.now(),
+    });
   }
 
   private revokeTokens(room: Room, playerId: string): void {
@@ -563,6 +653,7 @@ export class RoomService implements HostPackUpload {
   private broadcast(room: Room): void {
     const { state } = room;
     room.lastActiveAt = this.deps.now();
+    this.persist(room);
     const { broadcaster } = this.deps;
     const now = this.deps.now();
     broadcaster.sendToHost(state.code, toHostView(state, now, room.claims));

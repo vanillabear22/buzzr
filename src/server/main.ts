@@ -6,7 +6,7 @@ import { PackService } from './services/PackService.ts';
 import { cryptoRandom, realScheduler, RoomService } from './services/RoomService.ts';
 import { PackRepository } from './storage/PackRepository.ts';
 import { PackHistoryRepository } from './storage/PackHistoryRepository.ts';
-import { createSessionDirectory } from './storage/session-directory.ts';
+import { RoomRepository } from './storage/RoomRepository.ts';
 import { SocketBroadcaster } from './transport/broadcaster.ts';
 import { registerHttp } from './transport/http.ts';
 import { registerSocket } from './transport/socket.ts';
@@ -22,9 +22,15 @@ const allowRemoteHost = process.env['BUZZR_ALLOW_REMOTE_HOST'] === '1';
 
 const app = Fastify({ logger: true });
 
-const sessionDirectory = await createSessionDirectory(dataDir);
-const packs = new PackService(new PackRepository(join(sessionDirectory.path, 'packs')), new PackHistoryRepository(join(dataDir, 'history'), app.log));
-await packs.init();
+const packs = new PackService(new PackRepository(join(dataDir, 'packs')), new PackHistoryRepository(join(dataDir, 'history'), app.log));
+// комнаты прошлого запуска: без своего пакета не восстанавливаются; пакеты без комнат удаляются
+const roomStore = new RoomRepository(join(dataDir, 'rooms'), app.log);
+const restorable = [];
+for (const room of await roomStore.loadAll()) {
+  if (room.state.pack && !(await packs.get(room.state.pack.id))) await roomStore.quarantine(room.state.code);
+  else restorable.push(room);
+}
+await packs.init(new Set(restorable.flatMap((room) => (room.state.pack ? [room.state.pack.id] : []))));
 
 const broadcaster = new SocketBroadcaster();
 const rooms = new RoomService({
@@ -36,13 +42,15 @@ const rooms = new RoomService({
   addresses: listAddresses,
   publicPort,
   logger: app.log,
+  store: roomStore,
 });
+rooms.restore(restorable);
 
 const io = registerSocket(app.server, { rooms, logger: app.log, broadcaster, allowRemoteHost });
 app.addHook('preClose', () => {
   io.local.disconnectSockets(true);
 });
-app.addHook('onClose', async () => sessionDirectory.close());
+app.addHook('onClose', async () => roomStore.flush());
 
 await registerHttp(app, { packs, hostPacks: rooms, clientDir }, { allowRemoteHost });
 await app.listen({ host: '0.0.0.0', port });

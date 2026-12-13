@@ -20,6 +20,9 @@ const summaryOf = (id: string): PackSummary => ({
   warnings: 0,
 });
 
+let n = 0;
+const newId = () => `p${++n}`;
+
 let dir: string;
 let repo: PackRepository;
 
@@ -29,7 +32,7 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
-async function saveSample(id = repo.newId()): Promise<string> {
+async function saveSample(id = newId()): Promise<string> {
   await repo.save(id, {
     pack: { name: 'П' },
     summary: summaryOf(id),
@@ -46,7 +49,7 @@ async function saveSample(id = repo.newId()): Promise<string> {
 describe('PackRepository', () => {
   it('скрывает незавершённый импорт и очищает его после перезапуска', async () => {
     const saved = await saveSample();
-    const id = repo.newId();
+    const id = newId();
     const partial = join(repo.root, id);
     await mkdir(partial);
     await writeFile(join(partial, 'summary.pending'), JSON.stringify(summaryOf(id)));
@@ -55,10 +58,6 @@ describe('PackRepository', () => {
     expect(await repo.resolveMedia(id, 'Images/a.png')).toBeNull();
     await new PackRepository(repo.root).init();
     expect(await readdir(repo.root)).toEqual([saved]);
-  });
-
-  it('newId подходит под PackId', () => {
-    expect(repo.newId()).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
   });
 
   it('хранит медиа под сгенерированными именами; регистр-близнецы не сливаются', async () => {

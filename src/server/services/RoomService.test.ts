@@ -3,7 +3,8 @@ import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type Roo
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
-import { RoomService, type RoomRandom } from './RoomService.ts';
+import type { SavedRoom } from '../storage/RoomRepository.ts';
+import { ROOM_IDLE_MS, RoomService, type RoomRandom, type RoomServiceDeps } from './RoomService.ts';
 
 class FakeBroadcaster implements Broadcaster {
   host: HostView[] = [];
@@ -104,8 +105,9 @@ function setup() {
   let n = 0;
   const random: RoomRandom = { int: (max) => (n++ * 7) % max, token: () => `tok${n++}`, fraction: () => 0 };
   const logger = { error: vi.fn() };
-  const build = () =>
+  const build = (extra: Partial<RoomServiceDeps> = {}) =>
     new RoomService({
+      ...extra,
       broadcaster,
       packs,
       now: clock.now,
@@ -288,6 +290,51 @@ describe('RoomService', () => {
     const { code } = rooms.createRoom();
     const { playerId, token } = rooms.joinPlayer(code, 'Аня');
     expect(rooms.playerToken(code, playerId)).toBe(token);
+  });
+
+  it('сохранённая комната восстанавливается на паузе: все отключены, вход по прежним токенам', async () => {
+    const saved: SavedRoom[] = [];
+    const env = setup();
+    const store = { save: (room: SavedRoom) => void saved.push(room), remove: vi.fn() };
+    const rooms = env.build({ store });
+    const { code, hostToken } = rooms.createRoom();
+    rooms.hostEntered(code);
+    const { playerId, token } = rooms.joinPlayer(code, 'Аня');
+    await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 7 } });
+    const last = saved.at(-1);
+    if (!last) throw new Error('not saved');
+
+    const restarted = env.build();
+    restarted.restore([JSON.parse(JSON.stringify(last)) as SavedRoom]);
+    const view = restarted.hostView(code);
+    expect(view.hostConnected).toBe(false);
+    expect(view.players).toMatchObject([{ id: playerId, connected: false }]);
+    expect(view.settings.buzzSec).toBe(7);
+    expect(restarted.resumePlayer(code, token)).toEqual({ playerId });
+    expect(() => restarted.resumeHost(code, hostToken)).not.toThrow();
+    restarted.hostEntered(code);
+    expect(restarted.hostView(code).hostConnected).toBe(true);
+  });
+
+  it('комната без подключений 30 минут удаляется вместе с файлом и пакетом; подключение обнуляет отсчёт', async () => {
+    const env = setup();
+    const store = { save: vi.fn(), remove: vi.fn() };
+    const rooms = env.build({ store });
+    const { code, hostToken } = rooms.createRoom();
+    rooms.hostEntered(code);
+    await rooms.replacePack(hostToken, Uint8Array.of(1));
+    rooms.disconnect({ code, role: 'host' });
+    env.clock.advance(ROOM_IDLE_MS - 1000);
+    rooms.hostEntered(code);
+    rooms.disconnect({ code, role: 'host' });
+    env.clock.advance(ROOM_IDLE_MS - 1000);
+    expect(() => rooms.hostView(code)).not.toThrow();
+    env.clock.advance(1000);
+    await Promise.resolve();
+    expect(() => rooms.hostView(code)).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    expect(store.remove).toHaveBeenCalledWith(code);
+    expect(env.packs.removed).toContain('p1');
+    expect(rooms.isHostToken(hostToken)).toBe(false);
   });
 
   it('новый сервер начинает без комнат предыдущего запуска', () => {

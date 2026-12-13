@@ -1,12 +1,13 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PackSummary } from '../../shared/protocol/index.ts';
 import { SiqImportError } from '../../shared/siq/index.ts';
 import { buildSiq } from '../../shared/siq/testing/buildSiq.ts';
 import { PackRepository } from '../storage/PackRepository.ts';
-import { PackService } from './PackService.ts';
+import { importInWorker, PackService } from './PackService.ts';
 
 const NS = 'https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd';
 const xml = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
@@ -32,6 +33,24 @@ describe('PackService', () => {
     expect(summary).toMatchObject({ name: 'Тест', rounds: 1, questions: 1, mediaCount: 1, warnings: 0, sourceVersion: 5 });
     expect(summary.sizeBytes).toBeGreaterThan(IMAGE.byteLength);
     expect(report.stats.media).toBe(1);
+  });
+
+  it('id — sha256 файла; тот же файл второй раз не разбирается', async () => {
+    const parse = vi.fn(importInWorker);
+    const counted = new PackService(new PackRepository(join(dir, 'packs')), undefined, parse);
+    const bytes = siq();
+    const first = await counted.importSiq(bytes);
+    expect(first.summary.id).toBe(createHash('sha256').update(bytes).digest('hex'));
+    expect(await counted.importSiq(bytes)).toEqual(first);
+    expect(parse).toHaveBeenCalledOnce();
+  });
+
+  it('init при старте удаляет пакеты, которые не нужны восстановленным комнатам', async () => {
+    const kept = await service.importSiq(siq('Нужный'));
+    const dropped = await service.importSiq(siq('Лишний'));
+    await service.init(new Set([kept.summary.id]));
+    expect(await service.get(kept.summary.id)).not.toBeNull();
+    expect(await service.get(dropped.summary.id)).toBeNull();
   });
 
   it('SiqImportError пробрасывается, на диске ничего не остаётся', async () => {
