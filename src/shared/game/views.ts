@@ -95,7 +95,7 @@ const AuctionView = z.object({
 type AuctionView = z.infer<typeof AuctionView>;
 
 /** Подсказки игроку, чьё действие сейчас нужно в вопросе. */
-export const PlayerControls = z.discriminatedUnion('kind', [
+const PlayerControls = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('none') }),
   z.object({ kind: z.literal('giveSecret'), targets: z.array(ParticipantId) }),
   z.object({ kind: z.literal('choosePrice'), range: PriceRange }),
@@ -107,7 +107,7 @@ export const PlayerControls = z.discriminatedUnion('kind', [
     canAllIn: z.boolean(),
   }),
 ]);
-export type PlayerControls = z.infer<typeof PlayerControls>;
+type PlayerControls = z.infer<typeof PlayerControls>;
 
 const FinalStepKind = z.enum(['remove', 'stake', 'answer', 'judge', 'reveal']);
 export type FinalStepKind = z.infer<typeof FinalStepKind>;

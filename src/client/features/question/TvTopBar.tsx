@@ -11,6 +11,8 @@ interface TvTopBarProps {
   kicker: string;
   theme: string;
   price: number | null;
+  /** Особый вопрос вместо цены: «Кот в мешке», «Аукцион · номинал 400». */
+  badge?: React.ReactNode;
   /** Кнопки закрыты (чтение): замок справа. */
   lock?: boolean;
   timer?: TimerView | null;
@@ -22,7 +24,7 @@ interface TvTopBarProps {
 }
 
 /** Верх общего экрана (TvTopBar): раунд · тема · цена, очередь нажатий, замок или таймер. */
-export function TvTopBar({ kicker, theme, price, lock = false, timer = null, timerColor, queue = [], players }: TvTopBarProps) {
+export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = null, timerColor, queue = [], players }: TvTopBarProps) {
   const countdown = useCountdown(timer);
   return (
     <header className="relative flex h-[30px] shrink-0 items-center gap-3 lg:h-12 lg:gap-5">
@@ -30,6 +32,7 @@ export function TvTopBar({ kicker, theme, price, lock = false, timer = null, tim
       <span aria-hidden="true" className="text-haze">·</span>
       <h1 className="min-w-0 truncate text-base text-haze lg:text-[28px]">{theme}</h1>
       {price !== null && <span className="font-title text-base font-bold lg:text-[28px]">{price}</span>}
+      {badge && <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-semibold lg:px-5 lg:py-1.5 lg:text-2xl">{badge}</span>}
       {queue.length > 0 && (
         <ul aria-label={m.game_queue_aria()} className="ml-4 flex items-center gap-2 lg:gap-3">
           {queue.map((buzz, index) => {

@@ -110,19 +110,23 @@ export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
   const { answers, items, media, answererColor } = props;
   const countdown = useCountdown(props.timer);
+  // Вопрос — одно видео: кадр на всю карточку, без полей (макет TV-Video).
+  const layout = layoutContent(items);
+  const bleed = !answers && !props.cover && layout.texts.length === 0 && layout.replics.length === 0
+    && layout.visuals.length === 1 && layout.visuals[0]?.kind === 'video';
   return (
     <motion.section
       layoutId={reduced ? undefined : props.layoutId}
       transition={{ duration: 0.3 }}
       style={answererColor ? { outline: `6px solid ${answererColor}` } : undefined}
-      className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[32px] bg-stage"
+      className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[32px]', bleed ? 'bg-[#0D0B18]' : 'bg-stage')}
     >
       {countdown && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-2.5 bg-muted">
           <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 lg:px-20 lg:py-16 [@media(max-height:600px)]:p-4">
+      <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', !bleed && 'p-6 lg:px-20 lg:py-16 [@media(max-height:600px)]:p-4')}>
         {props.cover ? (
           props.cover
         ) : answers ? (

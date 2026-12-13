@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { awaitRevealText } from '@/features/question/await-reveal';
 import { PhoneHeader } from './PhoneHeader.tsx';
+import { PhoneSpecial } from './PhoneSpecial.tsx';
 import { StageActions } from './StageActions.tsx';
 
 type Phase<K extends PlayerPhaseView['kind']> = Extract<PlayerPhaseView, { kind: K }>;
@@ -144,6 +145,16 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
     />
   );
 
+  const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
+  if (special || soloScreen) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {header}
+        <PhoneSpecial phase={phase} view={view} />
+      </div>
+    );
+  }
+
   if (step === 'awaitReveal') {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
@@ -180,8 +191,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
             <p key={index} className={cn('leading-[1.3] font-medium wrap-anywhere', revealed ? 'text-xl' : 'text-[26px]')}>{text}</p>
           ))}
         </section>
-        {special && <StageActions phase={phase} players={players} />}
-        {phase.solo && !special && !revealed && (
+        {phase.solo && !revealed && (
           <p className="text-center text-4xl font-black" role="status">
             {phase.solo.playerId === me.id ? m.play_answer_now() : m.play_answering({ name: nameOf(phase.solo.playerId) })}
           </p>
@@ -192,17 +202,17 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           <span className={cn('flex size-11 items-center justify-center rounded-full bg-current/16', playerText(me.color))}>
             <Check
               role="img"
-              aria-label={phase.questionType === 'secretNoQuestion' ? m.play_secret_no_question() : m.play_correct_answer()}
+              aria-label={m.play_correct_answer()}
               strokeWidth={3}
               className="size-6"
             />
           </span>
           <p className="font-title text-4xl leading-[1.15] font-bold wrap-anywhere text-paper">
-            {phase.questionType === 'secretNoQuestion' && phase.solo ? `${nameOf(phase.solo.playerId)} +${phase.solo.win}` : phase.answers?.join(', ')}
+            {phase.answers?.join(', ')}
           </p>
         </section>
       ) : (
-        !special && !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} />
+        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} />
       )}
     </>
   );

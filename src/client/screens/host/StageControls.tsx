@@ -2,8 +2,6 @@ import type { HostView } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { FinalStatus } from '@/features/bids/FinalStatus';
 import { RemoveThemeButtons } from '@/features/bids/FinalControls';
-import { SpecialControls } from '@/features/bids/SpecialControls';
-import { specialStatus } from '@/features/bids/status';
 import { m } from '@/i18n';
 import { formatScore } from '@/lib/format';
 import { AnswerBlock } from '@/features/host/AnswerBlock';
@@ -16,25 +14,20 @@ import { PlayerName } from '@/ui/player-dot';
 
 export function renderStageControls(view: HostView, run: (intent: HostIntent) => Promise<boolean>, busy: boolean) {
   const { phase, players } = view;
-  if (phase.kind === 'question' && phase.controls.kind !== 'none') return <section className="grid gap-3">
-    <h3>{specialStatus(phase, players)}</h3>
-    <SpecialControls controls={phase.controls} players={players} busy={busy} send={intent => void run(intent)} />
-  </section>;
   if (phase.kind !== 'final') return null;
   const next = finalNextState(phase);
   const judgeId = phase.step.kind === 'judge' ? firstUnjudged(phase.entries) : null;
-  const answerOnScreen = phase.step.kind === 'reveal' && phase.answerContent.some(item => item.kind !== 'html');
   return <section className="grid gap-4 rounded-lg border p-4">
     <FinalStatus phase={phase} players={players} host />
     {phase.timer && <StepTimer timer={phase.timer} label={m.host_timer_turn()} />}
     {phase.step.kind === 'remove' && <RemoveThemeButtons themes={phase.themes} busy={busy} size="host"
       onRemove={themeIndex => void run({ type: 'removeTheme', themeIndex })} />}
     {phase.content.length > 0 && (
-      <ContentList items={phase.content} packId={view.pack?.id} mediaContext={answerOnScreen ? null : view.mediaContext} />
+      <ContentList items={phase.content} packId={view.pack?.id} />
     )}
     {phase.themeName && <AnswerBlock answers={phase.answers} comment={phase.comment}>
       {phase.answerContent.length > 0 && (
-        <ContentList items={phase.answerContent} packId={view.pack?.id} mediaContext={answerOnScreen ? view.mediaContext : null} />
+        <ContentList items={phase.answerContent} packId={view.pack?.id} />
       )}
     </AnswerBlock>}
     {phase.entries.length > 0 && <ul aria-label={m.host_stage_answers_label()} className="grid gap-2">{phase.entries.map(entry => {

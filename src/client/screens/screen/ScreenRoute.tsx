@@ -1,5 +1,5 @@
 import { m } from '@/i18n';
-import { Volume2 } from 'lucide-react';
+import { VolumeX } from 'lucide-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
@@ -56,9 +56,9 @@ function SoundButton({ onEnable }: { onEnable: () => void }) {
       type="button"
       autoFocus
       onClick={onEnable}
-      className="fixed top-6 right-8 z-40 flex h-14 items-center gap-2 rounded-full bg-muted px-6 text-xl font-medium text-paper focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary lg:top-12 lg:right-16"
+      className="fixed top-6 right-8 z-40 flex h-12 items-center gap-2.5 rounded-full bg-primary px-5 text-[17px] font-semibold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper lg:top-12 lg:right-16"
     >
-      <Volume2 className="size-5" aria-hidden="true" />
+      <VolumeX className="size-5" aria-hidden="true" />
       {m.game_sound_enable()}
     </button>
   );

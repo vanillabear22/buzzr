@@ -8,7 +8,7 @@ import { Content, QuestionStage } from '@/features/question/QuestionStage';
 import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
-import { specialStatus } from '@/features/bids/status';
+import { SpecialStage } from '@/features/bids/SpecialStage';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { Timer } from '@/features/timer/Timer';
@@ -30,7 +30,12 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const answering = question ? view.players.find((p) => p.id === question.answeringId) : undefined;
   const answererColor = answering && question?.step.kind === 'answering' ? playerHex(answering.color) : undefined;
   const lastResult = question?.results.at(-1);
-  const special = question ? specialStatus(question, view.players) : '';
+  const step = question?.step.kind;
+  const auction = step === 'stake';
+  const cat = step === 'secretGive' || step === 'secretPrice';
+  const special = question && (auction || cat || (question.questionType === 'secretNoQuestion' && question.solo))
+    ? <SpecialStage phase={question} players={view.players} />
+    : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -79,7 +84,10 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                 <TvTopBar
                   kicker={m.common_round_number({ number: question.round.index + 1 })}
                   theme={question.themeName}
-                  price={question.price}
+                  price={auction || cat ? null : question.price}
+                  badge={auction
+                    ? <>{m.game_auction_badge()} <span className="font-mono">{question.price}</span></>
+                    : cat ? m.game_cat_badge() : null}
                   lock={question.step.kind === 'reading'}
                   timer={question.timer}
                   timerColor={answererColor}
@@ -95,16 +103,15 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   timer={question.step.kind === 'open' || question.step.kind === 'answering' ? question.timer : null}
                   answererColor={answererColor}
                   cover={
-                    question.step.kind === 'awaitReveal' ? (
+                    special ?? (question.step.kind === 'awaitReveal' ? (
                       <AwaitRevealStatus
                         reason={question.step.reason}
                         answerer={view.players.find((p) => p.id === lastResult?.playerId)}
                         delta={lastResult?.delta ?? 0}
                       />
-                    ) : null
+                    ) : null)
                   }
                 >
-                  {special && <p className="shrink-0 pt-4 text-center text-2xl lg:text-4xl">{special}</p>}
                   {question.solo && question.step.kind === 'answering' && (
                     <p role="status" className="shrink-0 pt-4 text-center text-xl font-semibold lg:text-3xl">
                       {m.screen_answering({ name: answering?.name ?? '', win: question.solo.win })}

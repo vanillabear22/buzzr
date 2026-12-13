@@ -5,8 +5,6 @@ import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { FinalStatus } from '@/features/bids/FinalStatus';
 import { RemoveThemeButtons, StakeField } from '@/features/bids/FinalControls';
 import { FinalThemes } from '@/features/bids/FinalThemes';
-import { SpecialControls } from '@/features/bids/SpecialControls';
-import { specialStatus } from '@/features/bids/status';
 import { formatScore } from '@/lib/format';
 import { TimerBar } from '@/features/buzzer/TimerBar';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
@@ -16,18 +14,15 @@ import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 
 export function StageActions({ phase, players }: {
-  phase: Extract<PlayerPhaseView, { kind: 'question' | 'final' }>; players: PlayerPublic[];
+  phase: Extract<PlayerPhaseView, { kind: 'final' }>; players: PlayerPublic[];
 }) {
   const { run, busy, error } = useAsyncAction();
-  const [answer, setAnswer] = useState(phase.kind === 'final' ? phase.me.answer ?? '' : '');
+  const [answer, setAnswer] = useState(phase.me.answer ?? '');
   const countdown = useCountdown(phase.timer);
   const send = (intent: PlayerIntent) => run(() => call('player:action', intent));
   return <div className="grid content-start gap-4 overflow-auto">
     {error && <p role="alert">{error}</p>}
-    {phase.kind === 'question' ? <>
-      <p role="status">{specialStatus(phase, players)}</p>
-      <SpecialControls controls={phase.controls} players={players} busy={busy} send={intent => void send(intent)} />
-    </> : <>
+    <>
       {!phase.me.participant && <p role="status" className="rounded-xl bg-stage p-4 text-lg font-semibold">
         {m.play_not_in_final()}</p>}
       <FinalStatus phase={phase} players={players} skipRemover={phase.myTurn} />
@@ -50,6 +45,6 @@ export function StageActions({ phase, players }: {
         <label className="grid gap-2 text-lg font-semibold">{m.play_your_answer()}<Input className="h-14 border-2 border-paper/60 bg-stage text-lg md:text-lg" value={answer} maxLength={FINAL_ANSWER_MAX_LENGTH} onChange={event => setAnswer(event.target.value)} /></label>
         <Button size="lg" className="h-14 text-lg" disabled={busy}>{m.play_send_answer()}</Button></form>}
       {phase.me.answer !== null && <p>{m.play_accepted_answer({ answer: phase.me.answer || m.play_no_answer() })}</p>}
-    </>}
+    </>
   </div>;
 }

@@ -86,5 +86,18 @@
       }
     }
   ],
-  "play_final_score": "Итоговый счёт"
+  "play_final_score": "Итоговый счёт",
+  "play_type_stake": "Аукцион",
+  "play_type_no_risk": "Без риска",
+  "play_cat_not_self": "Себе отдать нельзя",
+  "play_cat_yours": "Вам кот · тема",
+  "play_auction_my_turn": "Аукцион · номинал {price} · ваш ход",
+  "play_auction_bid_now": "Ставка сейчас",
+  "play_auction_first": "Вы начинаете торги",
+  "play_auction_range": "от {min} до {max}",
+  "play_auction_nominal": "Аукцион · номинал {price}",
+  "play_answering_turn": "Ходит {name}",
+  "play_auction_bid": "ставка",
+  "play_at_stake": "на кону",
+  "play_solo_hint": "Вопрос на экране. Отвечайте ведущему вслух"
 }

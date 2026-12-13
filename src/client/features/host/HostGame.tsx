@@ -7,11 +7,15 @@ import { ActionBar } from './ActionBar.tsx';
 import { FinishedPanel } from './FinishedPanel.tsx';
 import { HostBoard } from './HostBoard.tsx';
 import { HostJournal } from './HostJournal.tsx';
+import { HostSpecial } from './HostSpecial.tsx';
 import { HostTopBar } from './HostTopBar.tsx';
 import { QuestionCard } from './QuestionCard.tsx';
 import { ScorePanel } from './ScorePanel.tsx';
+import { activeClips } from './screen-clips.ts';
+import { ScreenMediaPanel } from './ScreenMediaControls.tsx';
 import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
+import { useScreenMedia } from './use-screen-media.ts';
 
 const NO_DELTAS: ReadonlyMap<string, number> = new Map();
 
@@ -32,7 +36,13 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
   const busy = pending || !online;
   useHostHotkeys(view, run);
   const { phase } = view;
+  const clips = activeClips(phase);
+  const special = phase.kind === 'question' && ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind);
+  const screenMedia = useScreenMedia(clips.length > 0 ? view.mediaContext : null);
   if (phase.kind === 'lobby') return null;
+
+  // Клип, который сейчас играет на экране: панель шага говорит «Видео идёт на экране».
+  const playingClip = clips.find((clip) => screenMedia.statusOf(clip.index)?.state === 'playing');
 
   const chooserId = phase.kind === 'finished' ? null : phase.chooserId;
   const answeringId = phase.kind === 'question' ? phase.answeringId : null;
@@ -80,14 +90,17 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
               onPick={(themeIndex, questionIndex) => void run({ type: 'pick', themeIndex, questionIndex })}
             />
           )}
-          {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
+          {phase.kind === 'question' && (special
+            ? <HostSpecial view={view} phase={phase} busy={busy} run={run} />
+            : <QuestionCard view={view} phase={phase} />)}
+          <ScreenMediaPanel media={screenMedia} clips={clips} />
           {phase.kind === 'finished' && (
             <>
               <FinishedPanel players={view.players} stats={phase.stats} />
               <span className="flex-1" />
             </>
           )}
-          <ActionBar view={view} busy={busy} offline={!online} run={run} />
+          {!special && <ActionBar view={view} busy={busy} offline={!online} run={run} playing={playingClip?.kind} />}
           {renderControls(view, run, busy)}
           {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} />}
         </div>

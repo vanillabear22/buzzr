@@ -16,8 +16,6 @@ const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-n
 
 /** Вопрос для ведущего (HostQuestionCard): тема, цена, тип, контент и ответ, который видит только он. */
 export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionPhase }) {
-  const answerOnScreen = phase.step.kind === 'reveal' && phase.questionType !== 'secretNoQuestion';
-
   return (
     <article className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto rounded-xl bg-stage p-7">
       <header className="flex flex-wrap items-center gap-2.5">
@@ -28,11 +26,11 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
         <span className="text-xs text-haze">{m.host_card_counter(counter(phase.board))}</span>
       </header>
       <section aria-label={m.host_question_section()} className="flex-1">
-        <ContentList items={phase.content} packId={view.pack?.id} mediaContext={answerOnScreen ? null : view.mediaContext} />
+        <ContentList items={phase.content} packId={view.pack?.id} />
       </section>
       <AnswerBlock answers={phase.answers} wrongAnswers={phase.wrongAnswers} comment={phase.comment} sources={phase.sources}>
         {phase.answerContent.length > 0 && (
-          <ContentList items={phase.answerContent} packId={view.pack?.id} mediaContext={answerOnScreen ? view.mediaContext : null} />
+          <ContentList items={phase.answerContent} packId={view.pack?.id} />
         )}
       </AnswerBlock>
     </article>

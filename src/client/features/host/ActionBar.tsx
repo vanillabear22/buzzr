@@ -2,7 +2,7 @@ import { Clock, Users } from 'lucide-react';
 import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
-import { formatDelta } from '@/lib/format';
+import { formatDelta, formatScore } from '@/lib/format';
 import { playerBg, playerHex } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
@@ -64,6 +64,7 @@ function IconBadge({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-haze [&_svg]:size-[22px]">{children}</span>;
 }
 
+const signedStake = (value: number) => <span className="font-mono">{formatScore(value)}</span>;
 const signed = (delta: number) => <span className="font-mono">{formatDelta(delta)}</span>;
 
 interface ActionBarProps {
@@ -72,10 +73,12 @@ interface ActionBarProps {
   /** Нет связи с сервером: показываем причину, почему кнопки неактивны. */
   offline?: boolean;
   run: Run;
+  /** Что сейчас играет на общем экране (макет Host-Game-Media). */
+  playing?: 'audio' | 'video' | undefined;
 }
 
 /** Панель шага под карточкой (макет Host-Game-*): что сейчас происходит и главное действие. */
-export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) {
+export function ActionBar({ view, busy, offline = false, run, playing }: ActionBarProps) {
   const { phase, players } = view;
   const shared = { run, busy };
   const byId = (id: string | null | undefined): PlayerPublic | undefined => players.find((player) => player.id === id);
@@ -114,8 +117,10 @@ export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) 
       content = (
         <>
           <Status
-            title={auto ? m.host_panel_auto_title() : m.host_panel_reading_title()}
-            hint={auto ? m.host_panel_auto_hint() : m.host_panel_reading_hint()}
+            title={playing === 'video' ? m.host_panel_media_video_title()
+              : playing === 'audio' ? m.host_panel_media_audio_title()
+              : auto ? m.host_panel_auto_title() : m.host_panel_reading_title()}
+            hint={auto ? m.host_panel_auto_hint() : playing ? m.host_panel_media_hint() : m.host_panel_reading_hint()}
           />
           <span className="flex-1" />
           {reveal('quiet')}
@@ -135,12 +140,19 @@ export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) 
       );
     } else if (step === 'answering') {
       const player = byId(phase.answeringId);
+      const nominal = phase.board.themes[phase.themeIndex]?.cells.find((cell) => cell.questionIndex === phase.questionIndex)?.price ?? phase.price;
       content = (
         <>
           <div role="status" className={cn('flex flex-col gap-0.5 rounded-[10px] px-4 py-2.5 text-ink', player ? playerBg(player.color) : 'bg-haze')}>
             <span className="text-xs font-medium">{m.host_panel_answering()}</span>
             <span className="font-title text-xl font-bold">{player?.name ?? m.common_player_fallback()}</span>
           </div>
+          {phase.solo && (
+            <Status
+              title={<>{m.host_panel_solo_stake()} {signedStake(phase.solo.win)}{nominal !== phase.solo.win && ` ${m.host_panel_solo_instead({ price: formatScore(nominal) })}`}</>}
+              hint={m.host_panel_solo_hint({ win: formatDelta(phase.solo.win), lose: formatDelta(-phase.solo.lose) })}
+            />
+          )}
           {phase.timer && (
             <div className="ml-6">
               <StepTimer timer={phase.timer} label={m.host_timer_answering()} color={player ? playerHex(player.color) : undefined} />
@@ -193,16 +205,8 @@ export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) 
           <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_action_to_board()}</IntentButton>
         </>
       );
-    } else {
-      // Особые шаги (кот, торги): управление ниже, в StageControls.
-      const title = step === 'stake' ? m.host_status_stake() : step === 'secretGive' ? m.host_status_secret_give() : m.host_status_secret_price();
-      content = (
-        <>
-          <Status title={title} />
-          {phase.timer && <div className="ml-6"><StepTimer timer={phase.timer} label={m.host_timer_stake()} /></div>}
-        </>
-      );
     }
+    // Особые шаги (кот, торги) — HostSpecial вместо этой панели.
   }
 
   if (!content) return null;

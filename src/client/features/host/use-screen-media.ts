@@ -10,7 +10,8 @@ const STATUS_TIMEOUT_MS = 5_000;
 export function useScreenMedia(context: string | null) {
   const online = useGameStore((state) => state.connected && state.hostReady);
   const [statuses, setStatuses] = useState<ReadonlyMap<number, MediaStatus>>(() => new Map());
-  const [played, setPlayed] = useState(false);
+  // Контекст, в котором клип уже играл: при смене вопроса флаг сбрасывается сам.
+  const [played, setPlayed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function useScreenMedia(context: string | null) {
       if (status.context !== context) return;
       const { index } = status;
       setStatuses(previous => new Map(previous).set(index, status));
-      if (status.state === 'playing') setPlayed(true);
+      if (status.state === 'playing') setPlayed(status.context);
       window.clearTimeout(expires.get(index));
       expires.set(index, window.setTimeout(() => {
         expires.delete(index);
@@ -35,14 +36,14 @@ export function useScreenMedia(context: string | null) {
           next.delete(index);
           return next;
         });
-        if (expires.size === 0) setPlayed(false);
+        if (expires.size === 0) setPlayed(null);
       }, STATUS_TIMEOUT_MS));
     }
 
     function onDisconnect() {
       clearTimers();
       setStatuses(new Map());
-      setPlayed(false);
+      setPlayed(null);
       setError(null);
     }
 
@@ -65,5 +66,10 @@ export function useScreenMedia(context: string | null) {
     }
   }
 
-  return { online, statuses, played, error, send };
+  // Статусы прошлого вопроса живут до таймаута: отдаём только текущие.
+  const statusOf = (index: number) => {
+    const status = statuses.get(index);
+    return status?.context === context ? status : undefined;
+  };
+  return { context, online, statusOf, played: played !== null && played === context, error, send };
 }
