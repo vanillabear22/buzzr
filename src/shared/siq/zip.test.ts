@@ -99,6 +99,20 @@ describe('openZip', () => {
     }
   });
 
+  it('заниженный в заголовках размер не обходит лимит: считаются реальные байты', () => {
+    const archive = zipSync({ 'content.xml': bytes('<a/>'), 'Images/a.jpg': [bytes('x'.repeat(100_000)), { level: 9 }] });
+    const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+    // заявленный размер 1 байт: в локальных заголовках (смещение 22) и в центральном каталоге (смещение 24)
+    for (let i = 0; i + 4 <= archive.length; i++) {
+      const signature = view.getUint32(i, true);
+      if (signature === 0x04034b50 && view.getUint32(i + 22, true) === 100_000) view.setUint32(i + 22, 1, true);
+      if (signature === 0x02014b50 && view.getUint32(i + 24, true) === 100_000) view.setUint32(i + 24, 1, true);
+    }
+    expect(() => openZip(archive, { maxUncompressedBytes: 50_000 })).toThrowError(
+      expect.objectContaining({ code: 'too_large' }),
+    );
+  });
+
   it('лимит не учитывает ненужные записи', () => {
     const archive = zipSync({
       'content.xml': bytes('<a/>'),

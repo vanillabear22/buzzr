@@ -110,6 +110,11 @@ export function importSiq(bytes: Uint8Array, options: OpenZipOptions = {}): SiqI
     throw new SiqImportError('invalid_package');
   }
   const pack = validated.data;
+  // финал не последним: раунды после него не сыграются, а первым — его пропустят
+  const finalIndex = pack.rounds.findIndex((round) => round.kind === 'final');
+  if (finalIndex !== -1 && finalIndex < pack.rounds.length - 1) {
+    warnings.push({ code: 'final_not_last', location: { round: pack.rounds[finalIndex]?.name ?? '' } });
+  }
 
   const media: MediaFile[] = [];
   for (const path of usedPaths(pack)) {

@@ -35,7 +35,11 @@ describe('кот в мешке', () => {
       expect(JSON.stringify(v)).not.toContain('Скрытый текст');
       if (type !== 'secretPublicPrice') expect(JSON.stringify(v)).not.toContain('Настоящая тема');
     }
-    expect(toHostView(s, 2).phase).toMatchObject({ controls: { kind: 'giveSecret', targets: ['p2', 'p3'] } });
+    expect(toHostView(s, 2).phase).toMatchObject({ controls: { kind: 'giveSecret', targets: ['p2', 'p3'] }, questionType: type });
+    // до передачи «без вопроса» выглядит обычным котом
+    const masked = type === 'secretNoQuestion' ? 'secret' : type;
+    expect(pub).toMatchObject({ questionType: masked });
+    expect(toPlayerView(s, 'p1', 2)?.phase).toMatchObject({ questionType: masked });
     reject(s, { type: 'giveSecret', by: 'p2', targetId: 'p3', at: 3 }, 'not_your_turn');
     reject(s, { type: 'giveSecret', targetId: 'p1', at: 3 }, 'invalid_target');
     s = run(s, { type: 'giveSecret', by: 'p1', targetId: 'p2', at: 3 });
@@ -52,7 +56,7 @@ describe('кот в мешке', () => {
         expect(JSON.stringify(v)).not.toContain('Скрытый текст');
         expect(v?.phase).toMatchObject({ answers: null });
       }
-      expect(toScreenView(s, 4).phase).toMatchObject({ content: [], answerContent: null });
+      expect(toScreenView(s, 4).phase).toMatchObject({ content: [], answerContent: null, questionType: type });
     } else {
       expect(s.phase).toMatchObject({ solo: { playerId: 'p2', win: 95, lose: 95 } });
       s = run(s, { type: 'judge', at: 5, correct: false });

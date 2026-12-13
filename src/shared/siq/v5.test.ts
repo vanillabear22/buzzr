@@ -308,7 +308,7 @@ describe('parseV5: правила', () => {
       `<round name="${type}" type="${type}"><themes><theme name="Т"><questions>${q(100, '<item>?</item>')}</questions></theme></themes></round>`;
     const { pack, report } = run(pkg(round('Final') + round('ThemeList') + round('STANDART')));
     expect(pack.rounds.map((r) => r.kind)).toEqual(['final', 'final', 'standard']);
-    expect(report.warnings).toEqual([]);
+    expect(report.warnings.map((w) => w.code)).toEqual(['final_not_last']);
   });
 
   it('вопрос без показываемого содержимого удаляется', () => {

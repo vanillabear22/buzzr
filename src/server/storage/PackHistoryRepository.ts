@@ -8,7 +8,10 @@ import { HistoryId, PackHistoryEntry, type PackSummary } from '../../shared/prot
 export class PackHistoryRepository {
   private pending = Promise.resolve();
 
-  constructor(private readonly root: string) {}
+  constructor(
+    private readonly root: string,
+    private readonly logger: { warn(obj: object, msg: string): void } = { warn: () => {} },
+  ) {}
 
   private ordered<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.pending.then(operation);
@@ -60,8 +63,12 @@ export class PackHistoryRepository {
       for (const file of files) {
         const id = file.slice(0, -5);
         if (!file.endsWith('.json') || !HistoryId.safeParse(id).success || !files.has(id + '.siq')) continue;
-        const entry = PackHistoryEntry.parse(JSON.parse(await readFile(join(this.root, file), 'utf8')));
-        if (entry.id === id) entries.push(entry);
+        const entry = await readFile(join(this.root, file), 'utf8')
+          .then((text) => PackHistoryEntry.safeParse(JSON.parse(text)))
+          .catch(() => null);
+        // битая запись не прячет остальные
+        if (entry?.success && entry.data.id === id) entries.push(entry.data);
+        else this.logger.warn({ id }, 'pack history entry skipped');
       }
       return entries.sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt));
     });

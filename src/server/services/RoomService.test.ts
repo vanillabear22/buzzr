@@ -162,7 +162,10 @@ describe('RoomService', () => {
 
   it('неизвестная комната → room_not_found', () => {
     const { rooms } = setup();
-    expect(() => rooms.joinScreen('ZZZZ')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    expect(() => rooms.joinScreen('ZZZZ', 'K')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    const { code } = rooms.createRoom();
+    expect(() => rooms.joinScreen(code, '')).toThrowError(expect.objectContaining({ code: 'screen_key_invalid' }));
+    expect(() => rooms.joinScreen(code, rooms.hostAddresses(code).screenKey)).not.toThrow();
     expect(() => rooms.joinPlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
     expect(() => rooms.resumeHost('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
     expect(() => rooms.resumePlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
@@ -325,6 +328,14 @@ describe('RoomService', () => {
       await expect(env.rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_not_found');
       const ok = await inGame();
       expect(ok.rooms.hostView(ok.code).phase.kind).toBe('roundIntro');
+    });
+
+    it('ошибка записи истории только в лог: старт успешен', async () => {
+      const env = setup();
+      env.packs.recordPlayed = () => Promise.reject(new Error('disk full'));
+      const game = await inGame(env);
+      expect(game.rooms.hostView(game.code).phase.kind).toBe('roundIntro');
+      expect(env.logger.error).toHaveBeenCalled();
     });
 
     it('buzz → окно 30 мс → таймер → answering', async () => {

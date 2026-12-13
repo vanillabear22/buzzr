@@ -26,6 +26,8 @@ export const IMPORT_WARNING_CODES = [
   'empty_round_removed',
   /** params: file. */
   'unsafe_media_path',
+  /** location: round (финальный). Раунды после финала не сыграются. */
+  'final_not_last',
 ] as const;
 export const ImportWarningCode = z.enum(IMPORT_WARNING_CODES);
 export type ImportWarningCode = z.infer<typeof ImportWarningCode>;

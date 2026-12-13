@@ -23,7 +23,7 @@ const allowRemoteHost = process.env['BUZZR_ALLOW_REMOTE_HOST'] === '1';
 const app = Fastify({ logger: true });
 
 const sessionDirectory = await createSessionDirectory(dataDir);
-const packs = new PackService(new PackRepository(join(sessionDirectory.path, 'packs')), new PackHistoryRepository(join(dataDir, 'history')));
+const packs = new PackService(new PackRepository(join(sessionDirectory.path, 'packs')), new PackHistoryRepository(join(dataDir, 'history'), app.log));
 await packs.init();
 
 const broadcaster = new SocketBroadcaster();

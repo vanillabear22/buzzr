@@ -20,6 +20,7 @@ import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { Logo } from '@/ui/logo';
 import { formatClock } from '@/lib/clock';
+import { useGameStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 
@@ -34,6 +35,7 @@ const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-n
 
 /** Шапка пульта (HostTopBar): в лобби — комната и «Открыть экран»; в игре — где мы, фаза, таймеры, отмена и меню. */
 export function HostTopBar({ code, game }: { code: string | null; game?: HostTopBarGame }) {
+  const screenHref = useScreenHref(code);
   return (
     <header className="flex h-14 shrink-0 items-center gap-3.5 bg-bar px-5">
       <h1><Logo className="text-base" /><span className="sr-only"> · {m.host_screen_title()}</span></h1>
@@ -53,7 +55,7 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
               <span className={pill}>{m.host_screen_lobby()}</span>
               <span className="flex-1" />
               <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
-                <a href={`/screen/${code}`} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
+                <a href={screenHref} title={screenHref} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
               </Button>
             </>
           )}
@@ -103,7 +105,14 @@ function phaseLabel(phase: HostView['phase']): string {
   }
 }
 
+/** Экран открывается только с ключом, который сервер выдал пульту. */
+function useScreenHref(code: string | null): string {
+  const key = useGameStore((s) => s.addresses?.screenKey);
+  return code && key ? `/screen/${code}?key=${key}` : '/screen';
+}
+
 function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
+  const screenHref = useScreenHref(code);
   const { phase } = view;
   const round = phase.kind === 'lobby' || phase.kind === 'finished' ? null : phase.round;
   const where = [view.pack?.name, round && roundTitle(round.name, round.index), phase.kind === 'final' && phase.themeName].filter(Boolean).join(' · ');
@@ -135,7 +144,7 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
         <Kbd>{HOTKEY_LABELS.undo()}</Kbd>
       </Button>
       <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
-        <a href={`/screen/${code}`} target="_blank" rel="noreferrer">{m.host_top_screen()}</a>
+        <a href={screenHref} target="_blank" rel="noreferrer">{m.host_top_screen()}</a>
       </Button>
       {round && (
         <DropdownMenu.Root>

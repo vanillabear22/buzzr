@@ -9,21 +9,29 @@ export type ScreenSessionState =
   | { status: 'ready' }
   /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
   | { status: 'closed' }
+  /** Нет ключа экрана или он чужой: экран открывается по ссылке с пульта. */
+  | { status: 'forbidden' }
   | { status: 'error'; message: string };
 
 /** Общий экран: `screen:join` после каждого (пере)подключения сокета. */
-export function useScreenSession(code: string): ScreenSessionState {
+export function useScreenSession(code: string, key: string): ScreenSessionState {
   const connected = useGameStore((s) => s.connected);
   const [state, setState] = useState<ScreenSessionState>({ status: 'connecting' });
 
   useCallEffect(
-    () => (connected ? call('screen:join', { code }) : null),
+    () => (connected ? call('screen:join', { code, key }) : null),
     {
       onResult: () => setState({ status: 'ready' }),
       onError: (error) =>
-        setState(isCallError(error, 'room_not_found') ? { status: 'closed' } : { status: 'error', message: describeError(error) }),
+        setState(
+          isCallError(error, 'room_not_found')
+            ? { status: 'closed' }
+            : isCallError(error, 'screen_key_invalid')
+              ? { status: 'forbidden' }
+              : { status: 'error', message: describeError(error) },
+        ),
     },
-    [connected, code],
+    [connected, code, key],
   );
 
   return state;

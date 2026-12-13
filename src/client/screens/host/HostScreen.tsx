@@ -9,10 +9,11 @@ import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { HostLobby } from './HostLobby';
+import { ChooseRoom } from './ChooseRoom';
 
 /** Пульт ведущего: тихий рабочий инструмент. Лобби и игра — два режима одного экрана. */
 export function HostScreen() {
-  const { state: session, retry } = useHostSession();
+  const { state: session, retry, choose } = useHostSession();
   const view = useGameStore((s) => s.host);
   const { run, error } = useAsyncAction();
 
@@ -29,6 +30,15 @@ export function HostScreen() {
             {m.host_screen_forbidden_description()}
           </CardContent>
         </Card>
+      )}
+      {session.status === 'choose' && <ChooseRoom rooms={session.rooms} onChoose={choose} />}
+      {session.status === 'replaced' && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+          <p>{m.host_screen_replaced()}</p>
+          <Button type="button" size="sm" onClick={retry}>
+            {m.host_screen_take_back()}
+          </Button>
+        </div>
       )}
       {session.status === 'error' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">

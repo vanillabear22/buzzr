@@ -173,6 +173,15 @@ describe('importSiq: пост-обработка', () => {
     expect(report.warnings[0]?.location).toEqual({ round: 'Р1', theme: 'Пустая' });
   });
 
+  it('финал не последним — предупреждение, последним — без него', () => {
+    const final: Round = { ...round('Ф', [{ name: 'Т', questions: [question()] }]), kind: 'final' };
+    const plain = round('Р', [{ name: 'Т', questions: [question()] }]);
+    vi.mocked(parseV5).mockReturnValue(pack([final, plain]));
+    expect(run().report.warnings).toEqual([{ code: 'final_not_last', location: { round: 'Ф' } }]);
+    vi.mocked(parseV5).mockReturnValue(pack([plain, final]));
+    expect(run().report.warnings).toEqual([]);
+  });
+
   it('ничего не осталось → empty_package', () => {
     vi.mocked(parseV5).mockReturnValue(pack([round('Р', [{ name: 'Т', questions: [] }])]));
     expect(codeOf(run)).toBe('empty_package');

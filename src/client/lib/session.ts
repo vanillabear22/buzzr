@@ -1,12 +1,16 @@
 import type { Caller } from './ack.ts';
 import { CallError } from './ack.ts';
+import type { RoomSummary } from '../../shared/protocol/index.ts';
 import type { HostSession, PlayerSession, TokenStore } from './tokens.ts';
 
-export interface HostStart {
-  session: HostSession;
+export type HostStart = {
   /** Код прежней комнаты, которой больше нет на сервере (сервер перезапускался). Иначе `null`. */
   lostRoom: string | null;
-}
+} & (
+  | { session: HostSession }
+  /** Своей комнаты нет, а на сервере есть другие: ведущий выбирает, взять одну или создать новую. */
+  | { session: null; rooms: RoomSummary[] }
+);
 
 /**
  * Старт пульта: есть сохранённая комната — пробуем вернуться. Комнаты нет (`room_not_found`) или токен
@@ -26,9 +30,23 @@ export async function bootstrapHost(call: Caller, store: TokenStore): Promise<Ho
       store.clearHost();
     }
   }
+  // список доступен только с loopback; любая ошибка — просто создаём новую комнату
+  const rooms = await call('host:listRooms', {}).then((data) => data.rooms, () => []);
+  if (rooms.length > 0) return { session: null, rooms, lostRoom };
+  return { session: await createHostRoom(call, store), lostRoom };
+}
+
+export async function createHostRoom(call: Caller, store: TokenStore): Promise<HostSession> {
   const created = await call('room:create', {});
   store.setHost(created);
-  return { session: created, lostRoom };
+  return created;
+}
+
+/** Взять чужую комнату: прежний пульт вытесняется, сессия — наша. */
+export async function takeOverRoom(call: Caller, store: TokenStore, code: string): Promise<HostSession> {
+  const taken = await call('host:takeOver', { code });
+  store.setHost(taken);
+  return taken;
 }
 
 export type PlayerStart =

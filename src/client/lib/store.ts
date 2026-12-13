@@ -15,6 +15,8 @@ export interface GameStore {
   player: PlayerView | null;
   /** Хост удалил этого игрока. */
   removed: boolean;
+  /** Комнату взял другой пульт: этот не возвращается сам, пока ведущий не нажмёт «Управлять отсюда». */
+  hostReplaced: boolean;
   /** Сдвиг часов: `serverNow` последнего view минус локальное время его получения, мс. */
   clockOffset: number;
   setConnected: (connected: boolean) => void;
@@ -24,6 +26,7 @@ export interface GameStore {
   setJoinUrl: (joinUrl: string) => void;
   setPlayer: (view: PlayerView) => void;
   markRemoved: () => void;
+  setHostReplaced: (replaced: boolean) => void;
   clearRemoved: () => void;
 }
 
@@ -41,6 +44,7 @@ export const useGameStore = create<GameStore>()((set) => ({
   joinUrl: null,
   player: null,
   removed: false,
+  hostReplaced: false,
   clockOffset: 0,
   setConnected: (connected) => set(connected ? { connected } : { connected, hostReady: false }),
   setHost: (host) => set({ host, hostReady: true, clockOffset: offsetOf(host.serverNow) }),
@@ -49,6 +53,7 @@ export const useGameStore = create<GameStore>()((set) => ({
   setJoinUrl: (joinUrl) => set({ joinUrl }),
   setPlayer: (player) => set({ player, removed: false, clockOffset: offsetOf(player.serverNow) }),
   markRemoved: () => set({ removed: true, player: null }),
+  setHostReplaced: (hostReplaced) => set(hostReplaced ? { hostReplaced, hostReady: false } : { hostReplaced }),
   /** Только снимает флаг: view:player приходит до ack входа, сбрасывать его нельзя. */
   clearRemoved: () => set({ removed: false }),
 }));

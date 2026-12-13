@@ -24,6 +24,18 @@ const ScreenPackPreview = PackInfo.pick({ authors: true, tags: true, difficulty:
 });
 export type ScreenPackPreview = z.infer<typeof ScreenPackPreview>;
 const Index = z.int().nonnegative().max(999);
+/** Строка списка активных комнат на пульте. */
+export const RoomSummary = z.object({
+  code: RoomCode,
+  packName: z.string().nullable(),
+  phase: z.string(),
+  players: z.int().nonnegative(),
+  connectedPlayers: z.int().nonnegative(),
+  hostConnected: z.boolean(),
+  /** Последнее изменение или подключение, мс. */
+  lastActiveAt: z.number(),
+});
+export type RoomSummary = z.infer<typeof RoomSummary>;
 /** Счёт, который ведущий может выставить вручную. */
 const ScoreValue = z.int().min(-10_000_000).max(10_000_000);
 /** Цена, ставка или сумма: неотрицательное целое. */
@@ -89,6 +101,8 @@ export const HostAddresses = z.object({
   selected: z.string(),
   /** `http://<selected>:<PUBLIC_PORT>/join/<code>` */
   joinUrl: z.string(),
+  /** Ключ общего экрана: экран входит только с ним (`/screen/<code>?key=<screenKey>`). */
+  screenKey: z.string(),
 });
 export type HostAddresses = z.infer<typeof HostAddresses>;
 
@@ -103,8 +117,12 @@ export const clientEvents = {
   'room:create': { payload: Empty, ack: z.object({ code: RoomCode, hostToken: Token }) },
   /** Возврат хоста в комнату (после перезагрузки/обрыва). Неверный код или токен → `not_found`. */
   'host:resume': { payload: z.object({ code: RoomCodeInput, hostToken: Token }), ack: Empty },
-  /** Общий экран подключается по коду; получает `view:screen`. */
-  'screen:join': { payload: z.object({ code: RoomCodeInput }), ack: Empty },
+  /** Активные комнаты сервера (только loopback): пульт, потерявший сессию, может взять любую. */
+  'host:listRooms': { payload: Empty, ack: z.object({ rooms: z.array(RoomSummary) }) },
+  /** Взять комнату (только loopback): новый токен ведущего, прежние пульты вытесняются (`host:replaced`). */
+  'host:takeOver': { payload: z.object({ code: RoomCodeInput }), ack: z.object({ code: RoomCode, hostToken: Token }) },
+  /** Общий экран подключается по коду и ключу экрана с пульта; получает `view:screen`. Без ключа — `screen_key_invalid`. */
+  'screen:join': { payload: z.object({ code: RoomCodeInput, key: z.string().trim().toUpperCase().max(64) }), ack: Empty },
   'screen:packPreview': { payload: Empty, ack: z.object({ preview: ScreenPackPreview.nullable() }) },
   /** Вход игрока. Комната полна → ack-ошибка `room_full`. */
   'player:join': {
@@ -181,6 +199,8 @@ export const serverEvents = {
   'host:mediaStatus': MediaStatus,
   /** Хост удалил игрока: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
   'player:removed': Empty,
+  /** Комнату взял другой пульт: этот больше не ведущий, его действия получают `forbidden`. */
+  'host:replaced': Empty,
   /** Ведущий подтвердил «Это я»: новый токен игрока (прежние отозваны), дальше — `player:resume`. */
   'player:claimed': z.object({ playerId: Id, token: Token }),
   /** Запрос «Это я» снят: ведущий отклонил или игрок вернулся сам. */

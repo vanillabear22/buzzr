@@ -1,4 +1,4 @@
-import { unzipSync, type UnzipFileInfo } from 'fflate';
+import { Unzip, UnzipInflate, unzipSync } from 'fflate';
 import { SiqImportError } from './types.ts';
 
 /** `decodeURIComponent`, а при ошибке (битая последовательность `%`) — исходная строка. */
@@ -29,6 +29,8 @@ export interface ZipIndex {
 }
 
 const DEFAULT_MAX_UNCOMPRESSED_BYTES = 1024 ** 3;
+/** Порция сжатых данных за шаг: распаковка одного шага ограничена (~1000× от порции). */
+const PUSH_CHUNK_BYTES = 64 * 1024;
 const MEDIA_FOLDERS_LOWER = new Set(['images', 'audio', 'video', 'html']);
 
 export interface OpenZipOptions {
@@ -47,29 +49,64 @@ function isNeededEntry(name: string): boolean {
   return MEDIA_FOLDERS_LOWER.has(segments[0] ?? '');
 }
 
+function concat(chunks: readonly Uint8Array[], size: number): Uint8Array {
+  if (chunks.length === 1 && chunks[0]) return chunks[0];
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+}
+
 /**
  * Распаковывает только нужные записи и строит индекс файлов. Не-ZIP → `not_zip`,
- * превышение лимита распакованного размера → `too_large`.
+ * больше лимита реально распакованных байт → `too_large` сразу, не дожидаясь конца файла
+ * (размер из заголовка архива не используется: его можно подделать).
  */
 export function openZip(bytes: Uint8Array, options: OpenZipOptions = {}): ZipIndex {
   const limit = options.maxUncompressedBytes ?? DEFAULT_MAX_UNCOMPRESSED_BYTES;
-  let total = 0;
-  const filter = (file: UnzipFileInfo): boolean => {
-    if (!isNeededEntry(file.name)) return false;
-    total += file.originalSize;
-    if (total > limit) {
-      throw new SiqImportError('too_large');
-    }
-    return true;
-  };
-
-  let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter });
-  } catch (error) {
-    if (error instanceof SiqImportError) throw error;
+    // проверка центрального каталога без распаковки: потоковый разбор не-ZIP молча пропустил бы
+    unzipSync(bytes, { filter: () => false });
+  } catch {
     throw new SiqImportError('not_zip');
   }
+
+  const files: Record<string, Uint8Array> = {};
+  let total = 0;
+  let failure: SiqImportError | null = null;
+  const unzip = new Unzip((file) => {
+    if (failure || !isNeededEntry(file.name)) return;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (error, chunk, final) => {
+      if (failure) return;
+      if (error) {
+        failure = new SiqImportError('not_zip');
+        return;
+      }
+      total += chunk.length;
+      if (total > limit) {
+        failure = new SiqImportError('too_large');
+        return;
+      }
+      chunks.push(chunk);
+      size += chunk.length;
+      if (final) files[file.name] = concat(chunks, size);
+    };
+    file.start();
+  });
+  unzip.register(UnzipInflate);
+  try {
+    for (let offset = 0; offset < bytes.length && !failure; offset += PUSH_CHUNK_BYTES) {
+      unzip.push(bytes.subarray(offset, offset + PUSH_CHUNK_BYTES), offset + PUSH_CHUNK_BYTES >= bytes.length);
+    }
+  } catch {
+    throw new SiqImportError('not_zip');
+  }
+  if (failure) throw failure;
 
   const raw = new Map<string, ZipEntry>();
   const decoded = new Map<string, ZipEntry>();

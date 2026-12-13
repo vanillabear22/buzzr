@@ -7,7 +7,7 @@ import {
   type ServerToClientEvents,
 } from '../../shared/protocol/index.ts';
 import type { Participant, RoomService } from '../services/RoomService.ts';
-import { isLocalMachine } from './loopback.ts';
+import { isLocalMachine, isLoopback } from './loopback.ts';
 import { SocketBroadcaster, rooms as roomNames, type SocketData } from './broadcaster.ts';
 import { handle, type HandleLogger, type InterServerEvents, type TypedServer } from './handle.ts';
 
@@ -24,7 +24,11 @@ export interface SocketDeps {
 
 export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedServer<SocketData> {
   const { rooms, logger, broadcaster, allowRemoteHost } = deps;
-  const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer);
+  // ping и ожидание по 5 с: оборванный телефон помечается отключённым за ~10 с, а не за ~45
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer, {
+    pingInterval: 5000,
+    pingTimeout: 5000,
+  });
   broadcaster.attach(io);
 
   io.on('connection', (socket) => {
@@ -80,6 +84,7 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     /** Ведущий входит в комнату и получает первое view и адреса. */
     function enterHost(code: RoomCode): void {
       enter({ code, role: 'host' }, roomNames.host(code));
+      replaceOtherHosts(code);
       rooms.hostEntered(code);
       socket.emit('view:host', rooms.hostView(code));
       socket.emit('host:addresses', rooms.hostAddresses(code));
@@ -91,11 +96,41 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       socket.emit('view:player', rooms.playerView(code, playerId));
     }
 
+    /** Активен последний пульт: прежние теряют роль ведущего и узнают об этом. */
+    function replaceOtherHosts(code: RoomCode): void {
+      const name = roomNames.host(code);
+      for (const id of [...(io.sockets.adapter.rooms.get(name) ?? [])]) {
+        const other = io.sockets.sockets.get(id);
+        if (!other || other.id === socket.id) continue;
+        void other.leave(name);
+        other.data = {};
+        rooms.disconnect({ code, role: 'host' });
+        other.emit('host:replaced', {});
+      }
+    }
+
     on('room:create', () => {
       requireLocal();
       const { code, hostToken } = rooms.createRoom();
       enterHost(code);
       return { code, hostToken };
+    });
+
+    /** Список и захват комнат — только с этого компьютера по loopback, без исключений. */
+    function requireLoopback(): void {
+      if (!isLoopback(socket.handshake.address)) throw new AppError('host_not_local');
+    }
+
+    on('host:listRooms', () => {
+      requireLoopback();
+      return { rooms: rooms.listRooms() };
+    });
+
+    on('host:takeOver', ({ code }) => {
+      requireLoopback();
+      const taken = rooms.takeOver(code);
+      enterHost(code);
+      return taken;
     });
 
     on('host:resume', ({ code, hostToken }) => {
@@ -105,8 +140,8 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
-    on('screen:join', ({ code }) => {
-      rooms.joinScreen(code);
+    on('screen:join', ({ code, key }) => {
+      rooms.joinScreen(code, key);
       enter({ code, role: 'screen' }, roomNames.screen(code));
       socket.emit('view:screen', rooms.screenView(code));
       socket.emit('screen:joinUrl', { joinUrl: rooms.joinUrl(code) });

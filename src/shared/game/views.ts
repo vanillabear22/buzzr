@@ -437,6 +437,12 @@ function contentHidden(phase: QuestionPhase, question: Question): boolean {
   return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
 }
 
+/** До передачи «кот без вопроса» выглядит обычным котом: иначе все знают, что очки бесплатные. */
+function publicType(phase: QuestionPhase, question: Question): Question['type'] {
+  const giving = phase.step.kind === 'secretGive' || phase.step.kind === 'secretPrice';
+  return giving && question.type === 'secretNoQuestion' ? 'secret' : question.type;
+}
+
 function questionShowsAnswer(phase: QuestionPhase, question: Question): boolean {
   return phase.step.kind === 'reveal' && question.type !== 'secretNoQuestion';
 }
@@ -478,7 +484,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     solo: phase.solo && { ...phase.solo },
     results: phase.results.map(result => ({ ...result })),
-    questionType: question.type,
+    questionType: host ? question.type : publicType(phase, question),
     secret,
     auction,
   };
@@ -697,7 +703,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },
         results: base.results,
-        questionType: question.type,
+        questionType: base.questionType,
         secret: base.secret,
         auction: base.auction,
         controls: controlsFor(state, phase, question, playerId),

@@ -1,6 +1,6 @@
 import { m } from '@/i18n';
 import { VolumeX } from 'lucide-react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { HostGoneOverlay } from '@/features/lobby/HostGone';
@@ -14,7 +14,7 @@ import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
 /** Вход на общий экран (Screen-Code): «Buzzr» со ссылкой на главную, по центру форма кода. */
-function ScreenGate({ error, initialCode }: { error?: boolean; initialCode?: string }) {
+function ScreenGate({ error, initialCode }: { error?: 'closed' | 'forbidden'; initialCode?: string }) {
   const navigate = useNavigate();
   return (
     <div className="relative flex min-h-dvh flex-col gap-8 overflow-hidden px-16 py-12">
@@ -30,13 +30,15 @@ function ScreenGate({ error, initialCode }: { error?: boolean; initialCode?: str
         <h1 className="sr-only">{m.screen_title()}</h1>
         <CodeForm
           variant="tv"
-          invalid={error}
+          invalid={Boolean(error)}
           initialCode={initialCode}
           hint={m.screen_code_hint()}
           alert={error && (
             <div role="alert" className="flex flex-col items-center gap-2.5 text-center">
-              <p className="font-title text-[40px] font-bold text-destructive">{m.screen_not_found_title()}</p>
-              <p className="text-[26px] text-haze">{m.screen_not_found_message()}</p>
+              <p className="font-title text-[40px] font-bold text-destructive">
+                {error === 'forbidden' ? m.screen_key_title() : m.screen_not_found_title()}
+              </p>
+              <p className="text-[26px] text-haze">{error === 'forbidden' ? m.screen_key_message() : m.screen_not_found_message()}</p>
             </div>
           )}
           onSubmit={(code) => void navigate(`/screen/${code}`)}
@@ -66,15 +68,15 @@ function SoundButton({ onEnable }: { onEnable: () => void }) {
 }
 
 /** Лобби до старта игры, дальше экран игры по `phase.kind`. Подключение к комнате одно на оба. */
-function ScreenStage({ code }: { code: string }) {
-  const session = useScreenSession(code);
+function ScreenStage({ code, screenKey }: { code: string; screenKey: string }) {
+  const session = useScreenSession(code, screenKey);
   const stored = useGameStore((s) => s.screen);
   // После перезапуска сервера в store остаётся view пропавшей комнаты.
   const view = session.status !== 'closed' && stored?.code === code ? stored : null;
   const media = useScreenPlayback(view?.mediaContext ?? null, view?.phase.kind === 'question' ? view.phase.step.kind : null);
   const sounds = useGameSounds(view?.phase ?? null);
   // Комнаты с этим кодом нет (неверный код или сервер перезапускался).
-  if (session.status === 'closed') return <ScreenGate error initialCode={code} />;
+  if (session.status === 'closed' || session.status === 'forbidden') return <ScreenGate error={session.status} initialCode={code} />;
 
   const needsSound = (sounds.supported && !sounds.enabled) || Boolean(media.context && !media.soundOn);
 
@@ -97,12 +99,13 @@ function ScreenStage({ code }: { code: string }) {
 /** `/screen/:code`: общий экран комнаты. */
 export function ScreenRoute() {
   const { code } = useParams();
+  const [search] = useSearchParams();
   if (!code) return <Navigate to="/screen" replace />;
   const normalizedCode = normalizeCode(code);
   return (
     <>
       <ConnectionBanner role="screen" />
-      <ScreenStage key={normalizedCode} code={normalizedCode} />
+      <ScreenStage key={normalizedCode} code={normalizedCode} screenKey={search.get('key') ?? ''} />
     </>
   );
 }

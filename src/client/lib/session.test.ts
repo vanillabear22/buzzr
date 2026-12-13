@@ -38,8 +38,16 @@ describe('bootstrapHost', () => {
     const store = newStore();
     const { call, calls } = fakeCaller({ 'room:create': () => ({ code: 'ABCD', hostToken: 'h' }) });
     await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'ABCD', hostToken: 'h' }, lostRoom: null });
-    expect(calls).toEqual(['room:create']);
+    expect(calls).toEqual(['host:listRooms', 'room:create']);
     expect(store.getHost()).toEqual({ code: 'ABCD', hostToken: 'h' });
+  });
+
+  it('своей комнаты нет, а на сервере есть другие: предлагает выбор, не создавая комнату', async () => {
+    const store = newStore();
+    const room = { code: 'QWER', packName: null, phase: 'board', players: 2, connectedPlayers: 2, hostConnected: false, lastActiveAt: 0 };
+    const { call, calls } = fakeCaller({ 'host:listRooms': () => ({ rooms: [room] }) });
+    await expect(bootstrapHost(call, store)).resolves.toEqual({ session: null, rooms: [room], lostRoom: null });
+    expect(calls).toEqual(['host:listRooms']);
   });
 
   it('с сохранённой комнатой возвращается в неё', async () => {
@@ -58,7 +66,7 @@ describe('bootstrapHost', () => {
       'room:create': () => ({ code: 'WXYZ', hostToken: 'new' }),
     });
     await expect(bootstrapHost(call, store)).resolves.toEqual({ session: { code: 'WXYZ', hostToken: 'new' }, lostRoom: null });
-    expect(calls).toEqual(['host:resume', 'room:create']);
+    expect(calls).toEqual(['host:resume', 'host:listRooms', 'room:create']);
     expect(store.getHost()?.hostToken).toBe('new');
   });
 

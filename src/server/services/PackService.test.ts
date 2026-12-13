@@ -74,6 +74,15 @@ describe('PackService', () => {
     expect(await readdir(unrelated)).toEqual(['original.siq']);
   });
 
+  it('история: битая запись пропускается, остальные видны', async () => {
+    const { summary } = await service.importSiq(siq());
+    await service.recordPlayed(summary, 0);
+    const history = join(dir, 'history');
+    await writeFile(join(history, 'a'.repeat(64) + '.json'), '{не json');
+    await writeFile(join(history, 'a'.repeat(64) + '.siq'), '');
+    expect((await service.history.list()).map((entry) => entry.name)).toEqual(['Тест']);
+  });
+
   it('resolveMedia: файл, неизвестный src, невалидный id', async () => {
     const { summary } = await service.importSiq(siq());
     const file = await service.resolveMedia(summary.id, 'Images/pic.png');

@@ -68,7 +68,7 @@ describe('handle', () => {
     const { socket, listeners } = fakeSocket();
     const fn = vi.fn(() => ({}));
     handle(socket, 'screen:join', fn, logger());
-    expect(() => listeners.get('screen:join')?.({ code: 'ABCD' })).not.toThrow();
+    expect(() => listeners.get('screen:join')?.({ code: 'ABCD', key: 'K' })).not.toThrow();
     expect(() => listeners.get('screen:join')?.()).not.toThrow();
     await tick();
     expect(fn).toHaveBeenCalledOnce();
