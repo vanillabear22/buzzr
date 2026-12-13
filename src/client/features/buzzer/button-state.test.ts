@@ -5,11 +5,11 @@ import { placeOf } from '../../lib/ranking.ts';
 
 describe('describeButton', () => {
   it('задаёт подпись для каждого состояния', () => {
-    expect(describeButton('closed').label).toBe('Кнопка закрыта');
+    expect(describeButton('closed').label).toBe('Подождите');
     expect(describeButton('open').label).toBe('Жми');
     expect(describeButton('penalty').label).toBe('Фальстарт');
-    expect(describeButton('pressed').label).toBe('Нажато');
-    expect(describeButton('answering').label).toBe('Ваш ответ — говорите вслух');
+    expect(describeButton('pressed').label).toBe('Вы нажали');
+    expect(describeButton('answering').label).toBe('Отвечайте вслух');
     expect(describeButton('excluded').label).toBe('Вы выбыли из этого вопроса');
   });
 

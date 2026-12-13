@@ -3,7 +3,6 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } 
 import { screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
-import { AwaitRevealStatus } from '@/features/question/AwaitRevealStatus';
 import { Content, QuestionStage } from '@/features/question/QuestionStage';
 import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
@@ -28,7 +27,6 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const question = phase.kind === 'question' ? phase : null;
   const answering = question ? view.players.find((p) => p.id === question.answeringId) : undefined;
   const answererColor = answering && question?.step.kind === 'answering' ? playerHex(answering.color) : undefined;
-  const lastResult = question?.results.at(-1);
   const step = question?.step.kind;
   const auction = step === 'stake';
   const cat = step === 'secretGive' || step === 'secretPrice';
@@ -105,18 +103,11 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   layoutId={cellId(question.themeIndex, question.questionIndex)}
                   items={items}
                   answers={question.answers}
+                  results={question.results}
                   media={media}
                   timer={question.step.kind === 'open' || question.step.kind === 'answering' ? question.timer : null}
                   answererColor={answererColor}
-                  cover={
-                    special ?? (question.step.kind === 'awaitReveal' ? (
-                      <AwaitRevealStatus
-                        reason={question.step.reason}
-                        answerer={view.players.find((p) => p.id === lastResult?.playerId)}
-                        delta={lastResult?.delta ?? 0}
-                      />
-                    ) : null)
-                  }
+                  cover={special}
                 >
                   {question.solo && question.step.kind === 'answering' && (
                     <p role="status" className="shrink-0 pt-4 text-center text-xl font-semibold lg:text-3xl">
@@ -128,7 +119,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
             )}
           </div>
         </LayoutGroup>
-        {phase.kind !== 'finished' && (
+        {phase.kind !== 'finished' && view.showScreenParticipants && (
           <Scoreboard
             hideScores={!view.showPlayerScores}
             players={view.players}

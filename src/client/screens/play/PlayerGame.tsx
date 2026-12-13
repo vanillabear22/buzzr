@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { awaitRevealText } from '@/features/question/await-reveal';
 import { HostGoneNote } from '@/features/lobby/HostGone';
-import { PhoneHeader } from './PhoneHeader.tsx';
 import { PhoneSpecial } from './PhoneSpecial.tsx';
 import { StageActions } from './StageActions.tsx';
 
@@ -37,7 +36,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
     return (
       <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
         <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
-          <PhoneHeader name={me.name} phase={m.game_final_title()} score={me.score} />
+          <GameScore view={view} />
           <StageActions key={phase.step.kind} phase={phase} view={view} />
         </div>
       </main>
@@ -45,28 +44,38 @@ export function PlayerGame({ view }: { view: PlayerView }) {
   }
 
   const finished = phase.kind === 'finished';
-  // в итогах счёт виден всегда, в игре — если ведущий его не спрятал; свой — всегда (Phone-HiddenScore)
-  const scores = finished || view.showPlayerScores;
-  const ranked = sortStandings(players);
   return (
     <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
       <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
-        {(phase.kind === 'roundIntro' || phase.kind === 'board') && (
-          <PhoneHeader name={me.name} phase={m.common_round_number({ number: phase.round.index + 1 })} score={me.score} />
-        )}
+        {!finished && <GameScore view={view} showAll />}
         <div role="status" className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
           {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
           {phase.kind === 'board' && <BoardBody phase={phase} players={players} color={me.color} />}
           {finished && <FinishedBody view={view} />}
         </div>
-        <PhoneScoreList
-          header={finished ? m.play_final_score() : scores ? m.play_score() : m.play_score_hidden()}
-          rows={(scores ? ranked : ranked.filter(({ player }) => player.id === me.id))
-            .map(({ player, rank }) => ({ player, score: formatScore(player.score ?? 0), ...(finished && { place: rank }) }))}
-          meId={me.id}
-        />
+        {finished && (
+          <PhoneScoreList
+            header={m.play_final_score()}
+            rows={sortStandings(players)
+              .map(({ player, rank }) => ({ player, score: formatScore(player.score ?? 0), place: rank }))}
+            meId={me.id}
+          />
+        )}
       </div>
     </main>
+  );
+}
+
+function GameScore({ view, showAll = false }: { view: PlayerView; showAll?: boolean }) {
+  if (!view.showPlayerScores) return null;
+  const players = showAll ? sortStandings(view.players).map(({ player }) => player) : [view.me];
+  return (
+    <PhoneScoreList
+      header={m.play_score()}
+      rows={players.map((player) => ({ player, score: formatScore(player.score ?? 0) }))}
+      meId={view.me.id}
+      showHeading={false}
+    />
   );
 }
 
@@ -136,19 +145,13 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const revealed = step === 'reveal';
   const special = step === 'secretGive' || step === 'secretPrice' || step === 'stake';
   const answerer = phase.answeringId && phase.answeringId !== me.id ? players.find((p) => p.id === phase.answeringId) : undefined;
-  const header = (
-    <PhoneHeader
-      name={me.name}
-      phase={m.common_round_number({ number: phase.round.index + 1 })}
-      score={me.score}
-    />
-  );
+  const score = <GameScore view={view} />;
 
   const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
   if (special || soloScreen) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {header}
+        {score}
         {!view.hostConnected && <HostGoneNote />}
         {/* без ведущего ход кота и аукциона ждёт его: fieldset гасит все кнопки разом */}
         <fieldset disabled={!view.hostConnected} className="contents">
@@ -161,7 +164,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   if (step === 'awaitReveal') {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
-        {header}
+        {score}
         <AwaitBody phase={phase} me={me} players={players} />
       </div>
     );
@@ -170,7 +173,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] px-5 pt-5 pb-6">
-        {header}
+        {score}
         {scoreResult && (
           <p
             role="status"
@@ -201,16 +204,9 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
         )}
       </div>
       {revealed ? (
-        <section role="status" className="flex h-[50dvh] min-h-64 shrink-0 flex-col items-center justify-center-safe gap-3.5 overflow-y-auto rounded-t-[44px] bg-ink p-8 text-center">
-          <span className={cn('flex size-11 items-center justify-center rounded-full bg-current/16', playerText(me.color))}>
-            <Check
-              role="img"
-              aria-label={m.play_correct_answer()}
-              strokeWidth={3}
-              className="size-6"
-            />
-          </span>
+        <section role="status" className="flex h-[50dvh] min-h-64 shrink-0 flex-col items-center justify-center-safe overflow-y-auto rounded-t-[44px] bg-ink p-8 text-center">
           <p className={cn('font-title leading-[1.15] font-bold wrap-break-word text-paper', sizeByLength(phase.answers?.join(', ') ?? '', [30, 70, 140], ['text-4xl', 'text-2xl', 'text-xl', 'text-lg']))}>
+            <span className="sr-only">{m.play_correct_answer()}{' '}</span>
             {phase.answers?.join(', ')}
           </p>
         </section>

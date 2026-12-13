@@ -12,7 +12,7 @@ import {
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 import type { RuleError } from './errors.ts';
-import { readingEnd, roundEnd } from './timers.ts';
+import { buzzCountdownEnd, readingEnd, roundEnd } from './timers.ts';
 import type { Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
@@ -371,18 +371,24 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
       const falseStarts = { ...step.falseStarts, [playerId]: at };
       return ok({ ...state, phase: { ...phase, step: { ...step, falseStarts } } });
     }
+    case 'awaitReveal':
     case 'open': {
-      if (step.buzzes.length === 0 && at >= step.openedAt + state.settings.buzzSec * 1000) {
-        return fail('buzz_closed');
-      }
-      if (phase.excluded.includes(playerId) || step.buzzes.some((item) => item.playerId === playerId)) {
+      if (step.kind === 'awaitReveal' && step.reason !== 'noBuzz') return fail('wrong_phase');
+      const open: Extract<Step, { kind: 'open' }> = step.kind === 'open'
+        ? step
+        : { kind: 'open', openedAt: at, falseStarts: {}, buzzes: [], buzzTimedOut: true };
+      if (phase.excluded.includes(playerId) || open.buzzes.some((item) => item.playerId === playerId)) {
         return fail('cannot_buzz');
       }
-      if (playerId in step.falseStarts && at < step.openedAt + FALSE_START_PENALTY_MS) {
+      if (playerId in open.falseStarts && at < open.openedAt + FALSE_START_PENALTY_MS) {
         return fail('false_start');
       }
-      const buzzes = [...step.buzzes, { playerId, at }];
-      return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
+      const end = buzzCountdownEnd(state, open);
+      const buzzes = [...open.buzzes, { playerId, at }];
+      const next: Step = end !== null && at >= end
+        ? { ...open, buzzes, buzzTimedOut: true }
+        : { ...open, buzzes };
+      return ok({ ...state, phase: { ...phase, step: next } });
     }
     case 'answering': {
       if (phase.excluded.includes(playerId) || step.buzzes.some((item) => item.playerId === playerId)) {
@@ -391,7 +397,6 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
       const buzzes = [...step.buzzes, { playerId, at }];
       return ok({ ...state, phase: { ...phase, step: { ...step, buzzes } } });
     }
-    case 'awaitReveal':
     case 'reveal':
     case 'secretGive':
     case 'secretPrice':
@@ -416,8 +421,9 @@ function timeout(state: State, action: TimeoutAction): ReduceResult {
   const { step } = phase;
   const first = step.buzzes[0];
   if (!first) {
-    if (action.at < step.openedAt + state.settings.buzzSec * 1000) return ok(state);
-    return ok({ ...state, phase: { ...phase, step: { kind: 'awaitReveal', reason: 'noBuzz' } } });
+    const end = buzzCountdownEnd(state, step);
+    if (end === null || action.at < end) return ok(state);
+    return ok({ ...state, phase: { ...phase, step: { ...step, buzzTimedOut: true } } });
   }
   const windowEnd = first.at + BUZZ_WINDOW_MS;
   if (action.at < windowEnd) return ok(state);

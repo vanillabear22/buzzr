@@ -17,6 +17,7 @@ type ContentProps = {
   fit?: boolean;
   /** Мелкий текст: комментарий под правильным ответом. */
   compact?: boolean;
+  children?: React.ReactNode;
 };
 
 export function Content(props: ContentProps) {
@@ -24,10 +25,12 @@ export function Content(props: ContentProps) {
   return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, media, fit = false, compact = false }: ContentProps) {
+function ContentPlayback({ items, media, fit = false, compact = false, children }: ContentProps) {
   const [start, setStart] = useState(0);
   const { end, waitingIndex } = contentSequence(items, start);
   const layout = layoutContent(items.slice(0, end), start);
+  const grouped = Boolean(children) || layout.texts.length > 0 || layout.replics.length > 0 || layout.visuals.length > 1;
+  const mediaFit = fit && (grouped ? 'center' : true);
   const complete = useCallback(() => {
     setStart((previous) => Math.max(previous, waitingIndex + 1));
   }, [waitingIndex]);
@@ -44,10 +47,11 @@ function ContentPlayback({ items, media, fit = false, compact = false }: Content
     <div
       className={
         fit
-          ? 'flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-[18px] text-left'
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center-safe gap-[18px] text-center'
           : 'my-auto flex min-w-0 flex-col items-center gap-6 text-center'
       }
     >
+      {children}
       {layout.texts.map((text, i) => (
         <p key={i} className={cn('max-w-6xl shrink-0 leading-snug font-semibold text-pretty wrap-anywhere', textSize(fit, compact))}>
           {text}
@@ -59,9 +63,9 @@ function ContentPlayback({ items, media, fit = false, compact = false }: Content
         </p>
       ))}
       {layout.visuals.map((item) => item.kind === 'image' ? (
-        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={fit} />
+        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={mediaFit} />
       ) : (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} fit={fit} />
+        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} fit={mediaFit} />
       ))}
       {layout.audios.map((item) => (
         <PlaybackBlock
@@ -104,12 +108,13 @@ export interface QuestionStageProps {
   layoutId: string;
   items: readonly ScreenContentItem[];
   answers: readonly string[] | null;
+  results: readonly { correct: boolean }[];
   media: ScreenPlayback;
   /** Полоса времени сверху карточки (окно кнопки или ответ). */
   timer: TimerView | null;
   /** Цвет отвечающего: рамка карточки и полоса времени. Вопрос при этом не перекрывается. */
   answererColor?: string | undefined;
-  /** Итог перед показом ответа: занимает карточку вместо вопроса. */
+  /** Содержимое карточки для особого вопроса. */
   cover?: React.ReactNode;
   /** Строка под вопросом (особые вопросы), собирает экран. */
   children?: React.ReactNode;
@@ -118,8 +123,18 @@ export interface QuestionStageProps {
 /** Карточка вопроса на общем экране (Main, TV-*): раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
-  const { answers, items, media, answererColor } = props;
+  const { answers, items, media, answererColor, results } = props;
   const countdown = useCountdown(props.timer);
+  const [verdict, setVerdict] = useState<{ count: number; correct: boolean | null }>({
+    count: results.length,
+    correct: null,
+  });
+  if (results.length !== verdict.count) {
+    setVerdict({
+      count: results.length,
+      correct: results.length > verdict.count ? results.at(-1)?.correct ?? null : null,
+    });
+  }
   // Вопрос — одно видео: кадр на всю карточку, без полей (макет TV-Video).
   const layout = layoutContent(items);
   const bleed = !answers && !props.cover && layout.texts.length === 0 && layout.replics.length === 0
@@ -131,6 +146,24 @@ export function QuestionStage(props: QuestionStageProps) {
       style={answererColor ? { outline: `6px solid ${answererColor}` } : undefined}
       className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[32px]', bleed ? 'bg-[#0D0B18]' : 'bg-stage')}
     >
+      <div role="status" className="sr-only">
+        {verdict.correct !== null && (
+          <span key={verdict.count}>{verdict.correct ? m.game_correct_sr() : m.game_wrong_sr()}</span>
+        )}
+      </div>
+      {verdict.correct !== null && (
+        <motion.div
+          key={verdict.count}
+          aria-hidden="true"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 0 }}
+          transition={{ delay: 0.6, duration: reduced ? 0 : 0.3 }}
+          className={cn(
+            'pointer-events-none absolute inset-0 z-30 rounded-[inherit] border-[6px]',
+            verdict.correct ? 'border-emerald-400' : 'border-destructive',
+          )}
+        />
+      )}
       {countdown && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-2.5 bg-muted">
           <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
@@ -144,17 +177,15 @@ export function QuestionStage(props: QuestionStageProps) {
             initial={reduced ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.25 }}
-            className="flex min-h-0 flex-1 flex-col gap-[18px]"
+            className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-2">
-              <span className="font-title text-[clamp(0.8125rem,1.8vh,1.25rem)] font-medium tracking-[0.12em] text-haze uppercase">{m.game_answer_kicker()}</span>
+            <Content items={items} media={media} fit compact>
               {answers.map((answer, i) => (
-                <p key={i} className={cn('font-title leading-[1.1] font-bold text-balance wrap-break-word', screenAnswerSize(answer))}>
+                <p key={i} className={cn('max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance wrap-anywhere', screenAnswerSize(answer))}>
                   {answer}
                 </p>
               ))}
-            </div>
-            {items.length > 0 && <Content items={items} media={media} fit compact />}
+            </Content>
           </motion.div>
         ) : (
           <Content key={props.layoutId} items={items} media={media} fit />

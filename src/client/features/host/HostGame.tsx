@@ -62,48 +62,50 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
         </div>
       )}
       <main className="flex min-h-0 flex-1 gap-4 px-6 py-5">
-        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto">
-          {phase.kind === 'roundIntro' && (
-            <section className="flex min-h-[280px] flex-1 flex-col justify-center gap-4 rounded-xl bg-stage p-8">
-              {roundOverline(phase.round.name, phase.round.index) && (
-                <p className="text-[13px] text-haze">{roundOverline(phase.round.name, phase.round.index)}</p>
-              )}
-              <h2 role="status" className="font-title text-[40px] leading-tight font-bold wrap-anywhere">
-                {roundTitle(phase.round.name, phase.round.index)}
-              </h2>
-              {phase.board.themes.length > 0 && (
-                <ul aria-label={m.host_game_themes()} className="flex flex-wrap gap-2">
-                  {phase.board.themes.map((theme, index) => (
-                    <li key={index} className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze wrap-anywhere">
-                      {theme.name}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-[13px] text-haze">{roundSummary(phase.board)}</p>
-            </section>
-          )}
-          {phase.kind === 'board' && (
-            <HostBoard
-              board={phase.board}
-              chooser={view.players.find((player) => player.id === phase.chooserId)}
-              disabled={busy}
-              onPick={(themeIndex, questionIndex) => void run({ type: 'pick', themeIndex, questionIndex })}
-            />
-          )}
-          {phase.kind === 'question' && (special
-            ? <HostSpecial view={view} phase={phase} busy={busy} run={run} />
-            : <QuestionCard phase={phase} />)}
-          <ScreenMediaPanel media={screenMedia} clips={clips} />
-          {phase.kind === 'finished' && (
-            <>
-              <FinishedPanel players={view.players} stats={phase.stats} />
-              <span className="flex-1" />
-            </>
-          )}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+            {phase.kind === 'roundIntro' && (
+              <section className="flex min-h-[280px] flex-1 flex-col justify-center gap-4 rounded-xl bg-stage p-8">
+                {roundOverline(phase.round.name, phase.round.index) && (
+                  <p className="text-[13px] text-haze">{roundOverline(phase.round.name, phase.round.index)}</p>
+                )}
+                <h2 role="status" className="font-title text-[40px] leading-tight font-bold wrap-anywhere">
+                  {roundTitle(phase.round.name, phase.round.index)}
+                </h2>
+                {phase.board.themes.length > 0 && (
+                  <ul aria-label={m.host_game_themes()} className="flex flex-wrap gap-2">
+                    {phase.board.themes.map((theme, index) => (
+                      <li key={index} className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze wrap-anywhere">
+                        {theme.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[13px] text-haze">{roundSummary(phase.board)}</p>
+              </section>
+            )}
+            {phase.kind === 'board' && (
+              <HostBoard
+                board={phase.board}
+                chooser={view.players.find((player) => player.id === phase.chooserId)}
+                disabled={busy}
+                onPick={(themeIndex, questionIndex) => void run({ type: 'pick', themeIndex, questionIndex })}
+              />
+            )}
+            {phase.kind === 'question' && (special
+              ? <HostSpecial view={view} phase={phase} busy={busy} run={run} />
+              : <QuestionCard phase={phase} />)}
+            <ScreenMediaPanel media={screenMedia} clips={clips} />
+            {phase.kind === 'finished' && (
+              <>
+                <FinishedPanel players={view.players} stats={phase.stats} />
+                <span className="flex-1" />
+              </>
+            )}
+            {renderControls(view, run, busy)}
+            {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} hidden />}
+          </div>
           {!special && <ActionBar view={view} busy={busy} run={run} playing={playingClip?.kind} />}
-          {renderControls(view, run, busy)}
-          {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} />}
         </div>
         <ScorePanel
           players={view.players}

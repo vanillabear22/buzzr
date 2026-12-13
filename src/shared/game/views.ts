@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { finalTimer } from './final.ts';
 import { secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase } from './state.ts';
-import { roundEnd } from './timers.ts';
+import { buzzCountdownEnd, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
 import { FALSE_START_PENALTY_MS } from './config.ts';
 import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
@@ -211,6 +211,8 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
   BoardPhase,
   z.object({
     ...QuestionBase,
+    /** Отсчёт закончился до первого нажатия. Сигнал играет на переходе к этому состоянию. */
+    buzzTimedOut: z.literal(true).optional(),
     content: z.array(ScreenContentItem),
     /** Только на шаге reveal, иначе `null`. */
     answers: z.array(z.string()).nullable(),
@@ -308,6 +310,7 @@ export const ScreenView = z.object({
   code: RoomCode,
   players: z.array(PlayerPublic),
   showPlayerScores: z.boolean(),
+  showScreenParticipants: z.boolean(),
   pack: PackRef.nullable(),
   phase: ScreenPhaseView,
   mediaContext: z.string().nullable(),
@@ -396,6 +399,7 @@ type QuestionPhase = Extract<State['phase'], { kind: 'question' }>;
 
 /** Шаг вопроса для клиентов: вид и причина ожидания показа ответа (для статуса на экране). */
 function questionStepView(step: QuestionPhase['step']): { kind: StepKind; reason: AwaitRevealReason | null } {
+  if (step.kind === 'awaitReveal' && step.reason === 'noBuzz') return { kind: 'open', reason: null };
   return { kind: step.kind, reason: step.kind === 'awaitReveal' ? step.reason : null };
 }
 
@@ -407,7 +411,10 @@ function timerView(timer: { startedAt: number; durationMs: number } | null, stat
 function questionTimer(phase: QuestionPhase, state: State): TimerView | null {
   const { step } = phase;
   const { settings } = state;
-  if (step.kind === 'open' && step.buzzes.length === 0) return timerView({ startedAt: step.openedAt, durationMs: settings.buzzSec * 1000 }, state);
+  if (step.kind === 'open') {
+    const end = buzzCountdownEnd(state, step);
+    return end === null ? null : timerView({ startedAt: step.openedAt, durationMs: end - step.openedAt }, state);
+  }
   if (step.kind === 'answering') return timerView({ startedAt: step.startedAt, durationMs: settings.answerSec * 1000 }, state);
   if (step.kind === 'stake') return timerView({ startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 }, state);
   return null;
@@ -611,8 +618,11 @@ function screenPhase(state: State): ScreenPhaseView {
   if (phase.kind !== 'question') return hostPhaseShared(state, phase);
   const { question } = questionOf(state, phase);
   const reveal = questionShowsAnswer(phase, question);
+  const { step } = phase;
+  const buzzTimedOut = step.kind === 'open' ? step.buzzTimedOut : step.kind === 'awaitReveal' && step.reason === 'noBuzz';
   return {
     ...questionBase(state, phase),
+    ...(buzzTimedOut && { buzzTimedOut: true }),
     content: contentHidden(phase, question) ? [] : withUrl(state, question.content),
     answers: reveal ? [...question.answers] : null,
     answerContent: reveal ? withUrl(state, question.answerContent) : null,
@@ -674,6 +684,7 @@ function playerButton(phase: QuestionPhase, playerId: string, now: number): Butt
       if (phase.excluded.includes(playerId)) return 'excluded';
       return step.buzzes.some((buzz) => buzz.playerId === playerId) ? 'pressed' : 'closed';
     case 'awaitReveal':
+      if (step.reason === 'noBuzz') return phase.excluded.includes(playerId) ? 'excluded' : 'open';
       return 'closed';
     case 'reveal':
       return phase.excluded.includes(playerId) ? 'excluded' : 'closed';
@@ -762,6 +773,7 @@ export function toScreenView(state: State, now: number): ScreenView {
     code: state.code,
     players: state.players.map((player) => maskedPlayer(player, scoresPublic(state))),
     showPlayerScores: state.settings.showPlayerScores,
+    showScreenParticipants: state.settings.showScreenParticipants,
     pack: packRef(state.pack),
     phase: screenPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,

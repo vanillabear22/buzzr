@@ -13,10 +13,15 @@ export interface PhoneScoreRow {
 }
 
 /** Список игроков на телефоне поверх цвета игрока: текст ink, своя строка — подложка ink и текст своего цвета. */
-export function PhoneScoreList({ header, rows, meId }: { header: string; rows: readonly PhoneScoreRow[]; meId: string }) {
+export function PhoneScoreList({ header, rows, meId, showHeading = true }: {
+  header: string;
+  rows: readonly PhoneScoreRow[];
+  meId: string;
+  showHeading?: boolean;
+}) {
   return (
     <section aria-label={header} className="flex shrink-0 flex-col gap-2">
-      <h2 className="px-2 text-[13px] font-semibold opacity-85">{header}</h2>
+      {showHeading && <h2 className="px-2 text-[13px] font-semibold opacity-85">{header}</h2>}
       <ul className="flex flex-col gap-0.5 rounded-[26px] bg-ink/8 p-1.5">
         {rows.map(({ player, place, score }) => {
           const me = player.id === meId;

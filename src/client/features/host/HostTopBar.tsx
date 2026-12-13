@@ -1,4 +1,4 @@
-import { Clock, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
+import { Clock, Monitor, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
@@ -50,7 +50,7 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
             </span>
           </p>
           {game ? (
-            <GameBar code={code} {...game} />
+            <GameBar screenHref={screenHref} {...game} />
           ) : (
             <>
               <span className={pill}>{m.host_screen_lobby()}</span>
@@ -112,8 +112,7 @@ function useScreenHref(code: string | null): string {
   return code && key ? `/screen/${code}?key=${key}` : '/screen';
 }
 
-function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
-  const screenHref = useScreenHref(code);
+function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref: string }) {
   const { phase } = view;
   const round = phase.kind === 'lobby' || phase.kind === 'finished' ? null : phase.round;
   const where = [view.pack?.name, round && roundTitle(round.name, round.index), phase.kind === 'final' && phase.themeName].filter(Boolean).join(' · ');
@@ -146,23 +145,26 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
         {m.host_toolbar_undo()}
         <Kbd>{HOTKEY_LABELS.undo()}</Kbd>
       </Button>
-      <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
-        <a href={screenHref} target="_blank" rel="noreferrer">{m.host_top_screen()}</a>
-      </Button>
-      {round && (
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <Button type="button" variant="ghost" aria-label={m.host_top_menu()} className="size-[34px] rounded-lg p-0 data-[state=open]:bg-muted">
-              <MoreHorizontal aria-hidden="true" />
-            </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              aria-label={m.host_top_menu()}
-              className="z-50 flex w-[260px] flex-col gap-0.5 rounded-xl bg-stage p-1.5 text-sm text-paper shadow-lg"
-            >
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button type="button" variant="ghost" aria-label={m.host_top_menu()} className="size-[34px] rounded-lg p-0 data-[state=open]:bg-muted">
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={4}
+            aria-label={m.host_top_menu()}
+            className="z-50 flex w-[260px] flex-col gap-0.5 rounded-xl bg-stage p-1.5 text-sm text-paper shadow-lg"
+          >
+            <DropdownMenu.Item asChild className="flex h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 outline-none data-[highlighted]:bg-accent">
+              <a href={screenHref} target="_blank" rel="noreferrer">
+                <Monitor aria-hidden="true" className="size-4" />
+                {m.host_top_screen()}
+              </a>
+            </DropdownMenu.Item>
+            {round && <>
               <DropdownMenu.Item onSelect={() => setSettingsOpen(true)} className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent">
                 <Settings2 aria-hidden="true" className="size-4" />
                 {m.host_settings_open()}
@@ -184,10 +186,10 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
                 <Square aria-hidden="true" className="size-4" />
                 {m.host_top_finish()}
               </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      )}
+            </>}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
 
       <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
 

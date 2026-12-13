@@ -467,7 +467,7 @@ describe('RoomService', () => {
         rooms.hostEntered(code);
         clock.advance(5000);
         expect(rooms.screenView(code).hostConnected).toBe(true);
-        expect(stepOf(rooms, code)).toBe('awaitReveal');
+        expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
       });
 
       it('нет пульта дольше 3 с — пауза с момента закрытия, при возврате окно кнопки дорабатывает остаток', async () => {
@@ -491,7 +491,7 @@ describe('RoomService', () => {
         clock.advance(3999);
         expect(stepOf(rooms, code)).toBe('open');
         clock.advance(1);
-        expect(stepOf(rooms, code)).toBe('awaitReveal');
+        expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
       });
 
       it('закрылась одна из двух вкладок пульта — паузы нет', async () => {
@@ -505,14 +505,25 @@ describe('RoomService', () => {
       });
     });
 
-    it('никто не нажал → awaitReveal по таймеру (5 с по умолчанию)', async () => {
+    it('по таймеру заканчивает отсчёт и принимает позднее нажатие', async () => {
       const env = await inGame();
+      const { rooms, code, clock, broadcaster } = env;
+      const playerId = env.ids[0]!;
       await openQuestion(env);
-      env.clock.advance(4999);
-      expect(stepOf(env.rooms, env.code)).toBe('open');
-      env.clock.advance(1);
-      expect(stepOf(env.rooms, env.code)).toBe('awaitReveal');
-      expect(env.clock.pending).toBe(0);
+      clock.advance(4999);
+      expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: { durationMs: 5000 } });
+      clock.advance(1);
+      expect(broadcaster.screens.at(-1)?.phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
+      expect(broadcaster.players.findLast((event) => event.playerId === playerId)?.view.phase)
+        .toMatchObject({ button: 'open', timer: null, answers: null });
+      expect(clock.pending).toBe(0);
+
+      clock.advance(10_000);
+      rooms.buzz(code, playerId);
+      clock.advance(30);
+      expect(rooms.playerView(code, playerId).phase).toMatchObject({ button: 'answering' });
+      await rooms.hostAction(code, { type: 'reveal' });
+      expect(() => rooms.buzz(code, playerId)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
     });
 
     it('updateSettings в лобби: таймер никто-не-нажал и конец раунда берут новые значения', async () => {
@@ -534,7 +545,7 @@ describe('RoomService', () => {
       clock.advance(1999);
       expect(stepOf(rooms, code)).toBe('open');
       clock.advance(1);
-      expect(stepOf(rooms, code)).toBe('awaitReveal');
+      expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
       await rooms.hostAction(code, { type: 'reveal' });
       expect(stepOf(rooms, code)).toBe('reveal');
     });
@@ -548,7 +559,7 @@ describe('RoomService', () => {
       clock.advance(6999);
       expect(stepOf(rooms, code)).toBe('open');
       clock.advance(1);
-      expect(stepOf(rooms, code)).toBe('awaitReveal');
+      expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
     });
 
     it('при смене состояния прежний таймер заменяется (один на комнату)', async () => {
@@ -588,7 +599,7 @@ describe('RoomService', () => {
       expect(env.broadcaster.host).toEqual([]);
       expect(env.clock.pending).toBe(1);
       env.clock.advance(5000);
-      expect(stepOf(env.rooms, env.code)).toBe('awaitReveal');
+      expect(env.rooms.screenView(env.code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
     });
 
     it('ошибки правил: pick вне табло → wrong_phase', async () => {

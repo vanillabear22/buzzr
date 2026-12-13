@@ -104,7 +104,7 @@ function CatPanel({ view, phase, busy, run }: HostSpecialProps) {
 
   return (
     <>
-      <section className="flex shrink-0 flex-col gap-4 rounded-xl bg-stage p-6">
+      <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl bg-stage p-6">
         <header className="flex flex-wrap items-center gap-2.5">
           <span className={pill}>{m.host_special_cat()}</span>
           <h2 className="text-[17px] font-semibold">{title}</h2>
@@ -145,7 +145,6 @@ function CatPanel({ view, phase, busy, run }: HostSpecialProps) {
           </div>
         ) : null}
       </section>
-      <span className="flex-1" />
       <Bar
         title={giving
           ? target ? m.host_special_receiver({ name: byId(target)?.name ?? '' }) : m.host_special_pick_receiver()
@@ -184,7 +183,7 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
 
   return (
     <>
-      <section className="flex shrink-0 flex-col gap-[18px] rounded-xl bg-stage p-6">
+      <section className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto rounded-xl bg-stage p-6">
         <header className="flex flex-wrap items-center gap-2.5">
           <span className={pill}>{m.host_type_stake()}</span>
           <span className={pill}>{phase.themeName}</span>
@@ -229,7 +228,6 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
           )}
         </div>
       </section>
-      <span className="flex-1" />
       <Bar
         title={m.host_special_turn({ name: turn?.name ?? m.common_player_fallback() })}
         hint={canRaise ? m.host_special_raise_range({ min: formatScore(controls.minRaise), max: formatScore(controls.max) }) : undefined}

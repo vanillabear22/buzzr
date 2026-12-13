@@ -63,8 +63,10 @@ export const GameSettings = z.object({
   revealAfterCorrect: z.enum(['host', 'auto']),
   /** После неверного ответа: `rebuzz` — кнопки открываются заново, `queue` — отвечает следующий из нажавших. */
   answerOrder: z.enum(['rebuzz', 'queue']).default('rebuzz'),
-  /** Показывать ли строку счёта на общем экране и телефонах игроков. */
+  /** Показывать ли счёт на общем экране и телефонах игроков. */
   showPlayerScores: z.boolean().default(true),
+  /** Показывать ли нижнюю панель участников на общем экране во время игры. */
+  showScreenParticipants: z.boolean().default(true),
   /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от начала чтения (0 — сразу, без чтения). */
   openButtons: z.enum(['host', 'auto']).default('host'),
   openDelaySec: z.int().min(0).max(60).default(3),
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   revealAfterCorrect: 'host',
   answerOrder: 'rebuzz',
   showPlayerScores: true,
+  showScreenParticipants: true,
   openButtons: 'host',
   openDelaySec: 3,
 };
@@ -91,7 +94,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 const FalseStarts = z.record(ParticipantId, z.number());
 
 /** Шаг вопроса. */
-/** Почему вопрос ждёт показа ответа ведущим: никто не нажал, все ошиблись, верно, неверно (соло). */
+/** Причина ожидания показа ответа. `noBuzz` читается из сохранений прежних версий. */
 export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
 export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
 
@@ -99,7 +102,14 @@ export const Step = z.discriminatedUnion('kind', [
   /** Контент показан, кнопки закрыты; `startedAt` — начало чтения (для автооткрытия). */
   z.object({ kind: z.literal('reading'), startedAt: z.number().default(0), falseStarts: FalseStarts }),
   /** Кнопки открыты; непустой `buzzes` — идёт окно одновременных нажатий. */
-  z.object({ kind: z.literal('open'), openedAt: z.number(), falseStarts: FalseStarts, buzzes: z.array(Buzz) }),
+  z.object({
+    kind: z.literal('open'),
+    openedAt: z.number(),
+    falseStarts: FalseStarts,
+    buzzes: z.array(Buzz),
+    /** Отсчёт закончился, но кнопки ещё открыты. */
+    buzzTimedOut: z.literal(true).optional(),
+  }),
   /** Отвечает победитель; `buzzes` — все нажатия (для показа отставания). */
   z.object({ kind: z.literal('answering'), playerId: ParticipantId, startedAt: z.number(), buzzes: z.array(Buzz) }),
   /**

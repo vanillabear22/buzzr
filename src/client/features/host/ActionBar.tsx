@@ -2,7 +2,7 @@ import { Clock, Users } from 'lucide-react';
 import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
-import { formatDelta, formatScore } from '@/lib/format';
+import { formatDelta } from '@/lib/format';
 import { playerBg, playerHex } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
@@ -51,12 +51,15 @@ function IntentButton({ intent, run, busy, hotkey, look = 'main', children }: In
   );
 }
 
-function Status({ title, hint }: { title: React.ReactNode; hint?: string | undefined }) {
+function Status({ title }: { title: React.ReactNode }) {
   return (
-    <div role="status" className="flex min-w-0 flex-col gap-1">
-      <span className="text-[17px] font-semibold">{title}</span>
-      {hint && <span className="text-[13px] text-haze">{hint}</span>}
-    </div>
+    <p
+      role="status"
+      title={typeof title === 'string' ? title : undefined}
+      className="min-w-36 truncate text-[17px] leading-5 font-semibold"
+    >
+      {title}
+    </p>
   );
 }
 
@@ -64,7 +67,6 @@ function IconBadge({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-haze [&_svg]:size-[22px]">{children}</span>;
 }
 
-const signedStake = (value: number) => <span className="font-mono">{formatScore(value)}</span>;
 const signed = (delta: number) => <span className="font-mono">{formatDelta(delta)}</span>;
 
 interface ActionBarProps {
@@ -85,7 +87,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
   if (phase.kind === 'roundIntro') {
     content = (
       <>
-        <Status title={m.host_phase_round_intro()} hint={m.host_panel_round_hint()} />
+        <Status title={m.host_phase_round_intro()} />
         <span className="flex-1" />
         <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_action_start_round()}</IntentButton>
       </>
@@ -93,7 +95,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
   } else if (phase.kind === 'finished') {
     content = (
       <>
-        <Status title={m.host_action_play_again()} hint={m.host_panel_play_again_hint()} />
+        <Status title={m.host_phase_finished()} />
         <span className="flex-1" />
         <IntentButton intent={{ type: 'playAgain' }} hotkey="playAgain" {...shared}>{m.host_action_play_again()}</IntentButton>
       </>
@@ -105,11 +107,6 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
         {m.host_action_reveal()}
       </IntentButton>
     );
-    const undo = (label: string) =>
-      view.canUndo && (
-        <IntentButton intent={{ type: 'undo' }} hotkey="undo" look="quiet" {...shared}>{label}</IntentButton>
-      );
-
     if (step === 'reading') {
       const auto = view.settings.openButtons === 'auto';
       content = (
@@ -118,10 +115,8 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
             title={playing === 'video' ? m.host_panel_media_video_title()
               : playing === 'audio' ? m.host_panel_media_audio_title()
               : auto ? m.host_panel_auto_title() : m.host_panel_reading_title()}
-            hint={auto ? m.host_panel_auto_hint() : playing ? m.host_panel_media_hint() : m.host_panel_reading_hint()}
           />
           <span className="flex-1" />
-          {reveal('quiet')}
           <IntentButton intent={{ type: 'openButtons' }} hotkey="openButtons" {...shared}>
             {auto ? m.host_action_open_now() : m.host_action_open_buttons()}
           </IntentButton>
@@ -130,29 +125,27 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
     } else if (step === 'open') {
       content = (
         <>
-          <Status title={m.host_phase_open()} hint={m.host_panel_open_hint()} />
-          {phase.timer && <div className="ml-6"><StepTimer timer={phase.timer} label={m.host_timer_buzz()} /></div>}
+          <Status title={m.host_phase_open()} />
+          {phase.timer && <div className="min-w-24"><StepTimer timer={phase.timer} label={m.host_timer_buzz()} /></div>}
           <span className="flex-1" />
           {reveal('main')}
         </>
       );
     } else if (step === 'answering') {
       const player = byId(phase.answeringId);
-      const nominal = phase.board.themes[phase.themeIndex]?.cells.find((cell) => cell.questionIndex === phase.questionIndex)?.price ?? phase.price;
       content = (
         <>
-          <div role="status" className={cn('flex flex-col gap-0.5 rounded-[10px] px-4 py-2.5 text-ink', player ? playerBg(player.color) : 'bg-haze')}>
-            <span className="text-xs font-medium">{m.host_panel_answering()}</span>
-            <span className="font-title text-xl font-bold">{player?.name ?? m.common_player_fallback()}</span>
+          <div role="status" className={cn('flex h-11 min-w-40 items-center gap-2 rounded-[10px] px-3 text-ink', player ? playerBg(player.color) : 'bg-haze')}>
+            <span className="shrink-0 text-xs font-medium">{m.host_panel_answering()}</span>
+            <span title={player?.name} className="truncate font-title text-base font-bold">{player?.name ?? m.common_player_fallback()}</span>
           </div>
           {phase.solo && (
             <Status
-              title={<>{m.host_panel_solo_stake()} {signedStake(phase.solo.win)}{nominal !== phase.solo.win && ` ${m.host_panel_solo_instead({ price: formatScore(nominal) })}`}</>}
-              hint={m.host_panel_solo_hint({ win: formatDelta(phase.solo.win), lose: formatDelta(-phase.solo.lose) })}
+              title={m.host_panel_solo_score({ win: formatDelta(phase.solo.win), lose: formatDelta(-phase.solo.lose) })}
             />
           )}
           {phase.timer && (
-            <div className="ml-6">
+            <div className="min-w-24">
               <StepTimer timer={phase.timer} label={m.host_timer_answering()} color={player ? playerHex(player.color) : undefined} />
             </div>
           )}
@@ -183,23 +176,16 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
                 </>
               ) : reason === 'noBuzz' ? m.host_panel_await_no_buzz() : m.host_panel_await_all_wrong()
             }
-            hint={m.host_panel_await_hint()}
           />
           <span className="flex-1" />
-          {reason !== 'noBuzz' && undo(m.host_action_undo_verdict())}
           {reveal('main')}
         </>
       );
     } else if (step === 'reveal') {
-      const summary = phase.results
-        .filter((result) => result.delta !== 0)
-        .map((result) => `${byId(result.playerId)?.name ?? m.common_player_fallback()} ${formatDelta(result.delta)}`)
-        .join(' · ');
       content = (
         <>
-          <Status title={m.host_panel_reveal_title()} hint={summary || undefined} />
+          <Status title={m.host_panel_reveal_title()} />
           <span className="flex-1" />
-          {undo(m.host_toolbar_undo())}
           <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_action_to_board()}</IntentButton>
         </>
       );
@@ -209,7 +195,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
 
   if (!content) return null;
   return (
-    <div role="group" aria-label={m.host_action_group()} className="flex shrink-0 flex-wrap items-center gap-4 rounded-xl bg-stage px-6 py-5">
+    <div role="group" aria-label={m.host_action_group()} className="flex h-16 shrink-0 items-center gap-4 overflow-x-auto overflow-y-hidden rounded-xl bg-stage px-6">
       {content}
     </div>
   );

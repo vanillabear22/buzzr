@@ -3,8 +3,13 @@ import { m } from '@/i18n';
 import { PlayerDot } from '@/ui/player-dot';
 import { questionJournal } from './journal.ts';
 
-/** Журнал текущего вопроса под панелью шага (HostJournal). */
-export function HostJournal({ phase, players }: { phase: Extract<HostPhaseView, { kind: 'question' }>; players: readonly PlayerPublic[] }) {
+/** Журнал текущего вопроса на пульте ведущего. */
+export function HostJournal({ phase, players, hidden }: {
+  phase: Extract<HostPhaseView, { kind: 'question' }>;
+  players: readonly PlayerPublic[];
+  hidden?: boolean;
+}) {
+  if (hidden) return null;
   const rows = questionJournal(phase, players);
   return (
     <section aria-label={m.host_journal_title()} className="flex shrink-0 gap-5 rounded-xl bg-stage px-5 py-3">

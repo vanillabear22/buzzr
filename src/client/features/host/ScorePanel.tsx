@@ -42,9 +42,9 @@ export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChoo
             key={player.id}
             player={player}
             mark={player.id === answeringId ? m.host_score_answering() : player.id === chooserId ? m.host_score_choosing() : null}
-            active={player.id === answeringId}
+            active={player.id === (answeringId ?? chooserId)}
             delta={deltas.get(player.id) ?? 0}
-            assign={!canSetChooser ? 'none' : player.id === chooserId ? 'spacer' : 'button'}
+            canAssign={canSetChooser && player.id !== chooserId}
             busy={busy}
             run={run}
             remove={remove}
@@ -76,13 +76,13 @@ interface ScoreRowProps {
   mark: string | null;
   active: boolean;
   delta: number;
-  assign: 'none' | 'spacer' | 'button';
+  canAssign: boolean;
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
   remove: (playerId: string) => void;
 }
 
-function ScoreRow({ player, mark, active, delta, assign, busy, run, remove }: ScoreRowProps) {
+function ScoreRow({ player, mark, active, delta, canAssign, busy, run, remove }: ScoreRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -105,20 +105,29 @@ function ScoreRow({ player, mark, active, delta, assign, busy, run, remove }: Sc
   }
 
   return (
-    <li className={cn('flex flex-col gap-2 rounded-lg px-3 py-2.5', active ? 'bg-accent' : 'bg-bar', !player.connected && 'opacity-70')}>
+    <li className={cn(
+      'flex flex-col gap-2 rounded-lg px-3 py-2.5',
+      active ? cn(playerBg(player.color), 'text-ink') : 'bg-bar',
+      !player.connected && 'opacity-70',
+    )}>
       <div className="flex items-center gap-2.5">
-        <PlayerDot color={player.color} className="size-2.5" />
-        <span className="min-w-0 truncate font-medium">{player.name}</span>
-        {mark && <span className={cn('rounded-md px-2 py-[3px] text-xs font-medium whitespace-nowrap text-ink', playerBg(player.color))}>{mark}</span>}
-        {!player.connected && <span className="text-xs text-destructive">{m.host_score_offline()}</span>}
+        <PlayerDot color={player.color} className={cn('size-2.5', active && 'bg-ink')} />
+        <span className="min-w-0 truncate font-medium">
+          {player.name}
+          {mark && <span className="sr-only"> {mark}</span>}
+        </span>
+        {!player.connected && <span className={cn('shrink-0 text-xs', !active && 'text-destructive')}>{m.host_score_offline()}</span>}
         <span className="flex-1" />
-        {delta !== 0 && <span className="font-mono text-xs text-haze">{formatDelta(delta)}</span>}
+        {delta !== 0 && <span className={cn('font-mono text-xs', !active && 'text-haze')}>{formatDelta(delta)}</span>}
         <button
           type="button"
           aria-label={m.host_score_edit({ name: player.name })}
           aria-expanded={editing}
           onClick={() => (editing ? setEditing(false) : open())}
-          className="rounded font-mono text-[15px] font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className={cn(
+            'rounded font-mono text-[15px] font-semibold outline-none focus-visible:ring-[3px]',
+            active ? 'hover:bg-ink/15 focus-visible:ring-ink' : 'hover:text-primary focus-visible:ring-ring/50',
+          )}
         >
           {formatScore(player.score)}
         </button>
@@ -129,14 +138,16 @@ function ScoreRow({ player, mark, active, delta, assign, busy, run, remove }: Sc
             disabled={busy}
             aria-label={m.host_lobby_kick({ name: player.name })}
             title={m.host_lobby_kick({ name: player.name })}
-            className="size-7 rounded-md p-0 text-haze"
+            className={cn(
+              'size-7 rounded-md p-0',
+              active ? 'text-ink hover:bg-ink/15 hover:text-ink dark:hover:bg-ink/15 focus-visible:ring-ink' : 'text-haze',
+            )}
             onClick={() => remove(player.id)}
           >
             <X aria-hidden="true" className="size-3.5" />
           </Button>
         )}
-        {assign === 'spacer' && <span aria-hidden="true" className="w-7 shrink-0" />}
-        {assign === 'button' && (
+        {canAssign && (
           <Button
             type="button"
             variant="secondary"
@@ -151,7 +162,11 @@ function ScoreRow({ player, mark, active, delta, assign, busy, run, remove }: Sc
         )}
       </div>
       {editing && (
-        <form onSubmit={(event) => void submit(event)} className="flex items-start gap-2" noValidate>
+        <form
+          onSubmit={(event) => void submit(event)}
+          className={cn('flex items-start gap-2', active && 'rounded-md bg-bar p-2 text-paper')}
+          noValidate
+        >
           <div className="flex-1">
             <label htmlFor={inputId} className="sr-only">
               {m.host_score_new_label({ name: player.name })}

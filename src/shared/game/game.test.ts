@@ -241,12 +241,14 @@ describe('кнопка', () => {
     expect(code(state, { type: 'buzz', at: 1300, playerId: 'p1' })).toBe('cannot_buzz');
   });
 
-  it('никто не нажал за BUZZ_TIMEOUT_MS → awaitReveal noBuzz, очки не меняются', () => {
+  it('конец отсчёта оставляет кнопки открытыми и снимает дедлайн', () => {
     const state = opened();
     expect(must(reduce(state, { type: 'timeout', at: 1000 + BUZZ_TIMEOUT_MS - 1, random: 0 }))).toBe(state);
-    const revealed = run(state, { type: 'timeout', at: 1000 + BUZZ_TIMEOUT_MS, random: 0 });
-    expect(revealed.phase).toMatchObject({ kind: 'question', step: { kind: 'awaitReveal', reason: 'noBuzz' } });
-    expect(revealed.players.every((p) => p.score === 0)).toBe(true);
+    const expired = run(state, { type: 'timeout', at: 1000 + BUZZ_TIMEOUT_MS, random: 0 });
+    expect(expired.phase).toMatchObject({ kind: 'question', step: { kind: 'open', buzzTimedOut: true } });
+    expect(expired.players.every((p) => p.score === 0)).toBe(true);
+    expect(nextDeadline(expired)).toBeNull();
+    expect(must(reduce(expired, { type: 'timeout', at: 2000 + BUZZ_TIMEOUT_MS, random: 0 }))).toBe(expired);
   });
 
   it('nextDeadline: окно, тайм-аут, иначе null', () => {
@@ -499,10 +501,12 @@ describe('сериализация', () => {
 });
 
 describe('правки ревью', () => {
-  it('buzz в open после BUZZ_TIMEOUT_MS без нажатий → buzz_closed', () => {
+  it('принимает нажатие, пришедшее после дедлайна раньше обработки таймера', () => {
     const state = opened();
-    expect(code(state, { type: 'buzz', at: 1000 + BUZZ_TIMEOUT_MS, playerId: 'p1' })).toBe('buzz_closed');
-    run(state, { type: 'buzz', at: 1000 + BUZZ_TIMEOUT_MS - 1, playerId: 'p1' });
+    const at = 1000 + BUZZ_TIMEOUT_MS;
+    const buzzed = run(state, { type: 'buzz', at, playerId: 'p1' });
+    expect(buzzed.phase).toMatchObject({ step: { kind: 'open', buzzTimedOut: true, buzzes: [{ playerId: 'p1', at }] } });
+    expect(nextDeadline(buzzed)).toEqual({ at: at + BUZZ_WINDOW_MS });
   });
 
   it('undo в open сбрасывает falseStarts', () => {

@@ -64,16 +64,33 @@ describe('GameSettings и updateSettings', () => {
     delete oldGame.roundStartedAt;
     expect(State.parse({ ...started(), game: oldGame }).game?.roundStartedAt).toBeNull();
   });
+
+  it('сохранённая игра без настройки панели показывает участников', () => {
+    const state = started();
+    const legacySettings: Record<string, unknown> = { ...state.settings };
+    delete legacySettings.showScreenParticipants;
+    expect(toScreenView(State.parse({ ...state, settings: legacySettings }), 0).showScreenParticipants).toBe(true);
+  });
 });
 
 describe('updateSettings в игре: действует сразу', () => {
+  it('переключает панель общего экрана независимо от показа счёта', () => {
+    const state = board({ showPlayerScores: false });
+    const hidden = run(state, { type: 'updateSettings', at: 2, settings: { ...state.settings, showScreenParticipants: false } });
+    expect(toScreenView(hidden, 2)).toMatchObject({ showScreenParticipants: false, showPlayerScores: false });
+    expect(toPlayerView(hidden, 'p1', 2)).not.toHaveProperty('showScreenParticipants');
+
+    const shown = run(hidden, { type: 'updateSettings', at: 3, settings: { ...hidden.settings, showScreenParticipants: true } });
+    expect(toScreenView(shown, 3)).toMatchObject({ showScreenParticipants: true, showPlayerScores: false });
+  });
+
   it('окно кнопки удлиняется: прежний срок игнорируется, новый закрывает кнопки, таймер показывает новую длительность', () => {
     const open = run(pick(board({ buzzSec: 5 })), { type: 'openButtons', at: 1000 });
     const longer = run(open, { type: 'updateSettings', at: 4000, settings: withSettings({ buzzSec: 10 }) });
     expect(nextDeadline(longer)).toEqual({ at: 11000 });
     expect(toHostView(longer, 4000).phase).toMatchObject({ timer: { startedAt: 1000, durationMs: 10000 } });
     expect(step(run(longer, { type: 'timeout', at: 6000, random: 0 }))?.kind).toBe('open');
-    expect(step(run(longer, { type: 'timeout', at: 11000, random: 0 }))).toMatchObject({ kind: 'awaitReveal', reason: 'noBuzz' });
+    expect(step(run(longer, { type: 'timeout', at: 11000, random: 0 }))).toMatchObject({ kind: 'open', buzzTimedOut: true });
   });
 
   it('время раунда ниже прошедшего: срок уже наступил, timeout сразу завершает раунд', () => {
@@ -94,16 +111,22 @@ describe('updateSettings в игре: действует сразу', () => {
 });
 
 describe('awaitReveal: переходы', () => {
-  it('никто не нажал: timeout → awaitReveal noBuzz; ответ открывает reveal, затем next', () => {
+  it('после таймера игрок ещё может нажать; показ ответа закрывает приём нажатий', () => {
     const open = run(pick(board({ buzzSec: 3 })), { type: 'openButtons', at: 1000 });
     expect(step(run(open, { type: 'timeout', at: 3999, random: 0 }))?.kind).toBe('open');
-    const await_ = run(open, { type: 'timeout', at: 4000, random: 0 });
-    expect(step(await_)).toEqual({ kind: 'awaitReveal', reason: 'noBuzz' });
-    expect(code(await_, { type: 'next', at: 4001 })).toBe('wrong_phase');
-    expect(code(await_, { type: 'buzz', at: 4001, playerId: 'p1' })).toBe('wrong_phase');
-    expect(code(await_, { type: 'openButtons', at: 4001 })).toBe('wrong_phase');
-    const revealed = run(await_, { type: 'reveal', at: 4001 });
+    const expired = run(open, { type: 'timeout', at: 4000, random: 0 });
+    expect(toPlayerView(expired, 'p1', 4000)?.phase)
+      .toMatchObject({ step: { kind: 'open' }, button: 'open', timer: null, answers: null });
+    expect(code(expired, { type: 'next', at: 4001 })).toBe('wrong_phase');
+    expect(code(expired, { type: 'openButtons', at: 4001 })).toBe('wrong_phase');
+
+    const late = run(expired, { type: 'buzz', at: 4100, playerId: 'p1' });
+    const answering = run(late, { type: 'timeout', at: 4100 + BUZZ_WINDOW_MS, random: 0 });
+    expect(step(answering)).toMatchObject({ kind: 'answering', playerId: 'p1' });
+
+    const revealed = run(expired, { type: 'reveal', at: 4001 });
     expect(step(revealed)).toEqual({ kind: 'reveal' });
+    expect(code(revealed, { type: 'buzz', at: 4002, playerId: 'p1' })).toBe('wrong_phase');
     expect(run(revealed, { type: 'next', at: 4002 }).phase.kind).toBe('board');
   });
 
@@ -172,11 +195,13 @@ describe('awaitReveal: переходы', () => {
     expect(state.game?.stats.p1).toEqual({ correct: 0, wrong: 0 });
   });
 
-  it('undo из awaitReveal noBuzz возвращает вопрос на чтение; undo из reveal — в awaitReveal', () => {
+  it('после таймера undo возвращает к чтению, а отмена показа открывает кнопки без нового таймера', () => {
     const noBuzz = run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 });
     expect(step(run(noBuzz, { type: 'undo', at: 7000 }))?.kind).toBe('reading');
     const revealed = run(noBuzz, { type: 'reveal', at: 6100 });
-    expect(step(run(revealed, { type: 'undo', at: 7000 }))).toEqual({ kind: 'awaitReveal', reason: 'noBuzz' });
+    const undone = run(revealed, { type: 'undo', at: 7000 });
+    expect(step(undone)).toMatchObject({ kind: 'open', buzzTimedOut: true });
+    expect(nextDeadline(undone)).toBeNull();
   });
 });
 
@@ -294,15 +319,19 @@ describe('нестандартные таймеры', () => {
     expect(nextDeadline(buzzed)).toEqual({ at: 1100 + BUZZ_WINDOW_MS });
     const answering = run(buzzed, { type: 'timeout', at: 1200, random: 0 });
     expect(toHostView(answering, 0).phase).toMatchObject({ timer: { startedAt: 1200, durationMs: 40000 } });
-    expect(step(run(open, { type: 'timeout', at: 13000, random: 0 }))?.kind).toBe('awaitReveal');
+    expect(step(run(open, { type: 'timeout', at: 13000, random: 0 }))).toMatchObject({ kind: 'open', buzzTimedOut: true });
     expect(step(run(open, { type: 'timeout', at: 12999, random: 0 }))?.kind).toBe('open');
     expect(code(run(open, { type: 'buzz', at: 12999, playerId: 'p1' }), { type: 'buzz', at: 13000, playerId: 'p2' })).toBe('ok');
   });
 
-  it('buzz после buzzSec без нажатий → buzz_closed', () => {
-    const open = run(pick(board({ buzzSec: 2 })), { type: 'openButtons', at: 1000 });
-    expect(code(open, { type: 'buzz', at: 2999, playerId: 'p1' })).toBe('ok');
-    expect(code(open, { type: 'buzz', at: 3000, playerId: 'p1' })).toBe('buzz_closed');
+  it('старое сохранение после тайм-аута позволяет нажать только невыбывшим игрокам', () => {
+    const state = pick(board({}));
+    const restored = State.parse({ ...state, phase: { ...state.phase, excluded: ['p2'], step: { kind: 'awaitReveal', reason: 'noBuzz' } } });
+    expect(toPlayerView(restored, 'p1', 3000)?.phase).toMatchObject({ step: { kind: 'open' }, button: 'open', timer: null });
+    expect(toPlayerView(restored, 'p2', 3000)?.phase).toMatchObject({ button: 'excluded' });
+    expect(code(restored, { type: 'buzz', at: 3000, playerId: 'p2' })).toBe('cannot_buzz');
+    expect(step(run(restored, { type: 'buzz', at: 3000, playerId: 'p1' })))
+      .toMatchObject({ kind: 'open', buzzTimedOut: true, buzzes: [{ playerId: 'p1', at: 3000 }] });
   });
 
   it('stakeSec: дедлайн хода ставки и timer во view', () => {
@@ -402,21 +431,21 @@ describe('время раунда', () => {
   });
 });
 
-describe('views на awaitReveal', () => {
-  const states = [
-    judged({}, true),
-    run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
-  ];
-
-  it.each([0, 1])('ответы и пояснения скрыты от экрана и игрока; ведущий видит (случай %d)', (index) => {
-    const state = states[index] as State;
-    expect(step(state)?.kind).toBe('awaitReveal');
+describe('views до показа ответа', () => {
+  it.each([
+    { state: judged({}, true), kind: 'awaitReveal', button: 'closed' },
+    {
+      state: run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
+      kind: 'open',
+      button: 'open',
+    },
+  ])('ответы и пояснения скрыты от экрана и игрока на шаге $kind', ({ state, kind, button }) => {
     const screen = toScreenView(state, 7000).phase;
-    expect(screen).toMatchObject({ step: { kind: 'awaitReveal' }, answers: null, answerContent: null });
+    expect(screen).toMatchObject({ step: { kind }, answers: null, answerContent: null });
     const player = toPlayerView(state, 'p2', 7000)?.phase;
-    expect(player).toMatchObject({ step: { kind: 'awaitReveal' }, answers: null, button: 'closed' });
+    expect(player).toMatchObject({ step: { kind }, answers: null, button });
     for (const view of [screen, player]) expect(JSON.stringify(view)).not.toMatch(/ответ Q1|СЕКРЕТНЫЙ|пояснение|Audio/);
-    expect(toHostView(state, 7000).phase).toMatchObject({ step: { kind: 'awaitReveal' }, answers: ['ответ Q1'] });
+    expect(toHostView(state, 7000).phase).toMatchObject({ step: { kind }, answers: ['ответ Q1'] });
   });
 
   it('результаты ответа (ScoreChanges) видны экрану на awaitReveal', () => {

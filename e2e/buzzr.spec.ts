@@ -108,7 +108,7 @@ test('ведущий и три игрока проходят игру до ит�
 
         await host.getByRole('button', { name: /^Открыть кнопки/ }).click();
         await player.page.getByRole('button', { name: 'Жми' }).tap();
-        await expect(player.page.getByRole('button', { name: 'Ваш ответ — говорите вслух' })).toBeVisible();
+        await expect(player.page.getByRole('button', { name: 'Отвечайте вслух' })).toBeVisible();
         await expect(host.getByRole('status').filter({ hasText: 'Отвечает' })).toContainText(player.name);
         await host.getByRole('button', { name: /^Верно/ }).click();
         await expect(tv.getByText(question.answer, { exact: true })).toHaveCount(0);

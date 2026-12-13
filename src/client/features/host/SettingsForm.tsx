@@ -288,6 +288,13 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           disabled={disabled}
           onChange={(showPlayerScores) => send({ ...settings, showPlayerScores })}
         />
+        <Switch
+          label={m.host_settings_show_screen_participants()}
+          hint={m.host_settings_show_screen_participants_hint()}
+          checked={settings.showScreenParticipants}
+          disabled={disabled}
+          onChange={(showScreenParticipants) => send({ ...settings, showScreenParticipants })}
+        />
       </Group>
       {invalidKeys.length > 0 && (
         <p role="alert" className="text-xs text-destructive">

@@ -24,8 +24,8 @@ function questionSounds(previous: ScreenPhaseView, current: QuestionPhase, sound
 
   if (current.step.kind === 'open' && (before?.step.kind !== 'open' ||
     (current.timer !== null && current.timer.startedAt !== before.timer?.startedAt))) sounds.push('buttons');
+  if (current.buzzTimedOut && before?.step.kind === 'open' && !before.buzzTimedOut) sounds.push('buzzTimeout');
   if (current.buzzes.length > 0 && !before?.buzzes.length) sounds.push('buzz');
-  if (current.step.reason === 'noBuzz' && before?.step.reason !== 'noBuzz') sounds.push('buzzTimeout');
   if (before && before.step.kind !== 'reveal' && current.step.kind === 'reveal') sounds.push('reveal');
 }
 

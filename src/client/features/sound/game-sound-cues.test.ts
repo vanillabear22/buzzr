@@ -53,12 +53,17 @@ describe('звуки общего экрана', () => {
     expect(cues(revealed, revealed)).toEqual([]);
   });
 
-  it('озвучивает закрытие окна кнопок без нажатий и последующий ручной показ', () => {
+  it('озвучивает конец отсчёта один раз, позднее нажатие и ручной показ', () => {
     const open = opened();
-    const expired = run(open, { type: 'timeout', at: 1000 + DEFAULT_SETTINGS.buzzSec * 1000, random: 0 });
+    const at = 1000 + DEFAULT_SETTINGS.buzzSec * 1000;
+    const expired = run(open, { type: 'timeout', at, random: 0 });
+    const revealed = run(expired, { type: 'reveal', at: at + 100 });
     expect(cues(open, expired)).toEqual(['buzzTimeout']);
     expect(cues(expired, expired)).toEqual([]);
-    expect(cues(expired, run(expired, { type: 'reveal', at: 10_000 }))).toEqual(['reveal']);
+    expect(cues(expired, run(expired, { type: 'buzz', at: at + 10, playerId: 'p1' }))).toEqual(['buzz']);
+    expect(cues(open, run(open, { type: 'buzz', at, playerId: 'p1' }))).toEqual(['buzzTimeout', 'buzz']);
+    expect(cues(expired, revealed)).toEqual(['reveal']);
+    expect(cues(revealed, run(revealed, { type: 'undo', at: at + 200 }))).toEqual(['buttons']);
   });
 
   it('для спецвопроса ждёт появления контента', () => {

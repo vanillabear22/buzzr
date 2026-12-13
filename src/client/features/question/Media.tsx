@@ -8,14 +8,16 @@ interface MediaProps {
   item: MediaItem;
   waiting: boolean;
   onComplete: () => void;
-  /** Медиа занимает всё оставшееся место по высоте и не обрезается. */
-  fit?: boolean;
+  /** В режиме center медиа сжимается рядом с текстом и сохраняет свои пропорции. */
+  fit?: boolean | 'center';
 }
 
-/** Обёртка, которая растягивает медиа на свободную высоту колонки. */
-function FitFrame({ fit, children }: { fit: boolean; children: React.ReactNode }) {
+function FitFrame({ fit, children }: { fit: MediaProps['fit']; children: React.ReactNode }) {
   if (!fit) return children;
-  return <div className="relative min-h-[20vh] w-full flex-1">{children}</div>;
+  const frameClass = fit === 'center'
+    ? 'relative grid min-h-12 w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center'
+    : 'relative min-h-[20vh] w-full flex-1';
+  return <div className={frameClass}>{children}</div>;
 }
 
 function time(seconds: number): string {
@@ -35,7 +37,10 @@ function readClock(media: HTMLMediaElement, limit: number | undefined): Clock {
   return { position: Math.min(media.currentTime, duration), duration, paused: media.paused };
 }
 
-const mediaClass = (fit: boolean) => (fit ? 'absolute inset-0 size-full object-contain' : 'max-h-[55vh] w-full object-contain');
+function mediaClass(fit: MediaProps['fit']): string {
+  if (fit === 'center') return 'max-h-full max-w-full object-contain';
+  return fit ? 'absolute inset-0 size-full object-contain' : 'max-h-[55vh] w-full object-contain';
+}
 
 function Failed({ children }: { children: string }) {
   return (

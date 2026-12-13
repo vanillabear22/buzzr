@@ -17,7 +17,7 @@ export function StepTimer({ timer, label, color }: { timer: TimerView; label: st
       <div aria-hidden="true" className="h-1.5 w-[220px] overflow-hidden rounded-full bg-muted">
         <div className="h-full bg-current" style={{ width: `${countdown.fraction * 100}%` }} />
       </div>
-      <span role="timer" aria-label={label} className={up ? 'text-sm font-semibold text-destructive' : 'font-mono text-sm'}>
+      <span role="timer" aria-label={label} className={up ? 'shrink-0 text-sm font-semibold text-destructive' : 'shrink-0 font-mono text-sm'}>
         {up ? m.host_timer_up() : formatClock(countdown.remainingMs)}
       </span>
     </div>

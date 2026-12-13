@@ -93,7 +93,7 @@
   "play_cat_not_self": "Себе отдать нельзя",
   "play_cat_yours": "Вам кот · тема",
   "play_auction_my_turn": "Аукцион · номинал {price} · ваш ход",
-  "play_auction_bid_now": "Ставка сейчас",
+  "play_auction_bid_now": "Текущая ставка",
   "play_auction_first": "Вы начинаете торги",
   "play_auction_range": "от {min} до {max}",
   "play_auction_nominal": "Аукцион · номинал {price}",
@@ -114,7 +114,7 @@
   "play_can_change_stake": "Можно изменить, пока сдали не все",
   "play_change_stake": "Изменить ставку",
   "play_final_stake": "ставка {stake}",
-  "play_answer_accepted": "Принят ответ",
+  "play_answer_accepted": "Ответ принят",
   "play_can_change_answer": "Можно изменить, пока ответили не все",
   "play_change_answer": "Изменить ответ",
   "play_checking": "Проверка",
@@ -122,6 +122,5 @@
   "play_info_stake": "Ваша ставка",
   "play_info_answer": "Ваш ответ",
   "play_info_correct": "Правильный",
-  "play_correct_later": "после последнего участника",
-  "play_score_hidden": "Ваш счёт · счёт других скрыт"
+  "play_correct_later": "после последнего участника"
 }

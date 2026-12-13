@@ -21,9 +21,14 @@ export function readingEnd(state: State, step: Extract<Step, { kind: 'reading' }
   return openButtons === 'auto' ? step.startedAt + openDelaySec * 1000 : null;
 }
 
+/** Конец отсчёта до первого нажатия. Приём нажатий продолжается после него. */
+export function buzzCountdownEnd(state: State, step: Extract<Step, { kind: 'open' }>): number | null {
+  return step.buzzTimedOut || step.buzzes.length > 0 ? null : step.openedAt + state.settings.buzzSec * 1000;
+}
+
 /**
  * Ближайший дедлайн, после которого нужен `timeout`: конец окна одновременных нажатий,
- * тайм-аут «никто не нажал», ход ставки/финала или конец времени раунда на табло.
+ * конец отсчёта до первого нажатия, ход ставки/финала или конец времени раунда на табло.
  * Таймера ответа (`answerSec`) нет: он только для отображения.
  */
 export function nextDeadline(state: State): Deadline | null {
@@ -48,5 +53,7 @@ export function nextDeadline(state: State): Deadline | null {
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
   const { step } = phase;
   const first = step.buzzes[0];
-  return { at: first ? first.at + BUZZ_WINDOW_MS : step.openedAt + settings.buzzSec * 1000 };
+  if (first) return { at: first.at + BUZZ_WINDOW_MS };
+  const end = buzzCountdownEnd(state, step);
+  return end === null ? null : { at: end };
 }
