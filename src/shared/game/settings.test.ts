@@ -5,7 +5,7 @@ import { reduce } from './reduce.ts';
 import { DEFAULT_SETTINGS, GameSettings, State, type GameSettings as Settings } from './state.ts';
 import { lobbyWith, must, question, run, samplePack, started } from './testing.ts';
 import { nextDeadline } from './timers.ts';
-import { toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
+import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
 const withSettings = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...patch });
 
@@ -381,16 +381,14 @@ describe('views на awaitReveal', () => {
     run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
   ];
 
-  it.each([0, 1])('ответы и пояснения скрыты от экрана, зрителя и игрока; ведущий видит (случай %d)', (index) => {
+  it.each([0, 1])('ответы и пояснения скрыты от экрана и игрока; ведущий видит (случай %d)', (index) => {
     const state = states[index] as State;
     expect(step(state)?.kind).toBe('awaitReveal');
     const screen = toScreenView(state, 7000).phase;
     expect(screen).toMatchObject({ step: { kind: 'awaitReveal' }, answers: null, answerContent: null });
-    const spectator = toSpectatorView(state, 7000).phase;
-    expect(spectator).toMatchObject({ answers: null, answerContent: null });
     const player = toPlayerView(state, 'p2', 7000)?.phase;
     expect(player).toMatchObject({ step: { kind: 'awaitReveal' }, answers: null, button: 'closed' });
-    for (const view of [screen, spectator, player]) expect(JSON.stringify(view)).not.toMatch(/ответ Q1|СЕКРЕТНЫЙ|пояснение|Audio/);
+    for (const view of [screen, player]) expect(JSON.stringify(view)).not.toMatch(/ответ Q1|СЕКРЕТНЫЙ|пояснение|Audio/);
     expect(toHostView(state, 7000).phase).toMatchObject({ step: { kind: 'awaitReveal' }, answers: ['ответ Q1'] });
   });
 
@@ -406,7 +404,7 @@ describe('views на awaitReveal', () => {
   it('настройки есть только у ведущего', () => {
     const state = board({ buzzSec: 9 });
     expect(toHostView(state, 0).settings.buzzSec).toBe(9);
-    for (const view of [toScreenView(state, 0), toSpectatorView(state, 0), toPlayerView(state, 'p1', 0)]) {
+    for (const view of [toScreenView(state, 0), toPlayerView(state, 'p1', 0)]) {
       expect(JSON.stringify(view)).not.toContain('buzzSec');
     }
   });

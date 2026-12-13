@@ -1,7 +1,7 @@
 import type { AwaitRevealReason } from '../../../shared/game/index.ts';
 import { m } from '../../i18n/index.ts';
 
-/** Короткий статус шага «Перед показом ответа»: тот же смысл на экране, телефоне и у зрителя. */
+/** Короткий статус шага «Перед показом ответа»: тот же смысл на экране и телефоне. */
 export function awaitRevealText(reason: AwaitRevealReason | null): string {
   switch (reason) {
     case 'noBuzz':

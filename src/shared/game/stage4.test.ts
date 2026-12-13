@@ -3,7 +3,7 @@ import type { Question } from '../pack/index.ts';
 import { reduce } from './reduce.ts';
 import { lobbyWith, question, run, samplePack } from './testing.ts';
 import { nextDeadline } from './timers.ts';
-import { HostView, PlayerView, ScreenView, SpectatorView, toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
+import { HostView, PlayerView, ScreenView, toHostView, toPlayerView, toScreenView } from './views.ts';
 import type { Action } from './actions.ts';
 import { DEFAULT_SETTINGS, type State } from './state.ts';
 
@@ -31,7 +31,7 @@ describe('кот в мешке', () => {
     let s = playing({ type, theme: 'Настоящая тема', priceRange: { min: 20, max: 95, step: 20 } });
     const pub = toScreenView(s, 2).phase;
     expect(pub).toMatchObject({ kind: 'question', content: [], secret: { theme: type === 'secretPublicPrice' ? 'Настоящая тема' : null } });
-    for (const v of [pub, toPlayerView(s, 'p1', 2), toSpectatorView(s, 2)]) {
+    for (const v of [pub, toPlayerView(s, 'p1', 2)]) {
       expect(JSON.stringify(v)).not.toContain('Скрытый текст');
       if (type !== 'secretPublicPrice') expect(JSON.stringify(v)).not.toContain('Настоящая тема');
     }
@@ -130,12 +130,11 @@ describe('финал', () => {
       { type: 'finalAnswer', at: 17, playerId: 'p2', text: 'Ответ второго' });
     expect(HostView.parse(toHostView(s, 17)).phase).toMatchObject({ entries: [{ stake: 227 }, { answer: 'Тайна третьего', stake: 412 }] });
     const phone = PlayerView.parse(toPlayerView(s, 'p2', 17));
-    const spectator = SpectatorView.parse(toSpectatorView(s, 17));
     expect(phone.phase).toMatchObject({ me: { stake: 227, answer: 'Ответ второго' } });
-    for (const v of [phone, spectator, ScreenView.parse(toScreenView(s, 17))]) {
+    for (const v of [phone, ScreenView.parse(toScreenView(s, 17))]) {
       expect(JSON.stringify(v)).not.toMatch(/Тайна третьего|412|Эталон/);
     }
-    for (const v of [phone, spectator]) expect(JSON.stringify(v)).not.toContain('Images/');
+    expect(JSON.stringify(phone)).not.toContain('Images/');
     s = run(s, { type: 'finalJudge', at: 18, playerId: 'p2', correct: false },
       { type: 'finalJudge', at: 19, playerId: 'p3', correct: true }, { type: 'next', at: 20 });
     expect(points(s)).toEqual([0, 73, 500]);

@@ -1,6 +1,6 @@
 import type { Pack } from '../../shared/pack/index.ts';
 import type { HostAddresses, MediaCommand, MediaStatus, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
-import type { HostView, PlayerView, RoomCode, ScreenView, SpectatorView } from '../../shared/game/index.ts';
+import type { HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 
 /**
@@ -12,8 +12,6 @@ export interface Broadcaster {
   /** Всем общим экранам комнаты. */
   sendToScreens(code: RoomCode, view: ScreenView): void;
   sendToPlayer(code: RoomCode, playerId: string, view: PlayerView): void;
-  /** Всем зрителям комнаты (одинаковый view). */
-  sendToSpectators(code: RoomCode, view: SpectatorView): void;
   sendAddressesToHost(code: RoomCode, addresses: HostAddresses): void;
   /** Уведомить игрока, что его удалили (`player:removed`). */
   notifyPlayerRemoved(code: RoomCode, playerId: string): void;

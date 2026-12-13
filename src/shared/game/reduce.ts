@@ -72,11 +72,6 @@ export function reduce(state: State, action: Action): ReduceResult {
       const player = { id: action.playerId, name, color: firstFreeColor(state), score: 0, connected: true };
       return ok({ ...state, players: [...state.players, player] });
     }
-    case 'spectatorJoin': {
-      if (isKnownId(state, action.spectatorId)) return fail('already_joined');
-      const spectator = { id: action.spectatorId, name: action.name, connected: true };
-      return ok({ ...state, spectators: [...state.spectators, spectator] });
-    }
     case 'setConnected': {
       const { id, connected } = action;
       if (state.players.some((player) => player.id === id)) {
@@ -85,19 +80,7 @@ export function reduce(state: State, action: Action): ReduceResult {
           players: state.players.map((player) => (player.id === id ? { ...player, connected } : player)),
         });
       }
-      if (state.spectators.some((spectator) => spectator.id === id)) {
-        return ok({
-          ...state,
-          spectators: state.spectators.map((spectator) => (spectator.id === id ? { ...spectator, connected } : spectator)),
-        });
-      }
       return fail('participant_not_found');
-    }
-    case 'removeSpectator': {
-      if (!state.spectators.some((spectator) => spectator.id === action.spectatorId)) {
-        return fail('participant_not_found');
-      }
-      return ok({ ...state, spectators: state.spectators.filter((spectator) => spectator.id !== action.spectatorId) });
     }
     case 'removePlayer': {
       if (!isLobby(state)) return fail('not_in_lobby');
@@ -507,7 +490,7 @@ function isLobby(state: State): boolean {
 }
 
 function isKnownId(state: State, id: string): boolean {
-  return state.players.some((player) => player.id === id) || state.spectators.some((spectator) => spectator.id === id);
+  return state.players.some((player) => player.id === id);
 }
 
 function restartTurn(phase: Phase, at: number): Phase {

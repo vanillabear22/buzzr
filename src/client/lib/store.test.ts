@@ -20,7 +20,6 @@ describe('store', () => {
       serverNow: 0,
       code: 'ABCD',
       players: [],
-      spectators: [],
       pack: { id: 'pack1', name: 'Пакет' },
       mediaContext: null,
       phase: { kind: 'lobby' },

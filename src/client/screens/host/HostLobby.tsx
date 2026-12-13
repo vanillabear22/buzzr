@@ -149,9 +149,6 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
               <h2 id="lobby-players-heading" className="text-base font-semibold">
                 {m.host_lobby_players_title({ count: view.players.length })}
               </h2>
-              {view.spectators.length > 0 && (
-                <span className="text-sm text-muted-foreground">{m.host_spectators({ count: view.spectators.length })}</span>
-              )}
             </div>
             <PlayerList
               players={view.players}

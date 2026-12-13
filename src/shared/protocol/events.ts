@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerView, RoomCode, ScreenView, SpectatorView, PlayerName } from '../game/index.ts';
+import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerView, RoomCode, ScreenView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
@@ -106,7 +106,7 @@ export const clientEvents = {
   /** Общий экран подключается по коду; получает `view:screen`. */
   'screen:join': { payload: z.object({ code: RoomCodeInput }), ack: Empty },
   'screen:packPreview': { payload: Empty, ack: z.object({ preview: ScreenPackPreview.nullable() }) },
-  /** Вход игрока. Комната полна → ack-ошибка `room_full` (клиент предложит войти зрителем). */
+  /** Вход игрока. Комната полна → ack-ошибка `room_full`. */
   'player:join': {
     payload: z.object({ code: RoomCodeInput, name: PlayerName }),
     ack: z.object({ playerId: Id, token: Token }),
@@ -115,10 +115,6 @@ export const clientEvents = {
   'player:resume': {
     payload: z.object({ code: RoomCodeInput, token: Token }),
     ack: z.object({ playerId: Id }),
-  },
-  'spectator:join': {
-    payload: z.object({ code: RoomCodeInput, name: PlayerName }),
-    ack: z.object({ spectatorId: Id }),
   },
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
@@ -169,7 +165,6 @@ export const serverEvents = {
   'view:host': HostView,
   'view:screen': ScreenView,
   'view:player': PlayerView,
-  'view:spectator': SpectatorView,
   'host:addresses': HostAddresses,
   'screen:mediaCommand': MediaCommand,
   'host:mediaStatus': MediaStatus,

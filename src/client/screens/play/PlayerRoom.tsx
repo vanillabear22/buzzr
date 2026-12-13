@@ -10,18 +10,16 @@ import { Label } from '@/ui/label';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { PlayerGame } from './PlayerGame';
 import { PlayerWaiting } from './PlayerWaiting';
-import { SpectatorGame } from './SpectatorGame';
 
 /** Телефон: форма имени → ожидание в цвете игрока. Всю игровую логику ведёт сервер. */
 export function PlayerRoom({ code }: { code: string }) {
-  const { state, submitting, join, joinAsSpectator } = usePlayerSession(code);
+  const { state, submitting, join } = usePlayerSession(code);
   const navigate = useNavigate();
   const location = useLocation();
   const player = useGameStore((s) => (s.player?.code === code ? s.player : null));
-  const spectator = useGameStore((s) => (s.spectator?.code === code ? s.spectator : null));
   const [name, setName] = useState('');
 
-  const inRoom = state.status === 'player' || state.status === 'spectator';
+  const inRoom = state.status === 'player';
   useEffect(() => {
     // После входа адрес меняется на /play/:code, чтобы перезагрузка вела туда же.
     if (inRoom && location.pathname.startsWith('/join/')) void navigate(`/play/${code}`, { replace: true });
@@ -30,9 +28,6 @@ export function PlayerRoom({ code }: { code: string }) {
   if (state.status === 'player') {
     if (!player) return <Loading />;
     return player.phase.kind === 'lobby' ? <PlayerWaiting me={player.me} players={player.players} /> : <PlayerGame view={player} />;
-  }
-  if (state.status === 'spectator') {
-    return spectator ? <SpectatorGame view={spectator} /> : <Loading />;
   }
   if (state.status === 'connecting') return <Loading />;
   if (state.status === 'closed') {
@@ -96,17 +91,6 @@ export function PlayerRoom({ code }: { code: string }) {
           <p id="join-reason" className="-mt-2 text-center text-sm text-haze">
             {m.play_name_hint()}
           </p>
-        )}
-        {state.roomFull && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!trimmed || submitting}
-            onClick={() => void joinAsSpectator(trimmed)}
-            className="h-12 text-base"
-          >
-            {m.play_join_spectator()}
-          </Button>
         )}
       </form>
     </main>

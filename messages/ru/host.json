@@ -1,21 +1,5 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "host_spectators": [
-    {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
-      "match": {
-        "countPlural=one": "{count} зритель",
-        "countPlural=few": "{count} зрителя",
-        "countPlural=*": "{count} зрителей"
-      }
-    }
-  ],
   "host_final_pending": [
     {
       "declarations": [

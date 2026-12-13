@@ -4,7 +4,6 @@ import type {
   HostView,
   PlayerView,
   ScreenView,
-  SpectatorView,
 } from '../../shared/game/index.ts';
 import type { Broadcaster } from '../services/ports.ts';
 import type { Role } from '../services/RoomService.ts';
@@ -14,14 +13,13 @@ import type { TypedServer } from './handle.ts';
 export interface SocketData {
   code?: RoomCode;
   role?: Role;
-  /** Есть у игрока и зрителя. */
+  /** Есть у игрока. */
   id?: string;
 }
 
 export const rooms = {
   host: (code: RoomCode) => `room:${code}:host`,
   screen: (code: RoomCode) => `room:${code}:screen`,
-  spectators: (code: RoomCode) => `room:${code}:spectators`,
   player: (code: RoomCode, playerId: string) => `room:${code}:player:${playerId}`,
 };
 
@@ -46,10 +44,6 @@ export class SocketBroadcaster implements Broadcaster {
 
   sendToPlayer(code: RoomCode, playerId: string, view: PlayerView): void {
     this.io?.to(rooms.player(code, playerId)).emit('view:player', view);
-  }
-
-  sendToSpectators(code: RoomCode, view: SpectatorView): void {
-    this.io?.to(rooms.spectators(code)).emit('view:spectator', view);
   }
 
   sendAddressesToHost(code: RoomCode, addresses: HostAddresses): void {

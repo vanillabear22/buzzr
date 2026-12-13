@@ -10,22 +10,20 @@ import {
   toHostView,
   toPlayerView,
   toScreenView,
-  toSpectatorView,
   type Action,
   type HostView,
   type PlayerView,
   type RoomCode,
   type ScreenView,
-  type SpectatorView,
   type State,
 } from '../../shared/game/index.ts';
 import { AppError, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { Broadcaster, HostPackUpload, PackLibrary, Scheduler } from './ports.ts';
 
-export type Role = 'host' | 'screen' | 'player' | 'spectator';
+export type Role = 'host' | 'screen' | 'player';
 
-/** Кто подключён: `id` есть у игрока и зрителя. */
+/** Кто подключён: `id` есть у игрока. */
 export interface Participant {
   code: RoomCode;
   role: Role;
@@ -77,7 +75,7 @@ interface Room {
   playerTokens: Map<string, string>;
   addresses: Address[];
   selected: string;
-  /** Число открытых сокетов игрока/зрителя; `connected: false` при 0. */
+  /** Число открытых сокетов игрока; `connected: false` при 0. */
   connections: Map<string, number>;
   importingPack: boolean;
   /** Таймер `nextDeadline` → действие `timeout`. */
@@ -171,15 +169,6 @@ export class RoomService implements HostPackUpload {
     if (!playerId) throw notFound();
     this.addConnection(room, playerId);
     return { playerId };
-  }
-
-  joinSpectator(code: RoomCode, name: string): { spectatorId: string } {
-    const room = this.requireRoom(code);
-    const spectatorId = this.deps.random.token();
-    this.run(room, { type: 'spectatorJoin', at: this.deps.now(), spectatorId, name });
-    room.connections.set(spectatorId, 1);
-    this.publish(room);
-    return { spectatorId };
   }
 
   removePlayer(code: RoomCode, playerId: string): void {
@@ -339,11 +328,11 @@ export class RoomService implements HostPackUpload {
     }
   }
 
-  /** Сокет закрылся. Когда закрылся последний сокет: игрок помечается отключённым, зритель удаляется. */
+  /** Сокет закрылся. Когда закрылся последний сокет игрока, он помечается отключённым. */
   disconnect(who: Participant): void {
     const room = this.rooms.get(who.code);
     if (!room) return;
-    if ((who.role !== 'player' && who.role !== 'spectator') || !who.id) return;
+    if (who.role !== 'player' || !who.id) return;
     const left = (room.connections.get(who.id) ?? 0) - 1;
     if (left > 0) {
       room.connections.set(who.id, left);
@@ -351,11 +340,7 @@ export class RoomService implements HostPackUpload {
     }
     room.connections.delete(who.id);
     if (!this.isMember(room.state, who.id)) return;
-    if (who.role === 'spectator') {
-      this.run(room, { type: 'removeSpectator', at: this.deps.now(), spectatorId: who.id });
-    } else {
-      this.run(room, { type: 'setConnected', at: this.deps.now(), id: who.id, connected: false });
-    }
+    this.run(room, { type: 'setConnected', at: this.deps.now(), id: who.id, connected: false });
     this.publish(room);
   }
 
@@ -365,10 +350,6 @@ export class RoomService implements HostPackUpload {
 
   screenView(code: RoomCode): ScreenView {
     return toScreenView(this.requireRoom(code).state, this.deps.now());
-  }
-
-  spectatorView(code: RoomCode): SpectatorView {
-    return toSpectatorView(this.requireRoom(code).state, this.deps.now());
   }
 
   playerView(code: RoomCode, playerId: string): PlayerView {
@@ -412,7 +393,7 @@ export class RoomService implements HostPackUpload {
   }
 
   private isMember(state: State, id: string): boolean {
-    return state.players.some((player) => player.id === id) || state.spectators.some((spectator) => spectator.id === id);
+    return state.players.some((player) => player.id === id);
   }
 
   private addConnection(room: Room, id: string): void {
@@ -450,7 +431,6 @@ export class RoomService implements HostPackUpload {
     const now = this.deps.now();
     broadcaster.sendToHost(state.code, toHostView(state, now));
     broadcaster.sendToScreens(state.code, toScreenView(state, now));
-    broadcaster.sendToSpectators(state.code, toSpectatorView(state, now));
     for (const player of state.players) {
       const view = toPlayerView(state, player.id, now);
       if (view) broadcaster.sendToPlayer(state.code, player.id, view);

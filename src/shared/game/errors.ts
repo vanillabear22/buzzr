@@ -5,9 +5,9 @@ export const RULE_ERROR_CODES = [
   /** Действие допустимо только в лобби. */
   'not_in_lobby',
   'player_not_found',
-  /** Нет ни игрока, ни зрителя с таким id. */
+  /** Нет игрока с таким id. */
   'participant_not_found',
-  /** Игрок или зритель с таким id уже есть. */
+  /** Игрок с таким id уже есть. */
   'already_joined',
   /** Игра ещё не началась. */
   'not_playing',

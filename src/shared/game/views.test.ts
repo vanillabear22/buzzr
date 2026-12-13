@@ -4,8 +4,8 @@ import { FALSE_START_PENALTY_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
 import { inQuestion, lobbyWith, opened, run, samplePack, started } from './testing.ts';
-import { HostView, PlayerView, ScreenView, SpectatorView, mediaUrl, screenMediaContent } from './views.ts';
-import { toHostView, toPlayerView, toScreenView, toSpectatorView } from './views.ts';
+import { HostView, PlayerView, ScreenView, mediaUrl, screenMediaContent } from './views.ts';
+import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
 const NOW = 5000;
 
@@ -14,7 +14,6 @@ function sample(): State {
   const actions = [
     { type: 'playerJoin', at: 0, playerId: 'p1', name: 'Аня' },
     { type: 'playerJoin', at: 0, playerId: 'p2', name: 'Боря' },
-    { type: 'spectatorJoin', at: 0, spectatorId: 's1', name: 'Зритель' },
     { type: 'selectPack', at: 0, pack: { id: 'pk', name: 'Пакет' } },
   ] as const;
   for (const action of actions) {
@@ -29,33 +28,23 @@ function allViews(state: State) {
   return {
     host: toHostView(state, NOW),
     screen: toScreenView(state, NOW),
-    spectator: toSpectatorView(state, NOW),
     player: toPlayerView(state, 'p1', NOW),
   };
 }
 
 describe('views в лобби', () => {
-  it('хост видит всех, зрителей и пакет', () => {
+  it('хост видит всех и пакет', () => {
     const view = toHostView(sample(), NOW);
     expect(HostView.parse(view)).toEqual(view);
     expect(view.serverNow).toBe(NOW);
     expect(view.canUndo).toBe(false);
     expect(view.players).toHaveLength(2);
-    expect(view.spectators).toEqual([{ id: 's1', name: 'Зритель', connected: true }]);
     expect(view.pack).toEqual({ id: 'pk', name: 'Пакет' });
   });
 
-  it('экран видит игроков и число зрителей, но не их данные', () => {
+  it('экран видит лобби', () => {
     const view = toScreenView(sample(), NOW);
     expect(ScreenView.parse(view)).toEqual(view);
-    expect(view.spectatorCount).toBe(1);
-    expect(JSON.stringify(view)).not.toContain('Зритель');
-  });
-
-  it('зритель видит лобби без контекста воспроизведения и настройки строки счёта', () => {
-    const view = toSpectatorView(sample(), NOW);
-    expect(SpectatorView.parse(view)).toEqual(view);
-    expect(toScreenView(sample(), NOW)).toEqual({ ...view, mediaContext: null, showPlayerScores: true });
   });
 
   it('игрок видит себя и список', () => {
@@ -96,13 +85,11 @@ describe('views в игре', () => {
   const laterText = { kind: 'text', text: 'Отложенная подсказка', placement: 'replic' } as const;
 
   function expectPublicText(state: State, expected: readonly (typeof firstText | typeof laterText)[]) {
-    const spectator = SpectatorView.parse(toSpectatorView(state, NOW));
     const player = PlayerView.parse(toPlayerView(state, 'p1', NOW));
-    expect(spectator.phase).toMatchObject({ content: expected });
     expect(player.phase).toMatchObject({ texts: expected.map(item => item.text) });
   }
 
-  it('отложенный текст вопроса появляется у зрителя и игрока только на раскрытии', () => {
+  it('отложенный текст вопроса появляется у игрока только на раскрытии', () => {
     const pack = samplePack();
     const first = pack.rounds[0]!.themes[0]!.questions[0]!;
     const stagedContent: ContentItem[] = [
@@ -209,7 +196,7 @@ describe('views в игре', () => {
     for (const secret of ['СЕКРЕТНЫЙ', 'ИСТОЧНИК', 'не так']) expect(json).not.toContain(secret);
   });
 
-  it('параметры показа текста получает общий экран, а зритель и игрок получают только текст', () => {
+  it('параметры показа текста получает общий экран, а игрок получает только текст', () => {
     const pack = samplePack();
     const question = pack.rounds[0]!.themes[0]!.questions[0]!;
     const item = { kind: 'text', text: 'Подсказка', placement: 'replic', durationSec: 2, waitForFinish: false } as const;
@@ -223,21 +210,8 @@ describe('views в игре', () => {
 
     const screen = toScreenView(state, NOW);
     expect(ScreenView.parse(screen).phase).toMatchObject({ content: [item] });
-    expect(toSpectatorView(state, NOW).phase).toMatchObject({ content: [{ kind: 'text', text: 'Подсказка', placement: 'replic' }] });
-    expect(JSON.stringify(toSpectatorView(state, NOW))).not.toMatch(/durationSec|waitForFinish/);
     expect(toPlayerView(state, 'p1', NOW)?.phase).toMatchObject({ texts: ['Подсказка'] });
     expect(JSON.stringify(toPlayerView(state, 'p1', NOW))).not.toMatch(/durationSec|waitForFinish/);
-  });
-
-  it('зритель: медиа вырезаны, ответы только на reveal', () => {
-    const before = toSpectatorView(inQuestion(), NOW);
-    expect(SpectatorView.parse(before)).toEqual(before);
-    expect(JSON.stringify(before)).not.toMatch(/image|Images|url|ответ Q1/);
-    const after = toSpectatorView(run(inQuestion(), { type: 'reveal', at: 5 }), NOW);
-    const json = JSON.stringify(after);
-    expect(json).toContain('ответ Q1');
-    expect(json).toContain('пояснение');
-    expect(json).not.toMatch(/audio|a\.mp3|url|СЕКРЕТНЫЙ/);
   });
 
   it('игрок: только тексты, ответы только на reveal, без медиа и комментария', () => {
@@ -304,7 +278,6 @@ describe('views в игре', () => {
     });
     expect(toPlayerView(state, 'p1', NOW)?.phase.kind).toBe('finished');
     expect(toHostView(state, NOW).phase.kind).toBe('finished');
-    expect(toSpectatorView(state, NOW).phase.kind).toBe('finished');
   });
 
   it('состояние в игре без game → ошибка', () => {
@@ -336,7 +309,6 @@ describe('контекст воспроизведения', () => {
     expect(revealView.mediaContext).not.toBe(readingView.mediaContext);
     expect(toHostView(reveal, NOW).mediaContext).toBe(revealView.mediaContext);
     expect(screenMediaContent(revealView.phase)[0]).toMatchObject(clip);
-    expect(toSpectatorView(reveal, NOW)).not.toHaveProperty('mediaContext');
     expect(toPlayerView(reveal, 'p1', NOW)).not.toHaveProperty('mediaContext');
   });
 

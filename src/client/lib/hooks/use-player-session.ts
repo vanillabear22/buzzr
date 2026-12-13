@@ -1,5 +1,5 @@
 import { m } from '../../i18n/index.ts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { describeError, isCallError } from '../ack.ts';
 import { joinAsPlayer, startPlayer } from '../session.ts';
 import { call } from '../socket.ts';
@@ -12,9 +12,8 @@ type PlayerSessionState =
   /** Ждём соединения или ответа на resume. */
   | { status: 'connecting' }
   /** Нужно имя. `notice` — почему игрок снова видит форму. */
-  | { status: 'form'; notice: string | null; roomFull: boolean }
+  | { status: 'form'; notice: string | null }
   | { status: 'player' }
-  | { status: 'spectator' }
   /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
   | { status: 'closed' }
   | { status: 'error'; message: string };
@@ -24,26 +23,19 @@ export interface PlayerSessionControls {
   state: PlayerSessionState;
   submitting: boolean;
   join: (name: string) => Promise<void>;
-  joinAsSpectator: (name: string) => Promise<void>;
 }
 
-/**
- * Телефон: есть токен — resume, иначе форма имени. После переподключения роль восстанавливается:
- * игрок — по токену, зритель — повторным входом (токена у зрителя нет).
- */
+/** Телефон: есть токен — resume, иначе форма имени. После переподключения игрок возвращается по токену. */
 export function usePlayerSession(code: string): PlayerSessionControls {
   const connected = useGameStore((s) => s.connected);
   const removed = useGameStore((s) => s.removed);
   const [state, setState] = useState<PlayerSessionState>({ status: 'connecting' });
   // один вход за раз: двойной тап не отправляет форму дважды
   const { run, busy: submitting } = useAsyncAction();
-  const spectatorName = useRef<string | null>(null);
 
   useCallEffect(
     () => {
       if (!connected) return null;
-      const name = spectatorName.current;
-      if (name) return call('spectator:join', { code, name }).then((): PlayerSessionState => ({ status: 'spectator' }));
       return startPlayer(call, tokens, code).then(
         (result): PlayerSessionState =>
           result.kind === 'joined'
@@ -52,7 +44,6 @@ export function usePlayerSession(code: string): PlayerSessionControls {
               ? { status: 'closed' }
               : {
                   status: 'form',
-                  roomFull: false,
                   notice: result.reason === 'token_rejected' ? m.play_notice_token_rejected() : null,
                 },
       );
@@ -80,35 +71,18 @@ export function usePlayerSession(code: string): PlayerSessionControls {
         if (isCallError(result.error, 'room_not_found')) {
           setState({ status: 'closed' });
         } else if (isCallError(result.error, 'room_full')) {
-          setState({ status: 'form', roomFull: true, notice: m.play_notice_room_full() });
+          setState({ status: 'form', notice: m.play_notice_room_full() });
         } else {
-          setState({ status: 'form', roomFull: false, notice: describeError(result.error) });
+          setState({ status: 'form', notice: describeError(result.error) });
         }
       }
     },
     [code, run],
   );
 
-  const joinAsSpectator = useCallback(
-    async (name: string) => {
-      const result = await run(() => call('spectator:join', { code, name }));
-      if (result.ok) {
-        spectatorName.current = name;
-        setState({ status: 'spectator' });
-      } else if (!result.ignored) {
-        setState(
-          isCallError(result.error, 'room_not_found')
-            ? { status: 'closed' }
-            : { status: 'form', roomFull: false, notice: describeError(result.error) },
-        );
-      }
-    },
-    [code, run],
-  );
-
   const effective: PlayerSessionState = removed
-    ? { status: 'form', roomFull: false, notice: m.play_notice_removed() }
+    ? { status: 'form', notice: m.play_notice_removed() }
     : state;
 
-  return { state: effective, submitting, join, joinAsSpectator };
+  return { state: effective, submitting, join };
 }

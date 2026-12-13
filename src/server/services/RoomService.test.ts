@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView, type SpectatorView } from '../../shared/game/index.ts';
+import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
@@ -8,7 +8,6 @@ import { RoomService, type RoomRandom } from './RoomService.ts';
 class FakeBroadcaster implements Broadcaster {
   host: HostView[] = [];
   screens: ScreenView[] = [];
-  spectators: SpectatorView[] = [];
   players: { playerId: string; view: PlayerView }[] = [];
   addresses: HostAddresses[] = [];
   removed: string[] = [];
@@ -16,7 +15,6 @@ class FakeBroadcaster implements Broadcaster {
   sendToHost = (_code: RoomCode, view: HostView) => void this.host.push(view);
   sendToScreens = (_code: RoomCode, view: ScreenView) => void this.screens.push(view);
   sendToPlayer = (_code: RoomCode, playerId: string, view: PlayerView) => void this.players.push({ playerId, view });
-  sendToSpectators = (_code: RoomCode, view: SpectatorView) => void this.spectators.push(view);
   sendAddressesToHost = (_code: RoomCode, addresses: HostAddresses) => void this.addresses.push(addresses);
   sendJoinUrlToScreens = (_code: RoomCode, joinUrl: string) => void this.joinUrls.push(joinUrl);
   sendMediaCommandToScreens = vi.fn<(code: RoomCode, command: MediaCommand) => void>();
@@ -25,7 +23,6 @@ class FakeBroadcaster implements Broadcaster {
   clear() {
     this.host = [];
     this.screens = [];
-    this.spectators = [];
     this.players = [];
   }
 }
@@ -146,22 +143,18 @@ describe('RoomService', () => {
   it('вход игрока рассылает view всем ролям', () => {
     const { rooms, broadcaster } = setup();
     const { code } = rooms.createRoom();
-    rooms.joinSpectator(code, 'Зритель');
     broadcaster.clear();
     const { playerId } = rooms.joinPlayer(code, 'Аня');
     expect(broadcaster.host.at(-1)?.players.map((p) => p.name)).toEqual(['Аня']);
     expect(broadcaster.screens.at(-1)?.players).toHaveLength(1);
-    expect(broadcaster.spectators.at(-1)?.players).toHaveLength(1);
     expect(broadcaster.players.at(-1)).toMatchObject({ playerId, view: { me: { name: 'Аня' } } });
   });
 
-  it('9-й игрок получает room_full, зритель после этого входит', () => {
+  it('9-й игрок получает room_full', () => {
     const { rooms } = setup();
     const { code } = rooms.createRoom();
     for (let i = 0; i < MAX_PLAYERS; i++) rooms.joinPlayer(code, `И${i}`);
     expect(() => rooms.joinPlayer(code, 'Лишний')).toThrowError(expect.objectContaining({ code: 'room_full' }));
-    expect(() => rooms.joinSpectator(code, 'Лишний')).not.toThrow();
-    expect(rooms.hostView(code).spectators).toHaveLength(1);
   });
 
   it('неизвестная комната → room_not_found', () => {
@@ -205,18 +198,6 @@ describe('RoomService', () => {
     expect(rooms.playerView(code, playerId).me.connected).toBe(true);
     rooms.disconnect({ code, role: 'player', id: playerId });
     expect(rooms.playerView(code, playerId).me.connected).toBe(false);
-  });
-
-  it('зритель удаляется, когда закрылся последний сокет, и не задваивается при повторном входе', () => {
-    const { rooms, broadcaster } = setup();
-    const { code } = rooms.createRoom();
-    const { spectatorId } = rooms.joinSpectator(code, 'Зритель');
-    expect(rooms.screenView(code).spectatorCount).toBe(1);
-    rooms.disconnect({ code, role: 'spectator', id: spectatorId });
-    expect(rooms.hostView(code).spectators).toEqual([]);
-    expect(broadcaster.screens.at(-1)?.spectatorCount).toBe(0);
-    rooms.joinSpectator(code, 'Зритель');
-    expect(rooms.screenView(code).spectatorCount).toBe(1);
   });
 
   it('resumeHost проверяет токен', () => {

@@ -363,14 +363,13 @@ describe('socket transport', () => {
     const phone = await client();
     const joined = await call(phone, 'player:join', { code, name: 'Аня' });
     if (!joined.ok) throw new Error('join failed');
-    const spectator = await client();
-    await call(spectator, 'spectator:join', { code, name: 'Зритель' });
+    const stranger = await client();
 
     // права
     expect(await call(host, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(await call(spectator, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(stranger, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     expect(await call(phone, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
-    expect(await call(spectator, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(await call(stranger, 'host:action', { type: 'next' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
 
     // ошибки правил идут ack-ошибкой с кодом
     expect(await call(host, 'host:action', { type: 'start' })).toMatchObject({ ok: false, error: { code: 'no_pack' } });

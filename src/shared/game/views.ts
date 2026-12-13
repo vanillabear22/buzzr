@@ -5,7 +5,7 @@ import type { FinalPhase } from './state.ts';
 import { roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
 import { FALSE_START_PENALTY_MS } from './config.ts';
-import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, Spectator, type Game, type State } from './state.ts';
+import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
 
 /**
  * Представления состояния по ролям. Строятся только из полей State; токенов в State нет,
@@ -42,17 +42,12 @@ export type TimerView = z.infer<typeof TimerView>;
 export const BuzzView = z.object({ playerId: ParticipantId, lagMs: z.number().nonnegative() });
 export type BuzzView = z.infer<typeof BuzzView>;
 
-/** Элемент контента для зрителя: только текст. */
-const TextContentItem = z.object({
-  kind: z.literal('text'),
-  text: z.string(),
-  placement: z.enum(['screen', 'replic']),
-});
-type TextContentItem = z.infer<typeof TextContentItem>;
-
 /** Элемент контента для общего экрана: медиа с `url` для загрузки. */
 export const ScreenContentItem = z.discriminatedUnion('kind', [
-  TextContentItem.extend({
+  z.object({
+    kind: z.literal('text'),
+    text: z.string(),
+    placement: z.enum(['screen', 'replic']),
     durationSec: z.number().nonnegative().optional(),
     waitForFinish: z.boolean().optional(),
   }),
@@ -232,25 +227,6 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
 ]);
 export type ScreenPhaseView = z.infer<typeof ScreenPhaseView>;
 
-const SpectatorPhaseView = z.discriminatedUnion('kind', [
-  LobbyPhase,
-  RoundIntroPhase,
-  BoardPhase,
-  z.object({
-    ...QuestionBase,
-    content: z.array(TextContentItem),
-    answers: z.array(z.string()).nullable(),
-    answerContent: z.array(TextContentItem).nullable(),
-  }),
-  z.object({
-    ...FinalBase,
-    content: z.array(TextContentItem),
-    answers: z.array(z.string()).nullable(),
-  }),
-  FinishedPhase,
-]);
-type SpectatorPhaseView = z.infer<typeof SpectatorPhaseView>;
-
 /** Что видит этот игрок на своей кнопке. */
 export const ButtonState = z.enum(['closed', 'open', 'penalty', 'excluded', 'pressed', 'answering']);
 export type ButtonState = z.infer<typeof ButtonState>;
@@ -311,7 +287,6 @@ export const HostView = z.object({
   serverNow,
   code: RoomCode,
   players: z.array(PlayerPublic),
-  spectators: z.array(Spectator),
   pack: PackRef.nullable(),
   phase: HostPhaseView,
   mediaContext: z.string().nullable(),
@@ -327,23 +302,11 @@ export const ScreenView = z.object({
   code: RoomCode,
   players: z.array(PlayerPublic),
   showPlayerScores: z.boolean(),
-  spectatorCount: z.number().int().nonnegative(),
   pack: PackRef.nullable(),
   phase: ScreenPhaseView,
   mediaContext: z.string().nullable(),
 });
 export type ScreenView = z.infer<typeof ScreenView>;
-
-/** Зритель видит то же, что общий экран, но без медиа. */
-export const SpectatorView = z.object({
-  serverNow,
-  code: RoomCode,
-  players: z.array(PlayerPublic),
-  spectatorCount: z.number().int().nonnegative(),
-  pack: PackRef.nullable(),
-  phase: SpectatorPhaseView,
-});
-export type SpectatorView = z.infer<typeof SpectatorView>;
 
 export const PlayerView = z.object({
   serverNow,
@@ -364,10 +327,6 @@ export function mediaUrl(packId: string, src: string): string {
 /** Поля копируются явно (не spread): лишнее, что попало бы в State, в представление не уйдёт. */
 function publicPlayer(player: Player): PlayerPublic {
   return { id: player.id, name: player.name, color: player.color, score: player.score, connected: player.connected };
-}
-
-function publicSpectator(spectator: Spectator): Spectator {
-  return { id: spectator.id, name: spectator.name, connected: spectator.connected };
 }
 
 function packRef(pack: PackRef | null): PackRef | null {
@@ -586,15 +545,11 @@ function withUrl(packId: string, items: readonly ContentItem[]): ScreenContentIt
   });
 }
 
-function textOnly(items: readonly ContentItem[]): TextContentItem[] {
-  return items.flatMap((item) => (item.kind === 'text' ? [{ kind: 'text' as const, text: item.text, placement: item.placement }] : []));
-}
-
 function texts(items: readonly ContentItem[]): string[] {
   return items.flatMap((item) => (item.kind === 'text' ? [item.text] : []));
 }
 
-/** Телефоны и зрители не получают события о завершении локального воспроизведения на общем экране. */
+/** Телефоны не получают события о завершении локального воспроизведения на общем экране. */
 function publicTextSource(items: readonly ContentItem[], reveal: boolean): readonly ContentItem[] {
   if (reveal) return items;
   const firstWait = items.findIndex((item) => item.kind !== 'html' && item.waitForFinish);
@@ -646,24 +601,7 @@ export function screenMediaTarget(state: State): { context: string; content: rea
   return { context: `${state.code}:${phase.kind}:${game.roundIndex}:${phase.themeIndex}:${questionIndex}:${section}:${pack.id}`, content };
 }
 
-function spectatorPhase(state: State): SpectatorPhaseView {
-  const { phase } = state;
-  if (phase.kind === 'final') {
-    const { base, content, answers } = finalData(state, phase);
-    return { ...base, content: textOnly(publicTextSource(content, phase.step.kind === 'reveal')), answers };
-  }
-  if (phase.kind !== 'question') return hostPhaseShared(state, phase);
-  const { question } = questionOf(state, phase);
-  const reveal = phase.step.kind === 'reveal';
-  return {
-    ...questionBase(state, phase),
-    content: preparing(phase) ? [] : textOnly(publicTextSource(question.content, reveal)),
-    answers: reveal ? [...question.answers] : null,
-    answerContent: reveal ? textOnly(question.answerContent) : null,
-  };
-}
-
-/** Фазы без вопроса: одинаковы у ведущего, экрана и зрителя. */
+/** Фазы без вопроса: одинаковы у ведущего и экрана. */
 function hostPhaseShared(
   state: State,
   phase: Exclude<State['phase'], { kind: 'question' | 'final' }>,
@@ -766,7 +704,6 @@ export function toHostView(state: State, now: number): HostView {
     serverNow: now,
     code: state.code,
     players: state.players.map(publicPlayer),
-    spectators: state.spectators.map(publicSpectator),
     pack: packRef(state.pack),
     phase: hostPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
@@ -782,21 +719,9 @@ export function toScreenView(state: State, now: number): ScreenView {
     code: state.code,
     players: state.players.map(publicPlayer),
     showPlayerScores: state.settings.showPlayerScores,
-    spectatorCount: state.spectators.length,
     pack: packRef(state.pack),
     phase: screenPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
-  };
-}
-
-export function toSpectatorView(state: State, now: number): SpectatorView {
-  return {
-    serverNow: now,
-    code: state.code,
-    players: state.players.map(publicPlayer),
-    spectatorCount: state.spectators.length,
-    pack: packRef(state.pack),
-    phase: spectatorPhase(state),
   };
 }
 

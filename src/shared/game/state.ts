@@ -9,14 +9,14 @@ import {
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 
-/** Идентификатор игрока, зрителя или пакета в состоянии; генерирует сервер. */
+/** Идентификатор игрока или пакета в состоянии; генерирует сервер. */
 export const ParticipantId = z.string().min(1).max(64);
 
 /** Код комнаты: ROOM_CODE_LENGTH заглавных латинских букв. */
 export const RoomCode = z.string().regex(new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`));
 export type RoomCode = z.infer<typeof RoomCode>;
 
-/** Имя игрока/зрителя: пробелы по краям обрезаются, 1–24 символа. */
+/** Имя игрока: пробелы по краям обрезаются, 1–24 символа. */
 export const PlayerName = z.string().trim().min(1).max(PLAYER_NAME_MAX_LENGTH);
 
 const PlayerColor = z.int().min(0).max(PLAYER_COLOR_COUNT - 1);
@@ -29,13 +29,6 @@ export const Player = z.object({
   connected: z.boolean(),
 });
 export type Player = z.infer<typeof Player>;
-
-export const Spectator = z.object({
-  id: ParticipantId,
-  name: PlayerName,
-  connected: z.boolean(),
-});
-export type Spectator = z.infer<typeof Spectator>;
 
 /** Выбранный пакет (ссылка); полный Pack лежит в `Game.pack` после старта. */
 export const PackRef = z.object({
@@ -225,7 +218,6 @@ export type Game = z.infer<typeof Game>;
 export const State = z.object({
   code: RoomCode,
   players: z.array(Player).max(MAX_PLAYERS),
-  spectators: z.array(Spectator),
   pack: PackRef.nullable(),
   phase: Phase,
   game: Game.nullable(),
@@ -234,5 +226,5 @@ export const State = z.object({
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
-  return { code, players: [], spectators: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS };
+  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS };
 }

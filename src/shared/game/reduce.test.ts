@@ -78,44 +78,10 @@ describe('uniqueName', () => {
   });
 });
 
-describe('spectatorJoin', () => {
-  it('добавляет зрителя', () => {
-    const state = must(reduce(full(), { type: 'spectatorJoin', at: 0, spectatorId: 's1', name: 'Зритель' }));
-    expect(state.spectators).toEqual([{ id: 's1', name: 'Зритель', connected: true }]);
-  });
-
-  it('id, занятый игроком, → already_joined', () => {
-    const state = join(lobby(), 'p1');
-    expect(reduce(state, { type: 'spectatorJoin', at: 0, spectatorId: 'p1', name: 'x' })).toMatchObject({
-      ok: false,
-      error: { code: 'already_joined' },
-    });
-  });
-});
-
-describe('removeSpectator', () => {
-  it('удаляет зрителя', () => {
-    let state = must(reduce(lobby(), { type: 'spectatorJoin', at: 0, spectatorId: 's1', name: 'Зритель' }));
-    state = must(reduce(state, { type: 'removeSpectator', at: 0, spectatorId: 's1' }));
-    expect(state.spectators).toEqual([]);
-  });
-
-  it('неизвестный зритель → participant_not_found', () => {
-    const result = reduce(lobby(), { type: 'removeSpectator', at: 0, spectatorId: 'nope' });
-    expect(result).toMatchObject({ ok: false, error: { code: 'participant_not_found' } });
-  });
-});
-
 describe('setConnected', () => {
   it('меняет флаг игрока, не трогая остальных', () => {
     const state = must(reduce(join(join(lobby(), 'p1'), 'p2'), { type: 'setConnected', at: 0, id: 'p1', connected: false }));
     expect(state.players.map((p) => p.connected)).toEqual([false, true]);
-  });
-
-  it('меняет флаг зрителя', () => {
-    let state = must(reduce(lobby(), { type: 'spectatorJoin', at: 0, spectatorId: 's1', name: 'З' }));
-    state = must(reduce(state, { type: 'setConnected', at: 0, id: 's1', connected: false }));
-    expect(state.spectators[0]?.connected).toBe(false);
   });
 
   it('неизвестный id → participant_not_found', () => {

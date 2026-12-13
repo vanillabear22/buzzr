@@ -134,13 +134,6 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return resumed;
     });
 
-    on('spectator:join', ({ code, name }) => {
-      const joined = rooms.joinSpectator(code, name);
-      enter({ code, role: 'spectator', id: joined.spectatorId }, roomNames.spectators(code));
-      socket.emit('view:spectator', rooms.spectatorView(code));
-      return joined;
-    });
-
     /** Игровые действия игрока: только сокет-игрок, id берётся из `socket.data`, а не из payload. */
     function requirePlayer(): { code: RoomCode; playerId: string } {
       const { code, role, id } = socket.data;

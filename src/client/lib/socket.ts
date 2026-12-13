@@ -35,7 +35,6 @@ export function startConnection(): void {
   socket.on('view:screen', (view) => store.setScreen(view));
   socket.on('screen:joinUrl', ({ joinUrl }) => store.setJoinUrl(joinUrl));
   socket.on('view:player', (view) => store.setPlayer(view));
-  socket.on('view:spectator', (view) => store.setSpectator(view));
   socket.on('player:removed', () => store.markRemoved());
   socket.connect();
 }

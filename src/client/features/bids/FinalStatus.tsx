@@ -7,7 +7,7 @@ type Phase = Extract<ScreenPhaseView, { kind: 'final' }>;
 type Status = Pick<Phase, 'step' | 'themeName' | 'removerId' | 'submitted' | 'participants' | 'revealed'>;
 
 /**
- * Короткий статус финала для пульта, телефона и зрителя: тема, кто вычёркивает, сколько сдали, итоги раскрытых.
+ * Короткий статус финала для пульта и телефона: тема, кто вычёркивает, сколько сдали, итоги раскрытых.
  * Темы выводятся отдельно (`FinalThemes` или кнопки), здесь их нет.
  */
 export function FinalStatus({ phase, players, host = false, skipRemover = false }: {
