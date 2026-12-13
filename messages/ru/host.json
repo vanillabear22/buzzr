@@ -52,7 +52,6 @@
   "host_buzz_answering": "отвечает",
   "host_buzz_first": "первый",
   "host_buzz_empty": "Пока никто не нажал.",
-  "host_buzz_false_start": "Фальстарт",
   "host_buzz_excluded": "Уже не отвечают",
   "host_media_image": "Изображение",
   "host_media_audio": "Аудио",
@@ -188,6 +187,9 @@
   "host_settings_reveal_label": "Ответ после верного",
   "host_settings_reveal_host": "По кнопке ведущего",
   "host_settings_reveal_auto": "Сразу",
+  "host_settings_answer_order_label": "После неверного ответа",
+  "host_settings_answer_order_rebuzz": "Кнопки снова",
+  "host_settings_answer_order_queue": "Очередь нажавших",
   "host_settings_reset": "Сбросить",
   "host_settings_close": "Закрыть"
 }

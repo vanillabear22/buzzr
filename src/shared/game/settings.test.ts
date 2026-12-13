@@ -56,6 +56,10 @@ describe('GameSettings и updateSettings', () => {
     const legacy: Record<string, unknown> = { ...lobbyWith(1) };
     delete legacy.settings;
     expect(State.parse(legacy).settings).toEqual(DEFAULT_SETTINGS);
+    const withoutOrder: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    delete withoutOrder.answerOrder;
+    expect(GameSettings.parse(withoutOrder).answerOrder).toBe('rebuzz');
+    expect(GameSettings.safeParse({ ...DEFAULT_SETTINGS, answerOrder: 'x' }).success).toBe(false);
     const oldGame: Record<string, unknown> = { ...started().game };
     delete oldGame.roundStartedAt;
     expect(State.parse({ ...started(), game: oldGame }).game?.roundStartedAt).toBeNull();
@@ -146,6 +150,48 @@ describe('awaitReveal: переходы', () => {
     expect(step(run(noBuzz, { type: 'undo', at: 7000 }))?.kind).toBe('reading');
     const revealed = run(noBuzz, { type: 'reveal', at: 6100 });
     expect(step(run(revealed, { type: 'undo', at: 7000 }))).toEqual({ kind: 'awaitReveal', reason: 'noBuzz' });
+  });
+});
+
+describe('answerOrder: queue', () => {
+  /** Вопрос 0:0 в режиме очереди: нажали p1, затем p2, отвечает p1. */
+  function queued(count = 3): State {
+    return run(
+      pick(board({ answerOrder: 'queue' }, count)),
+      { type: 'openButtons', at: 1000 },
+      { type: 'buzz', at: 1100, playerId: 'p1' },
+      { type: 'buzz', at: 1200, playerId: 'p2' },
+      { type: 'timeout', at: 1100 + BUZZ_WINDOW_MS, random: 0 },
+    );
+  }
+
+  it('после неверного отвечает следующий нажавший, кнопки не открываются', () => {
+    const state = run(queued(), { type: 'judge', at: 2000, correct: false });
+    expect(step(state)).toMatchObject({ kind: 'answering', playerId: 'p2', startedAt: 2000 });
+    expect(toScreenView(state, 2000).phase).toMatchObject({ answeringId: 'p2', buzzes: [{ playerId: 'p1' }, { playerId: 'p2' }] });
+  });
+
+  it('нажатие во время чужого ответа встаёт в конец очереди', () => {
+    const state = run(
+      queued(),
+      { type: 'buzz', at: 1500, playerId: 'p3' },
+      { type: 'judge', at: 2000, correct: false },
+      { type: 'judge', at: 2100, correct: false },
+    );
+    expect(step(state)).toMatchObject({ kind: 'answering', playerId: 'p3' });
+  });
+
+  it('очередь пуста, есть ненажимавшие → кнопки снова; выбыли все → allWrong', () => {
+    const reopened = run(queued(), { type: 'judge', at: 2000, correct: false }, { type: 'judge', at: 2100, correct: false });
+    expect(step(reopened)).toEqual({ kind: 'open', openedAt: 2100, falseStarts: {}, buzzes: [] });
+    const allOut = run(queued(2), { type: 'judge', at: 2000, correct: false }, { type: 'judge', at: 2100, correct: false });
+    expect(step(allOut)).toEqual({ kind: 'awaitReveal', reason: 'allWrong' });
+  });
+
+  it('undo вердикта возвращает ответ предыдущего', () => {
+    const state = run(queued(), { type: 'judge', at: 2000, correct: false }, { type: 'undo', at: 2100 });
+    expect(step(state)).toMatchObject({ kind: 'answering', playerId: 'p1' });
+    expect(state.players.find((player) => player.id === 'p1')?.score).toBe(0);
   });
 });
 

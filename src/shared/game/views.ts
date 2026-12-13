@@ -166,8 +166,6 @@ const QuestionBase = {
   questionType: QuestionType,
   secret: SecretView.nullable(),
   auction: AuctionView.nullable(),
-  /** Игроки, нажавшие до открытия кнопок. */
-  falseStarts: z.array(ParticipantId),
 };
 
 const LobbyPhase = z.object({ kind: z.literal('lobby') });
@@ -439,11 +437,6 @@ function questionBuzzes(phase: QuestionPhase): BuzzView[] {
   return step.buzzes.map((buzz) => ({ playerId: buzz.playerId, lagMs: buzz.at - first.at }));
 }
 
-function questionFalseStarts(phase: QuestionPhase): string[] {
-  const { step } = phase;
-  return step.kind === 'reading' || step.kind === 'open' ? Object.keys(step.falseStarts) : [];
-}
-
 function questionOf(state: State, phase: QuestionPhase): { question: Question; themeName: string } {
   const theme = currentRound(requireGame(state)).themes[phase.themeIndex];
   const question = theme?.questions[phase.questionIndex];
@@ -508,7 +501,6 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     timer: questionTimer(phase, state.settings),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
-    falseStarts: questionFalseStarts(phase),
     solo: phase.solo && { ...phase.solo },
     results: phase.results.map(result => ({ ...result })),
     questionType: question.type,

@@ -102,7 +102,6 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                       timer={timer}
                       buzzes={phase.buzzes}
                       players={view.players}
-                      falseStarts={phase.falseStarts}
                     />
                   )}
                 </QuestionStage>

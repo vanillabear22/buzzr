@@ -5,7 +5,6 @@ import { PlayerName } from '@/ui/player-dot';
 
 interface BuzzListProps {
   buzzes: readonly BuzzView[];
-  falseStarts: readonly string[];
   excluded: readonly string[];
   answeringId: string | null;
   players: readonly PlayerPublic[];
@@ -13,10 +12,10 @@ interface BuzzListProps {
   waiting: boolean;
 }
 
-/** Нажатия по порядку с отставанием от первого, фальстарты и те, кто уже не отвечает. */
-export function BuzzList({ buzzes, falseStarts, excluded, answeringId, players, waiting }: BuzzListProps) {
+/** Нажатия по порядку с отставанием от первого и те, кто уже не отвечает. */
+export function BuzzList({ buzzes, excluded, answeringId, players, waiting }: BuzzListProps) {
   const byId = new Map(players.map((player) => [player.id, player]));
-  if (buzzes.length === 0 && falseStarts.length === 0 && excluded.length === 0 && !waiting) return null;
+  if (buzzes.length === 0 && excluded.length === 0 && !waiting) return null;
 
   return (
     <section aria-label={m.host_buzz_title()} className="flex flex-col gap-2">
@@ -34,7 +33,6 @@ export function BuzzList({ buzzes, falseStarts, excluded, answeringId, players, 
       ) : (
         waiting && <p className="text-sm text-muted-foreground">{m.host_buzz_empty()}</p>
       )}
-      {falseStarts.length > 0 && <PlayerLine label={m.host_buzz_false_start()} ids={falseStarts} byId={byId} />}
       {excluded.length > 0 && <PlayerLine label={m.host_buzz_excluded()} ids={excluded} byId={byId} />}
     </section>
   );

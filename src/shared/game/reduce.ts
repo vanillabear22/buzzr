@@ -441,9 +441,15 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   }
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
-  const step: Step = everyoneOut
-    ? { kind: 'awaitReveal', reason: 'allWrong' }
-    : { kind: 'open', openedAt: action.at, falseStarts: {}, buzzes: [] };
+  // buzzes идут по порядку прихода, поздние нажатия во время ответа — в конце: это и есть очередь
+  const next = state.settings.answerOrder === 'queue'
+    ? phase.step.buzzes.find((item) => !excluded.includes(item.playerId))
+    : undefined;
+  const step: Step = next
+    ? { kind: 'answering', playerId: next.playerId, startedAt: action.at, buzzes: phase.step.buzzes }
+    : everyoneOut
+      ? { kind: 'awaitReveal', reason: 'allWrong' }
+      : { kind: 'open', openedAt: action.at, falseStarts: {}, buzzes: [] };
   return ok({ ...state, players, phase: { ...phase, excluded, results, step }, game: base });
 }
 

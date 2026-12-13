@@ -276,7 +276,8 @@ describe('views в игре', () => {
     const early = run(inQuestion(), { type: 'buzz', at: 100, playerId: 'p2' });
     expect(button(early, 'p2')).toBe('penalty');
     expect(button(early, 'p1')).toBe('closed');
-    expect(toScreenView(early, NOW).phase).toMatchObject({ falseStarts: ['p2'] });
+    expect(toScreenView(early, NOW).phase).not.toHaveProperty('falseStarts');
+    expect(toHostView(early, NOW).phase).not.toHaveProperty('falseStarts');
     const open = run(early, { type: 'openButtons', at: 1000 });
     expect(button(open, 'p2', 1000 + FALSE_START_PENALTY_MS - 1)).toBe('penalty');
     expect(button(open, 'p2', 1000 + FALSE_START_PENALTY_MS)).toBe('open');

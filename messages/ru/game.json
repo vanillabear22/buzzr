@@ -72,7 +72,6 @@
   "game_pressed": "{name} нажал(а)",
   "game_buttons_open": "Кнопки открыты",
   "game_reading": "Читаем вопрос, кнопки пока закрыты",
-  "game_false_start_names": "Фальстарт: {names}",
   "game_media_image_failed": "Не удалось загрузить изображение",
   "game_media_skip_image": "Пропустить изображение",
   "game_media_video_failed": "Не удалось загрузить видео",

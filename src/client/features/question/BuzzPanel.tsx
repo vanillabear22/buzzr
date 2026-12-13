@@ -75,17 +75,14 @@ export function StepStatus({
   timer,
   buzzes,
   players,
-  falseStarts,
 }: {
   step: 'reading' | 'open';
   timer: React.ReactNode;
   buzzes: readonly BuzzView[];
   players: readonly PlayerPublic[];
-  falseStarts: readonly string[];
 }) {
   const first = buzzes[0];
   const leader = first && players.find((p) => p.id === first.playerId);
-  const falseNames = falseStarts.map((id) => players.find((p) => p.id === id)?.name).filter((n): n is string => Boolean(n));
   return (
     <footer className="flex max-h-[45%] shrink-0 flex-col gap-3 overflow-hidden">
       {leader ? (
@@ -101,7 +98,6 @@ export function StepStatus({
       ) : (
         <p className="text-xl text-haze lg:text-3xl">{m.game_reading()}</p>
       )}
-      {falseNames.length > 0 && <p className="text-sm text-haze lg:text-xl">{m.game_false_start_names({ names: falseNames.join(', ') })}</p>}
     </footer>
   );
 }

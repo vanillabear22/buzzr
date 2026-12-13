@@ -182,6 +182,23 @@ export function SettingsForm({ settings, disabled }: { settings: GameSettings; d
                ))}
              </div>
            </div>
+           <div role="radiogroup" aria-label={m.host_settings_answer_order_label()} className="flex flex-col gap-1.5">
+             <p className="text-sm">{m.host_settings_answer_order_label()}</p>
+             <div className="flex flex-wrap gap-x-4 gap-y-1">
+               {(['rebuzz', 'queue'] as const).map((value) => (
+                 <label key={value} className="flex items-center gap-2 text-sm">
+                   <input
+                     type="radio"
+                     name="settings-answerOrder"
+                     className={radioClass}
+                     checked={settings.answerOrder === value}
+                     onChange={() => send({ ...settings, answerOrder: value })}
+                   />
+                   {value === 'rebuzz' ? m.host_settings_answer_order_rebuzz() : m.host_settings_answer_order_queue()}
+                 </label>
+               ))}
+             </div>
+           </div>
          </fieldset>
 
          <div className="flex flex-wrap items-center gap-3">

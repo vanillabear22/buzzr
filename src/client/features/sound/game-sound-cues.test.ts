@@ -24,7 +24,7 @@ describe('звуки общего экрана', () => {
     expect(cues(board, run(board, { type: 'skipRound', at: 6 }))).toEqual(['round']);
   });
 
-  it('озвучивает фальстарт, открытие кнопок и первое нажатие в каждом окне', () => {
+  it('не озвучивает фальстарт; озвучивает открытие кнопок и первое нажатие в каждом окне', () => {
     const { board, reading } = playFirstQuestion();
     const falseStart = run(reading, { type: 'buzz', at: 10, playerId: 'p1' });
     const open = run(falseStart, { type: 'openButtons', at: 1000 });
@@ -34,7 +34,7 @@ describe('звуки общего экрана', () => {
     const reopened = run(answering, { type: 'judge', at: 1100, correct: false });
     const secondWindow = run(reopened, { type: 'buzz', at: 1110, playerId: 'p3' });
     expect(cues(board, reading)).toEqual(['question']);
-    expect(cues(reading, falseStart)).toEqual(['falseStart']);
+    expect(cues(reading, falseStart)).toEqual([]);
     expect(cues(falseStart, falseStart)).toEqual([]);
     expect(cues(falseStart, open)).toEqual(['buttons']);
     expect(cues(open, first)).toEqual(['buzz']);

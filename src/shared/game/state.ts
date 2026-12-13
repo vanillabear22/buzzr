@@ -68,6 +68,8 @@ export const GameSettings = z.object({
   falseStarts: z.boolean(),
   /** Кто открывает правильный ответ после верного ответа игрока. */
   revealAfterCorrect: z.enum(['host', 'auto']),
+  /** После неверного ответа: `rebuzz` — кнопки открываются заново, `queue` — отвечает следующий из нажавших. */
+  answerOrder: z.enum(['rebuzz', 'queue']).default('rebuzz'),
   /** Показывать ли строку счёта на общем экране и телефонах игроков. */
   showPlayerScores: z.boolean().default(true),
 });
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   finalAnswerSec: 45,
   falseStarts: true,
   revealAfterCorrect: 'host',
+  answerOrder: 'rebuzz',
   showPlayerScores: true,
 };
 

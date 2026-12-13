@@ -98,7 +98,6 @@ export function QuestionCard({ view, phase }: { view: HostView; phase: QuestionP
 
         <BuzzList
           buzzes={phase.buzzes}
-          falseStarts={phase.falseStarts}
           excluded={phase.excluded}
           answeringId={phase.answeringId}
           players={view.players}
