@@ -72,7 +72,13 @@ function phaseLabel(phase: HostView['phase']): string {
     case 'board':
       return m.host_phase_board();
     case 'final':
-      return m.host_phase_final();
+      return {
+        remove: m.host_phase_final_remove,
+        stake: m.host_phase_final_stake,
+        answer: m.host_phase_final_answer,
+        judge: m.host_phase_final_judge,
+        reveal: m.host_phase_final_reveal,
+      }[phase.step.kind]();
     case 'finished':
       return m.host_phase_finished();
     case 'question':
@@ -100,7 +106,7 @@ function phaseLabel(phase: HostView['phase']): string {
 function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
   const { phase } = view;
   const round = phase.kind === 'lobby' || phase.kind === 'finished' ? null : phase.round;
-  const where = [view.pack?.name, round && roundTitle(round.name, round.index)].filter(Boolean).join(' · ');
+  const where = [view.pack?.name, round && roundTitle(round.name, round.index), phase.kind === 'final' && phase.themeName].filter(Boolean).join(' · ');
   const roundTimer = phase.kind === 'board' || phase.kind === 'question' ? view.roundTimer : null;
   const stepTimer = phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
   const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);

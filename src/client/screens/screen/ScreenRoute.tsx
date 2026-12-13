@@ -99,7 +99,7 @@ export function ScreenRoute() {
   const normalizedCode = normalizeCode(code);
   return (
     <>
-      <ConnectionBanner />
+      <ConnectionBanner role="screen" />
       <ScreenStage key={normalizedCode} code={normalizedCode} />
     </>
   );

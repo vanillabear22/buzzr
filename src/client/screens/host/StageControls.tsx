@@ -1,57 +1,233 @@
-import type { HostView } from '../../../shared/game/index.ts';
+import { Check, X } from 'lucide-react';
+import { useState } from 'react';
+import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
-import { FinalStatus } from '@/features/bids/FinalStatus';
-import { RemoveThemeButtons } from '@/features/bids/FinalControls';
 import { m } from '@/i18n';
 import { formatScore } from '@/lib/format';
-import { AnswerBlock } from '@/features/host/AnswerBlock';
-import { ContentList } from '@/features/host/ContentList';
+import { cn } from '@/lib/utils';
 import { finalNextState, firstUnjudged, HOTKEY_ARIA, HOTKEY_LABELS } from '@/features/host/hotkeys';
-import { Kbd } from '@/ui/kbd';
+import { Bar, MainButton } from '@/features/host/HostSpecial';
+import { useSpace } from '@/features/host/use-space';
+import { QuestionCard } from '@/features/host/QuestionCard';
 import { StepTimer } from '@/features/host/StepTimer';
 import { Button } from '@/ui/button';
-import { PlayerName } from '@/ui/player-dot';
+import { Kbd } from '@/ui/kbd';
+import { PlayerAvatar } from '@/ui/player-avatar';
 
-export function renderStageControls(view: HostView, run: (intent: HostIntent) => Promise<boolean>, busy: boolean) {
-  const { phase, players } = view;
-  if (phase.kind !== 'final') return null;
+type Run = (intent: HostIntent) => Promise<boolean>;
+type FinalPhase = Extract<HostView['phase'], { kind: 'final' }>;
+type Entry = FinalPhase['entries'][number];
+
+const row = 'flex min-h-[52px] items-center gap-3 rounded-[10px] bg-bar px-4 py-3';
+const current = 'bg-[#2F2950] shadow-[inset_0_0_0_2px_var(--color-primary)]';
+const names = (players: readonly (PlayerPublic | undefined)[]) => players.map((p) => p?.name ?? m.common_player_fallback()).join(', ');
+
+function Verdict({ correct }: { correct: boolean }) {
+  const Icon = correct ? Check : X;
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-[13px]', correct ? 'text-paper' : 'text-destructive')}>
+      <Icon aria-hidden="true" strokeWidth={2.6} className="size-4" />
+      {correct ? m.host_final_correct() : m.host_final_wrong()}
+    </span>
+  );
+}
+
+/** Вычёркивание на пульте (Fin-Host-Strike): ведущий выбирает тему за того, чей ход, и вычёркивает пробелом. */
+function RemovePanel({ view, phase, busy, run }: { view: HostView; phase: FinalPhase; busy: boolean; run: Run }) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const remover = view.players.find((p) => p.id === phase.removerId);
+  const theme = phase.themes.find((t) => t.index === selected && !t.removed);
+  const submit = theme ? () => void run({ type: 'removeTheme', themeIndex: theme.index }) : null;
+  useSpace(busy ? null : submit);
+  return (
+    <>
+      <section className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage px-6 py-5">
+        <header className="mb-1.5 flex items-center gap-3">
+          {remover && <PlayerAvatar name={remover.name} color={remover.color} className="size-7 text-xs" />}
+          <h2 className="text-base font-semibold">{m.host_final_remover({ name: remover?.name ?? m.common_player_fallback() })}</h2>
+          <span className="flex-1" />
+          {phase.timer && <StepTimer timer={phase.timer} label={m.host_final_timer()} />}
+        </header>
+        <ul aria-label={m.host_final_themes()} className="flex flex-col gap-2">
+          {phase.themes.map((t) => (
+            <li key={t.index}>
+              {t.removed ? (
+                <p className={cn(row, 'text-[15px] text-haze line-through')}>
+                  {t.name}
+                  <span className="sr-only"> {m.game_theme_removed_sr()}</span>
+                </p>
+              ) : (
+                <button type="button" aria-pressed={selected === t.index} disabled={busy} onClick={() => setSelected(t.index)}
+                  className={cn(row, 'w-full text-left text-[15px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', selected === t.index && current)}>
+                  {t.name}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <span className="flex-1" />
+      <Bar title={theme ? m.host_final_selected({ theme: theme.name }) : m.host_final_pick_theme()} hint={m.host_final_remove_hint()}>
+        {submit && <MainButton busy={busy} onClick={submit}>{m.host_final_remove_action({ theme: theme?.name ?? '' })}</MainButton>}
+      </Bar>
+    </>
+  );
+}
+
+/** Строка участника: что ведущий видит на шаге ставок, ответов, проверки и раскрытия. */
+function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
+  phase: FinalPhase; entry: Entry; player: PlayerPublic | undefined; judgeId: string | null; index: number; busy: boolean; run: Run;
+}) {
+  const step = phase.step.kind;
+  const stake = entry.stake === null ? '—' : formatScore(entry.stake);
+  const answer = entry.answer || m.host_stage_no_answer();
+  const revealed = index < phase.revealed.length;
+  const next = step === 'reveal' && index === phase.revealed.length;
+  const judging = step === 'judge' && entry.playerId === judgeId;
+  const waiting = <span className="text-[13px] text-haze">{m.host_final_waiting()}</span>;
+  let body: React.ReactNode;
+  if (step === 'stake') {
+    body = (
+      <>
+        <span className="text-[13px] text-haze">{m.host_final_limit({ limit: formatScore(player?.score ?? 0) })}</span>
+        <span className="flex-1" />
+        {entry.stake === null ? waiting : (
+          <>
+            <span className="text-[13px] text-haze">{m.host_final_submitted()}</span>
+            <span className="ml-3 font-mono text-base font-semibold">{stake}</span>
+          </>
+        )}
+      </>
+    );
+  } else if (step === 'answer') {
+    body = (
+      <>
+        {entry.answer !== null && <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>}
+        <span className="flex-1" />
+        {entry.answer === null ? waiting : (
+          <>
+            <span className="text-[13px] text-haze">{m.host_final_stake_word()}</span>
+            <span className="ml-2 font-mono text-sm">{stake}</span>
+          </>
+        )}
+      </>
+    );
+  } else if (step === 'reveal' && !revealed) {
+    body = (
+      <>
+        <span className="min-w-0 text-[15px] text-haze wrap-anywhere">{answer} · {m.host_final_stake({ stake })}</span>
+        <span className="flex-1" />
+        {entry.verdict !== null && <Verdict correct={entry.verdict} />}
+        <span className="ml-3.5 text-xs text-haze">{next ? m.host_final_next() : m.host_final_hidden()}</span>
+      </>
+    );
+  } else {
+    // проверка и раскрытые: ответ, ставка, вердикт; у раскрытых — счёт до и после
+    const delta = entry.verdict ? entry.stake ?? 0 : -(entry.stake ?? 0);
+    const score = player?.score ?? 0;
+    body = (
+      <>
+        <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>
+        <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.host_final_stake({ stake })}</span>
+        <span className="flex-1" />
+        {step === 'judge' && entry.verdict === null ? (
+          [true, false].map((correct) => (
+            <Button key={String(correct)} type="button" disabled={busy} variant={correct && judging ? 'default' : 'secondary'}
+              aria-keyshortcuts={judging ? HOTKEY_ARIA[correct ? 'correct' : 'wrong'] : undefined}
+              className={cn('h-[34px] rounded-lg px-3 text-[13px] font-semibold', !correct && 'text-destructive')}
+              onClick={(event) => {
+                event.currentTarget.blur();
+                void run({ type: 'finalJudge', playerId: entry.playerId, correct });
+              }}>
+              {correct ? m.host_action_correct() : m.host_action_wrong()}
+              {judging && <Kbd>{HOTKEY_LABELS[correct ? 'correct' : 'wrong']()}</Kbd>}
+            </Button>
+          ))
+        ) : entry.verdict === null ? (
+          <span className="text-[13px] text-haze">{m.host_final_no_verdict()}</span>
+        ) : (
+          <>
+            <Verdict correct={entry.verdict} />
+            {step === 'judge' ? (
+              <Button type="button" variant="ghost" disabled={busy} className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze"
+                onClick={() => void run({ type: 'finalJudge', playerId: entry.playerId, correct: !entry.verdict })}>
+                {m.host_final_change()}
+              </Button>
+            ) : (
+              <span className="ml-3.5 font-mono text-sm">{formatScore(score - delta)} → {formatScore(score)}</span>
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+  return (
+    <li className={cn(row, (judging || next) && current)}>
+      {player && <PlayerAvatar name={player.name} color={player.color} className="size-7 text-xs" />}
+      <span className="w-[60px] shrink-0 truncate font-semibold">{player?.name ?? m.common_player_fallback()}</span>
+      {body}
+    </li>
+  );
+}
+
+/** Ставки, ответы, проверка и раскрытие на пульте (Fin-Host-Bets … Fin-Host-Reveal-Last). */
+function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPhase; busy: boolean; run: Run }) {
+  const byId = (id: string | null | undefined) => view.players.find((p) => p.id === id);
+  const step = phase.step.kind;
+  const judgeId = step === 'judge' ? firstUnjudged(phase.entries) : null;
   const next = finalNextState(phase);
-  const judgeId = phase.step.kind === 'judge' ? firstUnjudged(phase.entries) : null;
-  return <section className="grid gap-4 rounded-lg border p-4">
-    <FinalStatus phase={phase} players={players} host />
-    {phase.timer && <StepTimer timer={phase.timer} label={m.host_timer_turn()} />}
-    {phase.step.kind === 'remove' && <RemoveThemeButtons themes={phase.themes} busy={busy} size="host"
-      onRemove={themeIndex => void run({ type: 'removeTheme', themeIndex })} />}
-    {phase.content.length > 0 && (
-      <ContentList items={phase.content} packId={view.pack?.id} />
-    )}
-    {phase.themeName && <AnswerBlock answers={phase.answers} comment={phase.comment}>
-      {phase.answerContent.length > 0 && (
-        <ContentList items={phase.answerContent} packId={view.pack?.id} />
-      )}
-    </AnswerBlock>}
-    {phase.entries.length > 0 && <ul aria-label={m.host_stage_answers_label()} className="grid gap-2">{phase.entries.map(entry => {
-      const current = entry.playerId === judgeId;
-      return <li key={entry.playerId} className={`grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${current ? 'border-foreground bg-accent' : 'border-border'}`}>
-        <div className="grid min-w-0 gap-0.5">
-          <PlayerName withDot player={players.find(p => p.id === entry.playerId)} className="text-base text-muted-foreground" />
-          <p className="text-lg font-semibold wrap-anywhere">{entry.answer || (phase.step.kind === 'answer' ? m.host_stage_answer_missing() : m.host_stage_no_answer())}</p>
-          <p className="text-sm text-muted-foreground">{m.host_stage_stake({ stake: entry.stake === null ? '—' : formatScore(entry.stake) })}</p>
-        </div>
-        {phase.step.kind === 'judge' && <div className="flex gap-2">{[true, false].map(correct => <Button key={String(correct)} disabled={busy}
-          aria-pressed={entry.verdict === correct} variant={entry.verdict === correct ? 'default' : 'outline'}
-          aria-keyshortcuts={current ? HOTKEY_ARIA[correct ? 'correct' : 'wrong'] : undefined}
-          onClick={() => void run({ type: 'finalJudge', playerId: entry.playerId, correct })}>
-          {correct ? m.host_action_correct() : m.host_action_wrong()}{current && <Kbd>{HOTKEY_LABELS[correct ? 'correct' : 'wrong']()}</Kbd>}
-        </Button>)}</div>}
-      </li>;
-    })}</ul>}
-    {next.visible && <div className="grid gap-2">
-      <Button size="lg" disabled={busy || !next.enabled} aria-describedby={next.reason ? 'final-next-reason' : undefined}
-        aria-keyshortcuts={HOTKEY_ARIA.next} onClick={() => void run({ type: 'next' })}>
-        {next.label}{next.enabled && <Kbd>{HOTKEY_LABELS.next()}</Kbd>}
-      </Button>
-      {next.reason && <p id="final-next-reason" className="text-sm text-muted-foreground">{next.reason}</p>}
-    </div>}
-  </section>;
+  const missing = (key: 'stake' | 'answer') => names(phase.entries.filter((e) => e[key] === null).map((e) => byId(e.playerId)));
+  const unjudged = names(phase.entries.filter((e) => e.verdict === null).map((e) => byId(e.playerId)));
+  const all = phase.revealed.length >= phase.participants.length;
+  const following = byId(phase.participants[phase.revealed.length])?.name ?? m.common_player_fallback();
+
+  const title = {
+    stake: m.host_final_stakes_title(),
+    answer: m.host_final_answers_title(),
+    judge: m.host_final_judge_title(),
+    reveal: all ? m.host_final_revealed_all() : m.host_final_reveal_title(),
+    remove: '',
+  }[step];
+  const bar = step === 'stake'
+    ? { title: m.host_final_wait_stakes({ names: missing('stake') }), hint: m.host_final_wait_stakes_hint(), action: m.host_final_open_question() }
+    : step === 'answer'
+      ? { title: m.host_final_wait_answers({ names: missing('answer') }), hint: m.host_final_wait_answers_hint(), action: m.host_final_to_judge() }
+      : step === 'judge'
+        ? next.enabled
+          ? { title: m.host_final_judged(), hint: m.host_final_first({ name: following }), action: next.label }
+          : { title: m.host_final_blocked(), hint: m.host_final_no_verdicts({ names: unjudged }), action: next.label }
+        : all
+          ? { title: m.host_final_all_revealed(), hint: m.host_final_results_hint(), action: next.label }
+          : { title: m.host_final_revealed_count({ done: phase.revealed.length, total: phase.participants.length }), hint: m.host_final_following({ name: following }), action: next.label };
+
+  return (
+    <>
+      <QuestionCard view={view} phase={phase} />
+      <section className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage px-6 py-5">
+        <header className="mb-1 flex items-center gap-2.5">
+          <h2 className="text-[13px] font-semibold text-haze">{title}</h2>
+          <span className="flex-1" />
+          {phase.timer && <StepTimer timer={phase.timer} label={m.host_final_timer()} />}
+        </header>
+        <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
+          {phase.entries.map((entry, index) => (
+            <EntryRow key={entry.playerId} phase={phase} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
+              index={index} busy={busy} run={run} />
+          ))}
+        </ul>
+      </section>
+      <Bar title={bar.title} hint={bar.hint}>
+        <MainButton busy={busy || !next.visible || !next.enabled} onClick={() => void run({ type: 'next' })}>{bar.action}</MainButton>
+      </Bar>
+    </>
+  );
+}
+
+/** Финал на пульте: вычёркивание тем или карточка вопроса со списком участников и панелью шага. */
+export function StageControls({ view, run, busy }: { view: HostView; run: Run; busy: boolean }) {
+  const { phase } = view;
+  if (phase.kind !== 'final') return null;
+  return phase.step.kind === 'remove'
+    ? <RemovePanel key={phase.removerId} view={view} phase={phase} busy={busy} run={run} />
+    : <StepPanel view={view} phase={phase} busy={busy} run={run} />;
 }

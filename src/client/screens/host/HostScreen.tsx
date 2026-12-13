@@ -1,6 +1,6 @@
 import { HostGame } from '@/features/host/HostGame';
 import { HostTopBar } from '@/features/host/HostTopBar';
-import { renderStageControls } from './StageControls.tsx';
+import { StageControls } from './StageControls.tsx';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { m } from '@/i18n';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
@@ -50,7 +50,7 @@ export function HostScreen() {
     const ready = session.status === 'ready' && view !== null;
     return (
       <div className="flex h-dvh min-h-[560px] flex-col text-sm">
-        <ConnectionBanner />
+        <ConnectionBanner role="host" />
         <HostTopBar code={ready ? view.code : null} />
         {(!ready || error) && (
           <div className="flex flex-col gap-4 px-6 pt-5">
@@ -65,8 +65,8 @@ export function HostScreen() {
 
   return (
     <div className="flex h-dvh min-h-[560px] flex-col text-sm">
-      <ConnectionBanner />
-      <HostGame view={view} status={session.status === 'ready' && !error ? null : status} renderControls={renderStageControls} />
+      <ConnectionBanner role="host" />
+      <HostGame view={view} status={session.status === 'ready' && !error ? null : status} renderControls={(game, run, busy) => <StageControls view={game} run={run} busy={busy} />} />
     </div>
   );
 }

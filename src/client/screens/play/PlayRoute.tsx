@@ -24,7 +24,7 @@ export function PlayRoute() {
   if (!code) return <Navigate to="/play" replace />;
   return (
     <>
-      <ConnectionBanner />
+      <ConnectionBanner role="phone" />
       <PlayerRoom code={normalizeCode(code)} />
     </>
   );

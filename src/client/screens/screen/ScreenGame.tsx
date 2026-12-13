@@ -11,9 +11,8 @@ import { FinalScreen } from '@/features/bids/FinalScreen';
 import { SpecialStage } from '@/features/bids/SpecialStage';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
-import { Timer } from '@/features/timer/Timer';
 import { playerHex } from '@/lib/player-colors';
-import { questionDeltas } from '@/lib/question-deltas';
+import { finalDeltas, questionDeltas } from '@/lib/question-deltas';
 import { roundOverline, roundTitle } from '@/lib/format';
 
 type GamePhase = Exclude<ScreenView['phase'], { kind: 'lobby' }>;
@@ -70,14 +69,21 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
               <FinalStandings players={view.players} stats={phase.stats} />
             )}
             {phase.kind === 'final' && (
-              <section className="flex min-h-0 flex-1 flex-col items-center overflow-auto p-4 text-[2rem] lg:p-8">
-                <div className="my-auto flex w-full max-w-7xl">
-                  <FinalScreen phase={phase} players={view.players}>
-                    {phase.timer && <Timer timer={phase.timer} className="w-full max-w-4xl" />}
-                    <Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} />
-                  </FinalScreen>
-                </div>
-              </section>
+              <>
+                <TvTopBar
+                  kicker={m.game_final_title()}
+                  theme={phase.themeName ?? m.game_final_striking()}
+                  price={null}
+                  timer={phase.step.kind === 'remove' ? null : phase.timer}
+                  players={view.players}
+                />
+                <FinalScreen
+                  phase={phase}
+                  players={view.players}
+                  question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} fit />}
+                  answerContent={phase.answerContent ? <Content items={items} media={media} fit compact /> : undefined}
+                />
+              </>
             )}
             {question && (
               <>
@@ -122,12 +128,13 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
             )}
           </div>
         </LayoutGroup>
-        {view.showPlayerScores && phase.kind !== 'finished' && (
+        {phase.kind !== 'finished' && (
           <Scoreboard
+            hideScores={!view.showPlayerScores}
             players={view.players}
             chooserId={phase.kind === 'board' ? null : chooserId}
             activeId={phase.kind === 'board' ? chooserId : question?.step.kind === 'answering' ? question.answeringId : null}
-            deltas={question ? questionDeltas(question.results) : undefined}
+            deltas={question ? questionDeltas(question.results) : phase.kind === 'final' ? finalDeltas(phase.revealed) : undefined}
           />
         )}
       </main>

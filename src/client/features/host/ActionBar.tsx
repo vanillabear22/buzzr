@@ -70,15 +70,13 @@ const signed = (delta: number) => <span className="font-mono">{formatDelta(delta
 interface ActionBarProps {
   view: HostView;
   busy: boolean;
-  /** Нет связи с сервером: показываем причину, почему кнопки неактивны. */
-  offline?: boolean;
   run: Run;
   /** Что сейчас играет на общем экране (макет Host-Game-Media). */
   playing?: 'audio' | 'video' | undefined;
 }
 
 /** Панель шага под карточкой (макет Host-Game-*): что сейчас происходит и главное действие. */
-export function ActionBar({ view, busy, offline = false, run, playing }: ActionBarProps) {
+export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
   const { phase, players } = view;
   const shared = { run, busy };
   const byId = (id: string | null | undefined): PlayerPublic | undefined => players.find((player) => player.id === id);
@@ -213,11 +211,6 @@ export function ActionBar({ view, busy, offline = false, run, playing }: ActionB
   return (
     <div role="group" aria-label={m.host_action_group()} className="flex shrink-0 flex-wrap items-center gap-4 rounded-xl bg-stage px-6 py-5">
       {content}
-      {offline && (
-        <p role="status" className="w-full text-sm text-destructive">
-          {m.host_action_offline()}
-        </p>
-      )}
     </div>
   );
 }

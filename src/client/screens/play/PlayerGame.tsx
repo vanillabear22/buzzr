@@ -4,7 +4,6 @@ import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
-import { ScoreStrip } from '@/features/buzzer/ScoreStrip';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { formatDelta, formatScore, roundOverline, roundTitle } from '@/lib/format';
 import { placeOf, sortStandings } from '@/lib/ranking';
@@ -35,37 +34,36 @@ export function PlayerGame({ view }: { view: PlayerView }) {
 
   if (phase.kind === 'final') {
     return (
-      <main className={cn('mx-auto flex h-dvh flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink sm:px-[max(1rem,calc((100%_-_32rem)/2))]', playerBg(me.color))}>
-        {view.showPlayerScores && <ScoreStrip me={me} players={players} />}
-        <div className="flex flex-1 flex-col gap-3">
-          <StageActions key={phase.step.kind} phase={phase} players={players} />
+      <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
+        <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
+          <PhoneHeader name={me.name} phase={m.game_final_title()} score={me.score} />
+          <StageActions key={phase.step.kind} phase={phase} view={view} />
         </div>
       </main>
     );
   }
 
   const finished = phase.kind === 'finished';
-  // в итогах счёт виден всегда, в игре — если ведущий его не спрятал
+  // в итогах счёт виден всегда, в игре — если ведущий его не спрятал; свой — всегда (Phone-HiddenScore)
   const scores = finished || view.showPlayerScores;
   const ranked = sortStandings(players);
   return (
     <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
       <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
         {(phase.kind === 'roundIntro' || phase.kind === 'board') && (
-          <PhoneHeader name={me.name} phase={m.common_round_number({ number: phase.round.index + 1 })} score={scores ? me.score : null} />
+          <PhoneHeader name={me.name} phase={m.common_round_number({ number: phase.round.index + 1 })} score={me.score} />
         )}
         <div role="status" className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
           {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
           {phase.kind === 'board' && <BoardBody phase={phase} players={players} color={me.color} />}
           {finished && <FinishedBody view={view} />}
         </div>
-        {scores && (
-          <PhoneScoreList
-            header={finished ? m.play_final_score() : m.play_score()}
-            rows={ranked.map(({ player, rank }) => ({ player, score: formatScore(player.score), ...(finished && { place: rank }) }))}
-            meId={me.id}
-          />
-        )}
+        <PhoneScoreList
+          header={finished ? m.play_final_score() : scores ? m.play_score() : m.play_score_hidden()}
+          rows={(scores ? ranked : ranked.filter(({ player }) => player.id === me.id))
+            .map(({ player, rank }) => ({ player, score: formatScore(player.score), ...(finished && { place: rank }) }))}
+          meId={me.id}
+        />
       </div>
     </main>
   );
@@ -141,7 +139,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
     <PhoneHeader
       name={me.name}
       phase={m.common_round_number({ number: phase.round.index + 1 })}
-      score={view.showPlayerScores ? me.score : null}
+      score={me.score}
     />
   );
 

@@ -1,7 +1,7 @@
 import type { BoardView, HostView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { roundOverline, roundTitle } from '@/lib/format';
-import { questionDeltas } from '@/lib/question-deltas';
+import { finalDeltas, questionDeltas } from '@/lib/question-deltas';
 import { useGameStore } from '@/lib/store';
 import { ActionBar } from './ActionBar.tsx';
 import { FinishedPanel } from './FinishedPanel.tsx';
@@ -100,7 +100,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
               <span className="flex-1" />
             </>
           )}
-          {!special && <ActionBar view={view} busy={busy} offline={!online} run={run} playing={playingClip?.kind} />}
+          {!special && <ActionBar view={view} busy={busy} run={run} playing={playingClip?.kind} />}
           {renderControls(view, run, busy)}
           {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} />}
         </div>
@@ -108,7 +108,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
           players={view.players}
           chooserId={chooserId}
           answeringId={answeringId}
-          deltas={phase.kind === 'question' ? questionDeltas(phase.results) : NO_DELTAS}
+          deltas={phase.kind === 'question' ? questionDeltas(phase.results) : phase.kind === 'final' ? finalDeltas(phase.revealed) : NO_DELTAS}
           canSetChooser={phase.kind === 'roundIntro' || phase.kind === 'board' || phase.kind === 'question'}
           hint={phase.kind === 'finished' ? m.host_score_hint_finished() : undefined}
           busy={busy}

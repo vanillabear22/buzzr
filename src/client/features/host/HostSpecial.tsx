@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { PlayerAvatar } from '@/ui/player-avatar';
-import { classifyTarget, HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
+import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
+import { useSpace } from './use-space.ts';
 import { questionTypeLabel } from './format.ts';
 import type { QuestionPhase } from './QuestionCard.tsx';
 
@@ -27,26 +28,7 @@ interface HostSpecialProps {
 const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-nowrap text-haze';
 const tile = 'rounded-[10px] bg-ink/45';
 
-/** Пробел вне полей ввода — главное действие панели (как на остальных шагах). */
-function useSpace(action: (() => void) | null) {
-  const latest = useRef(action);
-  useEffect(() => {
-    latest.current = action;
-  });
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.code !== 'Space' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target instanceof HTMLElement ? classifyTarget(event.target) : 'free';
-      if (target !== 'free' || !latest.current) return;
-      event.preventDefault();
-      latest.current();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-}
-
-function MainButton({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
+export function MainButton({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <Button type="button" disabled={busy} aria-keyshortcuts={HOTKEY_ARIA.next} className="h-11 rounded-lg px-4 text-[15px] font-semibold"
       onClick={(event) => {
@@ -59,7 +41,7 @@ function MainButton({ busy, onClick, children }: { busy: boolean; onClick: () =>
   );
 }
 
-function Bar({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+export function Bar({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div role="group" aria-label={m.host_action_group()} className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-stage px-6 py-5">
       <div role="status" className="flex min-w-0 flex-col gap-1">

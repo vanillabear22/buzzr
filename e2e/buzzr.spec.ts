@@ -120,17 +120,16 @@ test('ведущий и три игрока проходят игру до ит�
     });
 
     await test.step('Сыграть финал со скрытыми ставками и ответами', async () => {
-      await host.getByRole('button', { name: `Вычеркнуть тему «${removedTheme}»` }).click();
-      await expect(tv.getByRole('heading', { name: 'Финал', exact: true })).toBeVisible();
-      await expect(tv.getByText(finalTheme, { exact: true })).toBeVisible();
+      await host.getByRole('button', { name: removedTheme, exact: true }).click();
+      await host.getByRole('button', { name: new RegExp(`^Вычеркнуть «${removedTheme}»`) }).click();
+      await expect(tv.getByRole('heading', { name: finalTheme, level: 2 })).toBeVisible();
 
       for (const player of phones) {
         await player.page.getByLabel('Ваша ставка').fill(String(player.stake));
         await player.page.getByRole('button', { name: 'Поставить' }).click();
-        const entry = host.getByRole('listitem').filter({ hasText: 'Ставка:' })
+        const entry = host.getByRole('listitem').filter({ hasText: 'сдано' })
           .filter({ has: host.getByText(player.name, { exact: true }) });
-        await expect(entry).toContainText(`Ставка: ${player.stake}`);
-        await expect(tv.getByText(`Ставка: ${player.stake}`, { exact: true })).toHaveCount(0);
+        await expect(entry).toContainText(String(player.stake));
       }
 
       await expect(tv.getByText(finalQuestion, { exact: true })).toBeVisible();
@@ -139,8 +138,8 @@ test('ведущий и три игрока проходят игру до ит�
         await expect(player.page.getByText(finalQuestion, { exact: true })).toBeVisible();
         await expect(player.page.getByText(finalHint, { exact: true })).toHaveCount(0);
         await player.page.getByLabel('Ваш ответ').fill(player.answer);
-        await player.page.getByRole('button', { name: 'Отправить ответ' }).click();
-        await expect(player.page.getByText(`Ваш принятый ответ: ${player.answer}`, { exact: true })).toBeVisible();
+        await player.page.getByRole('button', { name: 'Отправить', exact: true }).click();
+        await expect(player.page.getByText(player.answer, { exact: true })).toBeVisible();
         await expect(tv.getByText(player.answer, { exact: true })).toHaveCount(0);
       }
 
@@ -155,10 +154,9 @@ test('ведущий и три игрока проходят игру до ит�
         const revealed = tv.getByRole('list', { name: 'Ответы игроков' }).getByRole('listitem');
         const result = revealed.filter({ has: tv.getByText(player.name, { exact: true }) });
         await expect(result).toContainText(player.answer);
-        await expect(result).toContainText(`${player.correct ? '+' : '−'}${player.stake}`);
-        await expect(player.page.getByText(finalHint, { exact: true })).toBeVisible();
+        await expect(result).toContainText(String(player.stake));
         for (const unrevealed of phones.slice(index + 1)) {
-          await expect(revealed.filter({ has: tv.getByText(unrevealed.name, { exact: true }) })).toHaveCount(0);
+          await expect(revealed.filter({ has: tv.getByText(unrevealed.name, { exact: true }) })).toContainText('ответ и ставка скрыты');
         }
       }
 

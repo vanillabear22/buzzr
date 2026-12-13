@@ -12,8 +12,10 @@ const NO_DELTAS: ReadonlyMap<string, number> = new Map();
  * Полоса игроков внизу общего экрана (TvScoreStrip): аватар, имя, отметка, дельта за вопрос и счёт.
  * Плитка отвечающего залита его цветом.
  */
-export function Scoreboard({ players, chooserId, activeId, deltas = NO_DELTAS }: {
+export function Scoreboard({ players, chooserId, activeId, deltas = NO_DELTAS, hideScores = false }: {
   players: readonly PlayerPublic[];
+  /** Ведущий скрыл счёт (TV-HiddenScore): остаются имена и отметки. */
+  hideScores?: boolean;
   chooserId: string | null;
   activeId?: string | null;
   deltas?: ReadonlyMap<string, number>;
@@ -48,8 +50,8 @@ export function Scoreboard({ players, chooserId, activeId, deltas = NO_DELTAS }:
             <span title={player.name} className="min-w-0 truncate text-[19px] font-medium lg:text-[28px]">{player.name}</span>
             {mark && <span className={cn('shrink-0 text-[13px] lg:text-lg', active ? 'text-ink' : 'text-haze')}>{mark}</span>}
             <span className="flex-1" />
-            {delta !== 0 && <span className="shrink-0 font-mono text-[15px] lg:text-[22px]">{formatDelta(delta)}</span>}
-            <span className="shrink-0 font-mono text-xl font-semibold whitespace-nowrap lg:text-[30px]">{formatScore(player.score)}</span>
+            {!hideScores && delta !== 0 && <span className="shrink-0 font-mono text-[15px] lg:text-[22px]">{formatDelta(delta)}</span>}
+            {!hideScores && <span className="shrink-0 font-mono text-xl font-semibold whitespace-nowrap lg:text-[30px]">{formatScore(player.score)}</span>}
           </li>
         );
       })}
