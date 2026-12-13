@@ -14,6 +14,7 @@ import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { Timer } from '@/features/timer/Timer';
 import { playerHex } from '@/lib/player-colors';
 import { questionDeltas } from '@/lib/question-deltas';
+import { roundOverline, roundTitle } from '@/lib/format';
 
 type GamePhase = Exclude<ScreenView['phase'], { kind: 'lobby' }>;
 
@@ -46,7 +47,12 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   transition={{ duration: reduced ? 0 : 0.3 }}
                   className="absolute inset-0"
                 >
-                  <Board board={phase.board} round={phase.round.name} chooser={chooser} cellId={cellId} />
+                  <Board
+                    board={phase.board}
+                    round={[roundOverline(phase.round.name, phase.round.index), roundTitle(phase.round.name, phase.round.index)].filter(Boolean).join(' · ')}
+                    chooser={chooser}
+                    cellId={cellId}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -56,9 +62,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
               </div>
             )}
             {phase.kind === 'finished' && (
-              <div className="flex min-h-0 flex-1 overflow-auto p-4 lg:p-8">
-                <FinalStandings players={view.players} stats={phase.stats} />
-              </div>
+              <FinalStandings players={view.players} stats={phase.stats} />
             )}
             {phase.kind === 'final' && (
               <section className="flex min-h-0 flex-1 flex-col items-center overflow-auto p-4 text-[2rem] lg:p-8">
@@ -115,7 +119,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
           <Scoreboard
             players={view.players}
             chooserId={phase.kind === 'board' ? null : chooserId}
-            activeId={question?.step.kind === 'answering' ? question.answeringId : null}
+            activeId={phase.kind === 'board' ? chooserId : question?.step.kind === 'answering' ? question.answeringId : null}
             deltas={question ? questionDeltas(question.results) : undefined}
           />
         )}

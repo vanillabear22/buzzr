@@ -84,6 +84,7 @@ export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) 
   if (phase.kind === 'roundIntro') {
     content = (
       <>
+        <Status title={m.host_phase_round_intro()} hint={m.host_panel_round_hint()} />
         <span className="flex-1" />
         <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_action_start_round()}</IntentButton>
       </>
@@ -91,12 +92,11 @@ export function ActionBar({ view, busy, offline = false, run }: ActionBarProps) 
   } else if (phase.kind === 'finished') {
     content = (
       <>
+        <Status title={m.host_action_play_again()} hint={m.host_panel_play_again_hint()} />
         <span className="flex-1" />
-        <IntentButton intent={{ type: 'playAgain' }} {...shared}>{m.host_action_play_again()}</IntentButton>
+        <IntentButton intent={{ type: 'playAgain' }} hotkey="playAgain" {...shared}>{m.host_action_play_again()}</IntentButton>
       </>
     );
-  } else if (phase.kind === 'board') {
-    content = <p className="text-sm text-haze">{m.host_action_board_hint()}</p>;
   } else if (phase.kind === 'question') {
     const step = phase.step.kind;
     const reveal = (look: 'main' | 'quiet') => (

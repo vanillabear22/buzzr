@@ -20,10 +20,6 @@
   "game_scoreboard_aria": "Счёт игроков",
   "game_status_choosing": "выбирает",
   "game_final_stats": "верно {correct} · неверно {wrong}",
-  "game_final_over": "Игра окончена",
-  "game_winners": "Победители",
-  "game_winner": "Победитель",
-  "game_winners_first": "Победители · 1 место",
   "game_final_remove_aria": "Вычеркните тему",
   "game_final_remove_theme": "Вычеркнуть тему «{name}»",
   "game_stake_label": "Ваша ставка",
@@ -79,7 +75,6 @@
   "game_offline_banner": "Нет соединения. Пробуем подключиться снова.",
   "game_disconnected_sr": "нет связи",
   "game_board_aria": "Табло: {round}",
-  "game_chooses": "Выбирает",
   "game_cell_played": "{theme}, {price}, сыгран",
   "game_cell": "{theme}, {price}",
   "game_round_themes_aria": "Темы раунда",
@@ -92,5 +87,7 @@
   "game_other_pressed_aria": "отвечает {name}; вы нажали",
   "game_other_closed_aria": "отвечает {name}; ваша кнопка закрыта",
   "game_verdict_correct_name": "Верно: {name}",
-  "game_verdict_wrong_name": "Неверно: {name}"
+  "game_verdict_wrong_name": "Неверно: {name}",
+  "game_results_title": "Итоги",
+  "game_chooser_aria": "выбирает {name}"
 }

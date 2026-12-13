@@ -75,9 +75,16 @@ describe('intentForKey', () => {
     expect(intentForKey(press('KeyY', { ctrlKey: true }), question('answering'), 'free')).toBeNull();
   });
 
-  it('на табло и в итогах клавиши молчат', () => {
+  it('на табло клавиши молчат', () => {
     expect(intentForKey(press('Space'), { phase: 'board', step: null, canUndo: false, online: true }, 'free')).toBeNull();
-    expect(intentForKey(press('Enter'), { phase: 'finished', step: null, canUndo: false, online: true }, 'free')).toBeNull();
+    expect(intentForKey(press('Enter'), { phase: 'board', step: null, canUndo: false, online: true }, 'free')).toBeNull();
+  });
+
+  it('в итогах Enter — «Сыграть ещё», пробел молчит', () => {
+    const finished: HotkeyContext = { phase: 'finished', step: null, canUndo: false, online: true };
+    expect(intentForKey(press('Enter'), finished, 'free')).toEqual({ type: 'playAgain' });
+    expect(intentForKey(press('Enter'), finished, 'control')).toBeNull();
+    expect(intentForKey(press('Space'), finished, 'free')).toBeNull();
   });
 });
 

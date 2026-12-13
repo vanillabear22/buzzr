@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import { sortStandings } from '../../lib/ranking.ts';
-import { podium, scoreboardColumns } from './standings.ts';
+import { scoreboardColumns } from './standings.ts';
 
 const p = (id: string, score: number): PlayerPublic => ({ id, name: id, color: 0, score, connected: true });
 
@@ -20,15 +20,6 @@ describe('sortStandings', () => {
     const input = [p('a', 1), p('b', 2)];
     sortStandings(input);
     expect(input[0]?.id).toBe('a');
-  });
-});
-
-describe('podium', () => {
-  it('победители — все с первым местом, остальные по порядку', () => {
-    const standings = sortStandings([p('a', 100), p('b', 300), p('c', 300), p('d', 50)]);
-    const { winners, rest } = podium(standings);
-    expect(winners.map((s) => s.player.id)).toEqual(['b', 'c']);
-    expect(rest.map((s) => s.player.id)).toEqual(['a', 'd']);
   });
 });
 

@@ -1,9 +1,7 @@
 import type { BoardView, PlayerPublic } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { formatScore } from '@/lib/format';
-import { cn } from '@/lib/utils';
-import { Card, CardContent } from '@/ui/card';
-import { PlayerName } from '@/ui/player-dot';
+import { PlayerDot } from '@/ui/player-dot';
 
 interface HostBoardProps {
   board: BoardView;
@@ -12,55 +10,57 @@ interface HostBoardProps {
   onPick: (themeIndex: number, questionIndex: number) => void;
 }
 
-/** Компактное табло для выбора за игрока: темы строками, цены в ряд, сыгранные погашены. */
+/** Табло пульта (Host-Game-Board, HostBoard): кто называет вопрос, сетка тем и цен, сыгранные ячейки пустые. */
 export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) {
   const columns = Math.max(1, ...board.themes.map((theme) => theme.cells.length));
-  const total = board.themes.reduce((sum, theme) => sum + theme.cells.length, 0);
-  const played = board.themes.reduce((sum, theme) => sum + theme.cells.filter((cell) => cell.played).length, 0);
-
   return (
-    <Card className="gap-3 py-4">
-      <CardContent className="flex flex-col gap-3 px-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p role="status" className="flex items-center gap-2 text-base font-semibold">
-            {m.host_board_chooses()} <PlayerName withDot player={chooser} className="text-muted-foreground" />
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {m.host_board_progress({ played, total })}
-          </p>
-        </div>
-        <div className="flex flex-col divide-y divide-border">
-          {board.themes.map((theme, themeIndex) => (
-            <div
-              key={themeIndex}
-              role="group"
-              aria-label={theme.name}
-              style={{ '--cols': `minmax(12rem,1fr) repeat(${columns},minmax(0,1fr))` } as React.CSSProperties}
-              className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] items-center gap-1.5 py-2 sm:[grid-template-columns:var(--cols)] sm:gap-3"
-            >
-              <p className="col-span-full text-sm font-medium wrap-anywhere sm:col-span-1">{theme.name}</p>
-                {theme.cells.map((cell) => (
-                  <button
-                    key={cell.questionIndex}
-                    type="button"
-                    disabled={cell.played || disabled}
-                    aria-label={cell.played ? m.host_board_cell_played({ theme: theme.name, price: cell.price }) : m.host_board_cell({ theme: theme.name, price: cell.price })}
-                    onClick={() => onPick(themeIndex, cell.questionIndex)}
-                    className={cn(
-                      'h-9 w-full rounded-md border px-3 font-mono text-sm tabular-nums outline-none transition-colors',
-                      'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                      cell.played
-                        ? 'border-transparent text-muted-foreground/50 line-through'
-                        : 'border-border bg-accent text-foreground hover:bg-foreground hover:text-background disabled:opacity-60 disabled:hover:bg-accent disabled:hover:text-foreground',
-                    )}
-                  >
-                    {formatScore(cell.price)}
-                  </button>
-                ))}
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <p role="status" className="flex items-center gap-3 text-[15px]">
+        {chooser ? (
+          <>
+            <PlayerDot decorative color={chooser.color} className="size-2.5" />
+            <span>
+              <b className="font-semibold">{chooser.name}</b> {m.host_board_names_question()}
+            </span>
+          </>
+        ) : (
+          m.host_board_pick()
+        )}
+      </p>
+      <div
+        style={{ gridTemplateColumns: `200px repeat(${columns}, minmax(0, 1fr))` }}
+        className="grid min-h-[360px] flex-1 auto-rows-[minmax(0,1fr)] gap-2 rounded-xl bg-stage p-4"
+      >
+        {board.themes.map((theme, themeIndex) => (
+          <div key={themeIndex} role="group" aria-label={theme.name} className="contents">
+            <span className="flex items-center rounded-lg bg-bar px-3.5 font-medium wrap-anywhere">
+              <span className="line-clamp-2" title={theme.name}>{theme.name}</span>
+            </span>
+            {theme.cells.map((cell) =>
+              cell.played ? (
+                <span
+                  key={cell.questionIndex}
+                  role="img"
+                  aria-label={m.host_board_cell_played({ theme: theme.name, price: cell.price })}
+                  className="rounded-lg bg-bar"
+                />
+              ) : (
+                <button
+                  key={cell.questionIndex}
+                  type="button"
+                  disabled={disabled}
+                  aria-label={m.host_board_cell({ theme: theme.name, price: cell.price })}
+                  onClick={() => onPick(themeIndex, cell.questionIndex)}
+                  className="rounded-lg bg-muted font-title text-lg font-bold text-paper outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 disabled:hover:bg-muted"
+                >
+                  {formatScore(cell.price)}
+                </button>
+              ),
+            )}
+            {Array.from({ length: columns - theme.cells.length }, (_, index) => <span key={`gap-${index}`} />)}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

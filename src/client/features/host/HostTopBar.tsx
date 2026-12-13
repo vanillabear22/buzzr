@@ -1,6 +1,6 @@
 import { Clock, MoreHorizontal, SkipForward, Square } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
@@ -20,6 +20,7 @@ import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { Logo } from '@/ui/logo';
 import { formatClock } from '@/lib/clock';
+import { cn } from '@/lib/utils';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 
 export interface HostTopBarGame {
@@ -103,6 +104,7 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
   const roundTimer = phase.kind === 'board' || phase.kind === 'question' ? view.roundTimer : null;
   const stepTimer = phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
   const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
@@ -166,32 +168,39 @@ function GameBar({ code, view, busy, run }: HostTopBarGame & { code: string }) {
       )}
 
       <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-        <AlertDialogContent>
-          {dialog === 'skip' && round ? (
-            <>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{m.host_toolbar_skip_title()}</AlertDialogTitle>
-                <AlertDialogDescription>{m.host_toolbar_skip_description({ name: round.name })}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{m.host_toolbar_skip_cancel()}</AlertDialogCancel>
-                <AlertDialogAction disabled={busy} onClick={() => void run({ type: 'skipRound' })}>{m.host_toolbar_skip_round()}</AlertDialogAction>
-              </AlertDialogFooter>
-            </>
-          ) : (
-            <>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{m.host_toolbar_finish_title()}</AlertDialogTitle>
-                <AlertDialogDescription>{m.host_toolbar_finish_description()}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{m.host_toolbar_finish_cancel()}</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" disabled={busy} onClick={() => void run({ type: 'finishGame' })}>
-                  {m.host_toolbar_finish_game()}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </>
-          )}
+        <AlertDialogContent
+          overlayClassName="bg-[rgb(10_8_20/0.62)]"
+          // Enter в макете — подтверждение: фокус на действие, а не на «Отмену» (по умолчанию Radix)
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            actionRef.current?.focus();
+          }}
+          className="w-[460px] gap-3 rounded-2xl border-0 bg-stage p-6 sm:max-w-[460px]"
+        >
+          <AlertDialogHeader className="place-items-start gap-3 text-left">
+            <AlertDialogTitle className="text-lg font-semibold">
+              {dialog === 'skip' ? m.host_toolbar_skip_title() : m.host_toolbar_finish_title()}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm leading-[1.55] text-haze">
+              {dialog === 'skip' && round ? m.host_toolbar_skip_description({ name: roundTitle(round.name, round.index) }) : m.host_toolbar_finish_description()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="mt-3 flex-row justify-end gap-2.5">
+            <AlertDialogCancel variant="ghost" className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze">
+              {m.host_dialog_cancel()}
+              <Kbd>Esc</Kbd>
+            </AlertDialogCancel>
+            <AlertDialogAction
+              ref={actionRef}
+              variant={dialog === 'skip' ? 'default' : 'destructive'}
+              disabled={busy}
+              className={cn('h-11 rounded-lg px-4 text-[15px] font-semibold', dialog !== 'skip' && 'text-ink dark:bg-destructive dark:hover:bg-destructive/90')}
+              onClick={() => void run({ type: dialog === 'skip' ? 'skipRound' : 'finishGame' })}
+            >
+              {dialog === 'skip' ? m.host_toolbar_skip_round() : m.host_toolbar_finish_game()}
+              <Kbd>Enter</Kbd>
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>

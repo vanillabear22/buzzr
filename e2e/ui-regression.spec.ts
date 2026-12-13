@@ -146,7 +146,7 @@ for (const phone of phoneSizes) {
     await withRoom(browser, baseURL, { ...defaults, phone }, async (room) => {
       await noOverflow(documentOf(room.phone), 'x'); // лобби
       await startRound(room);
-      await expect(room.phone.getByRole('heading', { name: 'Ваш ход: выберите вопрос' })).toBeVisible();
+      await expect(room.phone.getByRole('heading', { name: 'Ваш ход' })).toBeVisible();
       await noOverflow(documentOf(room.phone), 'x'); // табло выбора
       await pickFirst(room);
       await expect(room.phone.getByText(boardQuestionText(0, boardPrices[0]), { exact: true })).toBeVisible();

@@ -22,10 +22,12 @@ interface ScorePanelProps {
   canSetChooser: boolean;
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
+  /** Своя подсказка внизу вместо подсказки о правке (конец игры). */
+  hint?: string | undefined;
 }
 
 /** Панель «Счёт» справа (HostScorePanel): отметка отвечающего и выбирающего, дельта за вопрос, правка по клику. */
-export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run }: ScorePanelProps) {
+export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run, hint }: ScorePanelProps) {
   return (
     <aside aria-label={m.host_score_title()} className="flex w-[300px] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-xl bg-stage p-4">
       <h2 className="mb-1.5 text-[13px] font-semibold text-haze">{m.host_score_title()}</h2>
@@ -53,7 +55,11 @@ export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChoo
         </p>
       )}
       <p className="text-[11px] leading-relaxed text-haze">
-        {m.host_score_hint_edit()} · <Kbd>{HOTKEY_LABELS.undo()}</Kbd> {m.host_score_hint_undo()}
+        {hint ?? (
+          <>
+            {m.host_score_hint_edit()} · <Kbd>{HOTKEY_LABELS.undo()}</Kbd> {m.host_score_hint_undo()}
+          </>
+        )}
       </p>
     </aside>
   );

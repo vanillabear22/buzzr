@@ -4,9 +4,8 @@
   "play_home_link": "На главную",
   "play_chooser": "Выбирает {name}",
   "play_choosing": "Выбирают вопрос",
-  "play_your_turn_pick": "Ваш ход — назовите вопрос",
+  "play_your_turn_pick": "Назовите вопрос вслух — тему и цену",
   "play_game_over": "Игра окончена",
-  "play_place": "{place} место",
   "play_score": "Счёт",
   "play_question_text": "Текст вопроса",
   "play_secret_no_question": "Кот без вопроса",
@@ -67,5 +66,25 @@
   "play_code_hint": "Код — на экране ТВ. Если сканировали QR, этот шаг пропускается.",
   "play_room_full_title": "Комната заполнена",
   "play_in_game": "Вы в игре. Ваш цвет — {color}",
-  "play_theme_price": "{theme} · {price}"
+  "play_theme_price": "{theme} · {price}",
+  "play_your_turn": "Ваш ход",
+  "play_place_word": "место",
+  "play_points": [
+    {
+      "declarations": [
+        "input count",
+        "input score",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{score} очко",
+        "countPlural=few": "{score} очка",
+        "countPlural=*": "{score} очков"
+      }
+    }
+  ],
+  "play_final_score": "Итоговый счёт"
 }

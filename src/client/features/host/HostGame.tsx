@@ -1,4 +1,4 @@
-import type { HostView } from '../../../shared/game/index.ts';
+import type { BoardView, HostView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { roundOverline, roundTitle } from '@/lib/format';
 import { questionDeltas } from '@/lib/question-deltas';
@@ -14,6 +14,12 @@ import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
 
 const NO_DELTAS: ReadonlyMap<string, number> = new Map();
+
+/** «5 тем × 5 вопросов · …»: вопросов — по самой длинной теме. */
+function roundSummary(board: BoardView): string {
+  const questions = Math.max(0, ...board.themes.map((theme) => theme.cells.length));
+  return `${m.packs_stat_themes({ count: board.themes.length })} × ${m.packs_stat_questions({ count: questions })} · ${m.host_round_on_screens()}`;
+}
 
 /** Пульт игры (Host-Game-*): шапка, слева сцена и панель шага, справа счёт. Только отображает view и шлёт намерения. */
 export function HostGame({ view, status, renderControls }: { view: HostView; status?: React.ReactNode; renderControls: (
@@ -47,25 +53,23 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
       <main className="flex min-h-0 flex-1 gap-4 px-6 py-5">
         <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto">
           {phase.kind === 'roundIntro' && (
-            <section className="flex flex-col gap-3 rounded-xl bg-stage p-6">
+            <section className="flex min-h-[280px] flex-1 flex-col justify-center gap-4 rounded-xl bg-stage p-8">
               {roundOverline(phase.round.name, phase.round.index) && (
-                <p className="text-sm text-haze">{roundOverline(phase.round.name, phase.round.index)}</p>
+                <p className="text-[13px] text-haze">{roundOverline(phase.round.name, phase.round.index)}</p>
               )}
-              <h2 role="status" className="text-2xl font-semibold">
+              <h2 role="status" className="font-title text-[40px] leading-tight font-bold wrap-anywhere">
                 {roundTitle(phase.round.name, phase.round.index)}
               </h2>
               {phase.board.themes.length > 0 && (
-                <section aria-label={m.host_game_themes()} className="flex flex-col gap-2">
-                  <h3 className="text-sm font-medium text-haze">{m.host_game_themes()}</h3>
-                  <ul className="flex flex-wrap gap-2">
-                    {phase.board.themes.map((theme, index) => (
-                      <li key={index} className="rounded-md bg-muted px-3 py-1 text-sm wrap-anywhere">
-                        {theme.name}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                <ul aria-label={m.host_game_themes()} className="flex flex-wrap gap-2">
+                  {phase.board.themes.map((theme, index) => (
+                    <li key={index} className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze wrap-anywhere">
+                      {theme.name}
+                    </li>
+                  ))}
+                </ul>
               )}
+              <p className="text-[13px] text-haze">{roundSummary(phase.board)}</p>
             </section>
           )}
           {phase.kind === 'board' && (
@@ -77,7 +81,12 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
             />
           )}
           {phase.kind === 'question' && <QuestionCard view={view} phase={phase} />}
-          {phase.kind === 'finished' && <FinishedPanel players={view.players} stats={phase.stats} />}
+          {phase.kind === 'finished' && (
+            <>
+              <FinishedPanel players={view.players} stats={phase.stats} />
+              <span className="flex-1" />
+            </>
+          )}
           <ActionBar view={view} busy={busy} offline={!online} run={run} />
           {renderControls(view, run, busy)}
           {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} />}
@@ -88,6 +97,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
           answeringId={answeringId}
           deltas={phase.kind === 'question' ? questionDeltas(phase.results) : NO_DELTAS}
           canSetChooser={phase.kind === 'roundIntro' || phase.kind === 'board' || phase.kind === 'question'}
+          hint={phase.kind === 'finished' ? m.host_score_hint_finished() : undefined}
           busy={busy}
           run={run}
         />

@@ -1,12 +1,13 @@
-import { Check, Clock, Users, X } from 'lucide-react';
+import { Check, Clock, LayoutGrid, Users, X } from 'lucide-react';
 import { m } from '@/i18n';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { useScoreResult } from '@/features/buzzer/score-result';
+import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
 import { ScoreStrip } from '@/features/buzzer/ScoreStrip';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { formatDelta, formatScore, roundOverline, roundTitle } from '@/lib/format';
-import { placeOf } from '@/lib/ranking';
+import { placeOf, sortStandings } from '@/lib/ranking';
 import { playerBg, playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
@@ -31,46 +32,92 @@ export function PlayerGame({ view }: { view: PlayerView }) {
     );
   }
 
+  if (phase.kind === 'final') {
+    return (
+      <main className={cn('mx-auto flex h-dvh flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink sm:px-[max(1rem,calc((100%_-_32rem)/2))]', playerBg(me.color))}>
+        {view.showPlayerScores && <ScoreStrip me={me} players={players} />}
+        <div className="flex flex-1 flex-col gap-3">
+          <StageActions key={phase.step.kind} phase={phase} players={players} />
+        </div>
+      </main>
+    );
+  }
+
+  const finished = phase.kind === 'finished';
+  // в итогах счёт виден всегда, в игре — если ведущий его не спрятал
+  const scores = finished || view.showPlayerScores;
+  const ranked = sortStandings(players);
   return (
-    <main className={cn('mx-auto flex h-dvh flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink sm:px-[max(1rem,calc((100%_-_32rem)/2))]', playerBg(me.color))}>
-      {(view.showPlayerScores || phase.kind === 'finished') && <ScoreStrip me={me} players={players} />}
-      <div className="flex flex-1 flex-col gap-3">
-        {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
-        {phase.kind === 'board' && <BoardBody phase={phase} chooser={nameOf(phase.chooserId)} />}
-        {phase.kind === 'final' && <StageActions key={phase.step.kind} phase={phase} players={players} />}
-        {phase.kind === 'finished' && <FinishedBody view={view} />}
+    <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
+      <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
+        {(phase.kind === 'roundIntro' || phase.kind === 'board') && (
+          <PhoneHeader name={me.name} phase={m.common_round_number({ number: phase.round.index + 1 })} score={scores ? me.score : null} />
+        )}
+        <div role="status" className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
+          {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
+          {phase.kind === 'board' && <BoardBody phase={phase} players={players} color={me.color} />}
+          {finished && <FinishedBody view={view} />}
+        </div>
+        {scores && (
+          <PhoneScoreList
+            header={finished ? m.play_final_score() : m.play_score()}
+            rows={ranked.map(({ player, rank }) => ({ player, score: formatScore(player.score), ...(finished && { place: rank }) }))}
+            meId={me.id}
+          />
+        )}
       </div>
     </main>
   );
 }
 
+/** Заставка раунда (Phone-Round). */
 function RoundIntroBody({ phase }: { phase: Phase<'roundIntro'> }) {
   const overline = roundOverline(phase.round.name, phase.round.index);
   return (
-    <div className="my-auto" role="status">
-      {overline && <p className="text-sm font-medium">{overline}</p>}
-      <h1 className="text-4xl leading-tight font-black break-words">{roundTitle(phase.round.name, phase.round.index)}</h1>
+    <>
+      {overline && <p className="font-title text-sm font-medium tracking-[0.14em] uppercase">{overline}</p>}
+      <h1 className="font-title text-[46px] leading-none font-bold wrap-anywhere">{roundTitle(phase.round.name, phase.round.index)}</h1>
+    </>
+  );
+}
+
+/** Табло (Phone-Board, Phone-Board-MyTurn): вопрос называют вслух, ячейку выбирает ведущий. */
+function BoardBody({ phase, players, color }: { phase: Phase<'board'>; players: readonly PlayerPublic[]; color: number }) {
+  if (phase.myTurn) {
+    return (
+      <>
+        <span className="flex size-[72px] items-center justify-center rounded-full bg-ink">
+          <LayoutGrid aria-hidden="true" className={cn('size-[34px]', playerText(color))} />
+        </span>
+        <h1 className="mt-1 font-title text-[52px] leading-[1.05] font-bold">{m.play_your_turn()}</h1>
+        <p className="text-2xl leading-[1.3] font-medium">{m.play_your_turn_pick()}</p>
+      </>
+    );
+  }
+  const chooser = players.find((player) => player.id === phase.chooserId);
+  if (!chooser) return <p className="font-title text-[32px] leading-tight font-bold">{m.play_choosing()}</p>;
+  return (
+    <div role="img" aria-label={m.play_chooser({ name: chooser.name })} className="flex flex-col items-center gap-[18px]">
+      <span className="relative inline-flex">
+        <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[150px] text-[64px]" />
+        <span className="absolute right-[-6px] bottom-1 flex size-[52px] items-center justify-center rounded-full bg-ink">
+          <LayoutGrid aria-hidden="true" className={cn('size-[26px]', playerText(color))} />
+        </span>
+      </span>
+      <span className="max-w-full font-title text-[40px] font-bold wrap-anywhere">{chooser.name}</span>
     </div>
   );
 }
 
-function BoardBody({ phase, chooser }: { phase: Phase<'board'>; chooser: string }) {
-  // вопрос называют вслух, ячейку выбирает ведущий
-  return (
-    <p className="my-auto text-3xl leading-tight font-bold break-words" role="status">
-      {phase.myTurn ? m.play_your_turn_pick() : chooser ? m.play_chooser({ name: chooser }) : m.play_choosing()}
-    </p>
-  );
-}
-
+/** Итоги (Phone-End): своё место крупно и очки. */
 function FinishedBody({ view }: { view: PlayerView }) {
-  const place = placeOf(view.players, view.me.id);
   return (
-    <div className="my-auto" role="status">
-      <p className="text-sm font-medium">{m.play_game_over()}</p>
-      <p className="text-5xl leading-tight font-black">{m.play_place({ place })}</p>
-      <p className="mt-2 text-xl font-semibold">{m.play_score()} <span className="font-title tabular-nums">{formatScore(view.me.score)}</span></p>
-    </div>
+    <>
+      <p className="text-lg font-medium">{m.play_game_over()}</p>
+      <p className="font-title text-8xl leading-none font-bold">{placeOf(view.players, view.me.id)}</p>
+      <p className="font-title text-[32px] font-bold">{m.play_place_word()}</p>
+      <p className="mt-2 font-mono text-[22px] font-semibold">{m.play_points({ count: Math.abs(view.me.score), score: formatScore(view.me.score) })}</p>
+    </>
   );
 }
 

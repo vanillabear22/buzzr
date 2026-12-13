@@ -163,7 +163,7 @@ test('ведущий и три игрока проходят игру до ит�
       }
 
       await host.getByRole('button', { name: 'Показать итоги' }).click();
-      await expect(tv.getByRole('heading', { name: 'Игра окончена' })).toBeVisible();
+      await expect(tv.getByRole('heading', { name: 'Итоги' })).toBeVisible();
       for (const player of phones) {
         await expect(player.page.getByText('Игра окончена', { exact: true })).toBeVisible();
       }

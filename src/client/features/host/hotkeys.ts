@@ -7,6 +7,7 @@ export const HOTKEY_LABELS = {
   openButtons: () => m.host_hotkey_space(),
   reveal: () => m.host_hotkey_space(),
   next: () => m.host_hotkey_space(),
+  playAgain: () => 'Enter',
   correct: () => 'Y',
   wrong: () => 'N',
   undo: () => 'Ctrl+Z',
@@ -17,6 +18,7 @@ export const HOTKEY_ARIA = {
   openButtons: 'Space',
   reveal: 'Space',
   next: 'Space',
+  playAgain: 'Enter',
   correct: 'Y',
   wrong: 'N',
   undo: 'Control+Z Meta+Z',
@@ -145,6 +147,7 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
   if (press.code === 'Enter' || press.code === 'NumpadEnter') {
     if (phase === 'roundIntro') return { type: 'next' };
     if (phase === 'question' && step === 'reading') return { type: 'openButtons' };
+    if (phase === 'finished') return { type: 'playAgain' };
   }
   return null;
 }
