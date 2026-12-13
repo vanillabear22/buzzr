@@ -297,6 +297,8 @@ export const HostView = z.object({
   roundTimer: TimerView.nullable(),
   /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
   hostConnected: z.boolean(),
+  /** Запросы «Это я» на место отключённого игрока (connection, З5): соединения, а не игра — их держит сервер. */
+  claims: z.array(z.object({ id: z.string(), playerId: ParticipantId })),
 });
 export type HostView = z.infer<typeof HostView>;
 
@@ -430,8 +432,9 @@ function controlsFor(state: State, phase: QuestionPhase, question: Question, id?
   return { kind: 'none' };
 }
 
-function preparing(phase: QuestionPhase) {
-  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind);
+/** Контент вопроса не показывают: идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
+function contentHidden(phase: QuestionPhase, question: Question): boolean {
+  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
 }
 
 function questionShowsAnswer(phase: QuestionPhase, question: Question): boolean {
@@ -562,9 +565,12 @@ function texts(items: readonly ContentItem[]): string[] {
   return items.flatMap((item) => (item.kind === 'text' ? [item.text] : []));
 }
 
-/** Телефоны не получают события о завершении локального воспроизведения на общем экране. */
-function publicTextSource(items: readonly ContentItem[], reveal: boolean): readonly ContentItem[] {
-  if (reveal) return items;
+/**
+ * Срез текста до первого медиа, которое нужно досмотреть, — только на чтении: телефоны не знают, когда экран
+ * доиграл медиа. После чтения экран уже показал всё, и игрок видит весь текст.
+ */
+function publicTextSource(items: readonly ContentItem[], reading: boolean): readonly ContentItem[] {
+  if (!reading) return items;
   const firstWait = items.findIndex((item) => item.kind !== 'html' && item.waitForFinish);
   return firstWait === -1 ? items : items.slice(0, firstWait + 1);
 }
@@ -584,7 +590,7 @@ function screenPhase(state: State): ScreenPhaseView {
   const reveal = questionShowsAnswer(phase, question);
   return {
     ...questionBase(state, phase),
-    content: preparing(phase) ? [] : withUrl(packId, question.content),
+    content: contentHidden(phase, question) ? [] : withUrl(packId, question.content),
     answers: reveal ? [...question.answers] : null,
     answerContent: reveal ? withUrl(packId, question.answerContent) : null,
   };
@@ -599,12 +605,12 @@ export function screenMediaContent(phase: ScreenPhaseView): readonly ScreenConte
 export function screenMediaTarget(state: State): { context: string; content: readonly ContentItem[] } | null {
   const { phase, pack, game } = state;
   if (!pack || !game || (phase.kind !== 'question' && phase.kind !== 'final')) return null;
-  if (phase.kind === 'question' ? preparing(phase) : !finalQuestionVisible(phase)) return null;
+  if (phase.kind === 'final' && !finalQuestionVisible(phase)) return null;
   if (phase.themeIndex === null) return null;
 
   const questionIndex = phase.kind === 'question' ? phase.questionIndex : 0;
   const question = currentRound(game).themes[phase.themeIndex]?.questions[questionIndex];
-  if (!question) return null;
+  if (!question || (phase.kind === 'question' && contentHidden(phase, question))) return null;
 
   const answer = phase.kind === 'question' ? questionShowsAnswer(phase, question) : finalAnswerContent(phase, question) !== null;
   const content = answer ? question.answerContent : question.content;
@@ -668,7 +674,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
       return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
       const { base, content, answers } = finalData(state, phase);
-      return { ...base, texts: texts(publicTextSource(content, phase.step.kind === 'reveal')), answers, myTurn: base.removerId === playerId,
+      return { ...base, texts: texts(content), answers, myTurn: base.removerId === playerId,
         me: { participant: phase.participants.includes(playerId), stake: phase.stakes[playerId] ?? null,
           answer: phase.answers[playerId] ?? null,
           maxStake: phase.stakeLimits[playerId] ?? Math.max(0, state.players.find(p => p.id === playerId)?.score ?? 0) } };
@@ -676,7 +682,6 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
     case 'question': {
       const { question } = questionOf(state, phase);
       const base = questionBase(state, phase);
-      const reveal = phase.step.kind === 'reveal';
       return {
         kind: 'question',
         round: base.round,
@@ -696,9 +701,9 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         secret: base.secret,
         auction: base.auction,
         controls: controlsFor(state, phase, question, playerId),
-        texts: preparing(phase) ? [] : texts(publicTextSource(question.content, reveal)),
+        texts: contentHidden(phase, question) ? [] : texts(publicTextSource(question.content, phase.step.kind === 'reading')),
         button: playerButton(phase, playerId, now),
-        answers: reveal ? [...question.answers] : null,
+        answers: questionShowsAnswer(phase, question) ? [...question.answers] : null,
       };
     }
   }
@@ -712,7 +717,7 @@ function hostRoundTimer(state: State): TimerView | null {
   return end === null ? null : timerView({ startedAt: game.roundStartedAt, durationMs: end - game.roundStartedAt }, state);
 }
 
-export function toHostView(state: State, now: number): HostView {
+export function toHostView(state: State, now: number, claims: HostView['claims'] = []): HostView {
   return {
     serverNow: now,
     code: state.code,
@@ -724,6 +729,7 @@ export function toHostView(state: State, now: number): HostView {
     settings: { ...state.settings },
     roundTimer: hostRoundTimer(state),
     hostConnected: state.pausedAt === null,
+    claims: claims.map((claim) => ({ ...claim })),
   };
 }
 

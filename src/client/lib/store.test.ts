@@ -23,6 +23,7 @@ describe('store', () => {
       players: [],
       pack: { id: 'pack1', name: 'Пакет' },
       mediaContext: null,
+      claims: [],
       phase: { kind: 'lobby' },
       canUndo: false,
       settings: DEFAULT_SETTINGS,

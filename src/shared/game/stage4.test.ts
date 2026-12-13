@@ -45,7 +45,14 @@ describe('кот в мешке', () => {
     s = run(s, { type: 'choosePrice', by: 'p2', price: 95, at: 4 });
     if (type === 'secretNoQuestion') {
       expect(points(s)).toEqual([100, 495, 800]);
-      expect(s.game?.chooserId).toBe('p1');
+      expect(s.game?.chooserId).toBe('p2');
+      expect(s.game?.stats).toEqual(playing({}).game?.stats);
+      // вопроса не задавали: экрану и игроку ни контента, ни ответа
+      for (const v of [toScreenView(s, 4), toPlayerView(s, 'p1', 4)]) {
+        expect(JSON.stringify(v)).not.toContain('Скрытый текст');
+        expect(v?.phase).toMatchObject({ answers: null });
+      }
+      expect(toScreenView(s, 4).phase).toMatchObject({ content: [], answerContent: null });
     } else {
       expect(s.phase).toMatchObject({ solo: { playerId: 'p2', win: 95, lose: 95 } });
       s = run(s, { type: 'judge', at: 5, correct: false });

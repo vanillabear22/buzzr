@@ -40,6 +40,10 @@ export const RULE_ERROR_CODES = [
   'not_participant',
   /** Ведущий отключился: игра на паузе, действие игрока ждёт его возврата. */
   'host_disconnected',
+  /** Вне лобби удалить можно только отключённого игрока. */
+  'player_connected',
+  /** Игрок участвует в текущем шаге: сначала его нужно довести. */
+  'player_busy',
 ] as const;
 type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 

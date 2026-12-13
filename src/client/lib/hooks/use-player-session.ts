@@ -2,7 +2,8 @@ import { m } from '../../i18n/index.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { describeError, isCallError } from '../ack.ts';
 import { joinAsPlayer, startPlayer } from '../session.ts';
-import { call } from '../socket.ts';
+import type { AckData } from '../../../shared/protocol/index.ts';
+import { call, socket } from '../socket.ts';
 import { useGameStore } from '../store.ts';
 import { tokens } from '../token-store.ts';
 import { useAsyncAction } from './use-async-action.ts';
@@ -14,6 +15,8 @@ type PlayerSessionState =
   /** Нужно имя. `notice` — почему игрок снова видит форму. */
   | { status: 'form'; notice: string | null }
   | { status: 'player' }
+  /** «Это я» отправлено: ждём решения ведущего. */
+  | { status: 'claiming' }
   /** Комнаты с этим кодом нет: неверный код или сервер перезапускался. */
   | { status: 'closed' }
   /** Все места игроков заняты (`room_full`). */
@@ -25,6 +28,9 @@ export interface PlayerSessionControls {
   state: PlayerSessionState;
   submitting: boolean;
   join: (name: string) => Promise<void>;
+  /** Отключённые игроки, на чьё место можно вернуться («Это я»). */
+  claimable: AckData<'player:claimable'>['players'];
+  claim: (playerId: string) => Promise<void>;
 }
 
 /** Телефон: есть токен — resume, иначе форма имени. После переподключения игрок возвращается по токену. */
@@ -58,6 +64,46 @@ export function usePlayerSession(code: string): PlayerSessionControls {
     [connected, code],
   );
 
+  const formShown = state.status === 'form' || removed;
+  const [claimable, setClaimable] = useState<PlayerSessionControls['claimable']>([]);
+  useCallEffect(
+    () => (connected && formShown ? call('player:claimable', { code }).then((data) => data.players) : null),
+    { onResult: setClaimable, onError: () => setClaimable([]) },
+    [connected, formShown, code],
+  );
+
+  // Решение ведущего по «Это я»: новый токен — возвращаемся им, как после перезагрузки.
+  useEffect(() => {
+    const onClaimed = (session: { playerId: string; token: string }) => {
+      tokens.setPlayer(code, session);
+      useGameStore.getState().clearRemoved();
+      call('player:resume', { code, token: session.token }).then(
+        () => setState({ status: 'player' }),
+        (error: unknown) => setState({ status: 'form', notice: describeError(error) }),
+      );
+    };
+    const onRejected = () => setState({ status: 'form', notice: m.play_notice_claim_rejected() });
+    socket.on('player:claimed', onClaimed);
+    socket.on('player:claimRejected', onRejected);
+    return () => {
+      socket.off('player:claimed', onClaimed);
+      socket.off('player:claimRejected', onRejected);
+    };
+  }, [code]);
+
+  const claim = useCallback(
+    async (playerId: string) => {
+      const result = await run(() => call('player:claim', { code, playerId }));
+      if (result.ok) {
+        useGameStore.getState().clearRemoved();
+        setState({ status: 'claiming' });
+      } else if (!result.ignored) {
+        setState({ status: 'form', notice: describeError(result.error) });
+      }
+    },
+    [code, run],
+  );
+
   // Ведущий удалил игрока: токен больше не действует, форма показывается поверх прежнего состояния.
   useEffect(() => {
     if (removed) tokens.clearPlayer(code);
@@ -86,5 +132,5 @@ export function usePlayerSession(code: string): PlayerSessionControls {
     ? { status: 'form', notice: m.play_notice_removed() }
     : state;
 
-  return { state: effective, submitting, join };
+  return { state: effective, submitting, join, claimable, claim };
 }

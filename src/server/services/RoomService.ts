@@ -87,6 +87,8 @@ interface Room {
   /** Когда закрылся последний пульт: с этого момента считается пауза. */
   hostLeftAt: number;
   hostGoneTimer: unknown;
+  /** Запросы «Это я»: не больше одного на игрока. */
+  claims: { id: string; playerId: string }[];
 }
 
 /** Сколько ждать возврата пульта до паузы: обновление страницы (F5) паузы не вызывает. */
@@ -117,6 +119,7 @@ export class RoomService implements HostPackUpload {
       hostSockets: 0,
       hostLeftAt: 0,
       hostGoneTimer: null,
+      claims: [],
     };
     this.rooms.set(code, room);
     return { code, hostToken: room.hostToken };
@@ -185,12 +188,54 @@ export class RoomService implements HostPackUpload {
   removePlayer(code: RoomCode, playerId: string): void {
     const room = this.requireRoom(code);
     this.run(room, { type: 'removePlayer', at: this.deps.now(), playerId });
-    for (const [token, id] of room.playerTokens) {
-      if (id === playerId) room.playerTokens.delete(token);
-    }
+    this.revokeTokens(room, playerId);
     room.connections.delete(playerId);
+    this.dropClaims(room, playerId);
     this.publish(room);
     this.deps.broadcaster.notifyPlayerRemoved(code, playerId);
+  }
+
+  /** Отключённые игроки: на их место можно вернуться через «Это я». */
+  claimablePlayers(code: RoomCode): { id: string; name: string; color: number }[] {
+    return this.requireRoom(code).state.players.filter((p) => !p.connected).map(({ id, name, color }) => ({ id, name, color }));
+  }
+
+  /** Запрос ведущему «Это я». Возвращает id запроса: по нему придёт решение. */
+  claimPlayer(code: RoomCode, playerId: string): { claimId: string } {
+    const room = this.requireRoom(code);
+    const player = room.state.players.find((p) => p.id === playerId);
+    if (!player) throw new AppError('player_not_found');
+    if (player.connected) throw new AppError('player_connected');
+    if (room.claims.some((claim) => claim.playerId === playerId)) throw new AppError('claim_pending');
+    const claimId = this.deps.random.token();
+    room.claims.push({ id: claimId, playerId });
+    this.sendHostView(room);
+    return { claimId };
+  }
+
+  /** Телефон с запросом отключился или ушёл в другую роль. */
+  cancelClaim(code: RoomCode, claimId: string): void {
+    const room = this.rooms.get(code);
+    if (!room || !room.claims.some((claim) => claim.id === claimId)) return;
+    room.claims = room.claims.filter((claim) => claim.id !== claimId);
+    this.sendHostView(room);
+  }
+
+  /** Подтверждение отзывает старые токены игрока и выдаёт новый; отказ снимает запрос. */
+  resolveClaim(code: RoomCode, claimId: string, accept: boolean): void {
+    const room = this.requireRoom(code);
+    const claim = room.claims.find((item) => item.id === claimId);
+    if (!claim) throw notFound();
+    room.claims = room.claims.filter((item) => item !== claim);
+    let result: { playerId: string; token: string } | null = null;
+    if (accept) {
+      this.revokeTokens(room, claim.playerId);
+      const token = this.deps.random.token();
+      room.playerTokens.set(token, claim.playerId);
+      result = { playerId: claim.playerId, token };
+    }
+    this.sendHostView(room);
+    this.deps.broadcaster.sendClaimResult(code, claimId, result);
   }
 
   async packInfo(code: RoomCode): Promise<PackInfo | null> {
@@ -379,7 +424,8 @@ export class RoomService implements HostPackUpload {
   }
 
   hostView(code: RoomCode): HostView {
-    return toHostView(this.requireRoom(code).state, this.deps.now());
+    const room = this.requireRoom(code);
+    return toHostView(room.state, this.deps.now(), room.claims);
   }
 
   screenView(code: RoomCode): ScreenView {
@@ -435,8 +481,27 @@ export class RoomService implements HostPackUpload {
     room.connections.set(id, count + 1);
     if (count === 0) {
       this.run(room, { type: 'setConnected', at: this.deps.now(), id, connected: true });
+      // игрок вернулся сам: запрос на его место больше не нужен
+      this.dropClaims(room, id);
       this.publish(room);
     }
+  }
+
+  private revokeTokens(room: Room, playerId: string): void {
+    for (const [token, id] of room.playerTokens) {
+      if (id === playerId) room.playerTokens.delete(token);
+    }
+  }
+
+  /** Снимает запросы на место игрока; телефоны с запросом снова видят форму. Рассылку делает вызывающий. */
+  private dropClaims(room: Room, playerId: string): void {
+    const dropped = room.claims.filter((claim) => claim.playerId === playerId);
+    room.claims = room.claims.filter((claim) => claim.playerId !== playerId);
+    for (const claim of dropped) this.deps.broadcaster.sendClaimResult(room.state.code, claim.id, null);
+  }
+
+  private sendHostView(room: Room): void {
+    this.deps.broadcaster.sendToHost(room.state.code, toHostView(room.state, this.deps.now(), room.claims));
   }
 
   /** Применяет действие к состоянию; ошибка правил становится `AppError`. Рассылка — в `publish`. */
@@ -463,7 +528,7 @@ export class RoomService implements HostPackUpload {
     const { state } = room;
     const { broadcaster } = this.deps;
     const now = this.deps.now();
-    broadcaster.sendToHost(state.code, toHostView(state, now));
+    broadcaster.sendToHost(state.code, toHostView(state, now, room.claims));
     broadcaster.sendToScreens(state.code, toScreenView(state, now));
     for (const player of state.players) {
       const view = toPlayerView(state, player.id, now);
@@ -499,14 +564,18 @@ export class RoomService implements HostPackUpload {
 
   private onDeadline(room: Room): void {
     room.deadlineTimer = null;
+    const before = room.state;
+    // таймеры перепланируются после любой обработки, иначе шаг со сроком сам не закончится
+    let minDelay = 0;
     try {
-      const before = room.state;
       this.dispatch(room, { type: 'timeout', at: this.deps.now(), random: this.deps.random.fraction() });
       // таймер сработал раньше срока (Date.now против монотонных таймеров): ставим заново, минимум через 1 мс
-      if (room.state === before) this.reschedule(room, 1);
+      if (room.state === before) minDelay = 1;
     } catch (error) {
       this.deps.logger.error({ err: error, code: room.state.code }, 'room timeout failed');
+      minDelay = 1000; // не крутить сбойный таймер каждую миллисекунду
     }
+    this.reschedule(room, minDelay);
   }
 
   private onHostGone(room: Room): void {

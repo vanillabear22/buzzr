@@ -51,6 +51,12 @@ export function uniqueName(name: string, taken: readonly string[]): string {
 
 
 export function reduce(state: State, action: Action): ReduceResult {
+  const result = apply(state, action);
+  // таймер сервера не должен падать: неприменимое «время вышло» оставляет состояние как есть
+  return action.type === 'timeout' && !result.ok ? ok(state) : result;
+}
+
+function apply(state: State, action: Action): ReduceResult {
   if (action.type === 'setHostConnected') {
     if (action.connected) return ok(resumeTimes(state, action.at));
     return state.pausedAt === null ? ok({ ...state, pausedAt: action.at }) : ok(state);
@@ -91,13 +97,8 @@ export function reduce(state: State, action: Action): ReduceResult {
       }
       return fail('participant_not_found');
     }
-    case 'removePlayer': {
-      if (!isLobby(state)) return fail('not_in_lobby');
-      if (!state.players.some((player) => player.id === action.playerId)) {
-        return fail('player_not_found');
-      }
-      return ok({ ...state, players: state.players.filter((player) => player.id !== action.playerId) });
-    }
+    case 'removePlayer':
+      return removePlayer(state, action.playerId);
     case 'renamePlayer': {
       if (!state.players.some((player) => player.id === action.playerId)) {
         return fail('player_not_found');
@@ -492,6 +493,46 @@ function undo(state: State, at: number): ReduceResult {
       history: game.history.slice(0, -1),
     },
   });
+}
+
+/** В лобби — любого; в игре — только отключённого и не занятого в текущем шаге. Прошлые результаты остаются. */
+function removePlayer(state: State, id: string): ReduceResult {
+  const player = state.players.find((item) => item.id === id);
+  if (!player) return fail('player_not_found');
+  const players = state.players.filter((item) => item.id !== id);
+  const { game } = state;
+  if (isLobby(state) || !game) return ok({ ...state, players });
+  if (player.connected) return fail('player_connected');
+  if (isBusy(state, id)) return fail('player_busy');
+  return ok({ ...state, players, game: game.chooserId === id ? { ...game, chooserId: null } : game });
+}
+
+/** Игрок нужен текущему шагу: отвечает, в очереди на ответ, играет вопрос один, в торгах, в финале до раскрытия. */
+function isBusy(state: State, id: string): boolean {
+  const { phase } = state;
+  if (phase.kind === 'final') {
+    const index = phase.revealOrder.indexOf(id);
+    return phase.participants.includes(id) && (index === -1 || index >= phase.revealed);
+  }
+  if (phase.kind !== 'question') return false;
+  const { step } = phase;
+  if (step.kind === 'reveal') return false;
+  if (phase.solo?.playerId === id) return true;
+  switch (step.kind) {
+    case 'open':
+      return step.buzzes.some((buzz) => buzz.playerId === id);
+    case 'answering':
+      return step.playerId === id || (state.settings.answerOrder === 'queue'
+        && step.buzzes.some((buzz) => buzz.playerId === id) && !phase.excluded.includes(id));
+    case 'secretGive':
+      return state.game?.chooserId === id;
+    case 'secretPrice':
+      return step.playerId === id;
+    case 'stake':
+      return step.order.includes(id) && !step.passed.includes(id);
+    default:
+      return false;
+  }
 }
 
 function isLobby(state: State): boolean {

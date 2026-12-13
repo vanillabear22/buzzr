@@ -31,8 +31,18 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     const on = <E extends Parameters<typeof handle>[1]>(event: E, fn: Parameters<typeof handle<E, SocketData>>[2]) =>
       handle(socket, event, fn, logger);
 
+    /** Снимает запрос «Это я» этого сокета, если он есть. */
+    function dropClaim(): void {
+      const { claim } = socket.data;
+      if (!claim) return;
+      void socket.leave(roomNames.claim(claim.code, claim.claimId));
+      delete socket.data.claim;
+      rooms.cancelClaim(claim.code, claim.claimId);
+    }
+
     /** Сокет покидает прежнюю роль (если была). Вызывается после успешного нового входа. */
     function leave(): void {
+      dropClaim();
       const { code, role } = socket.data;
       for (const name of socket.rooms) {
         if (name !== socket.id) void socket.leave(name);
@@ -129,6 +139,22 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return joined;
     });
 
+    on('player:claimable', ({ code }) => ({ players: rooms.claimablePlayers(code) }));
+
+    on('player:claim', ({ code, playerId }) => {
+      if (socket.data.role) throw new AppError('forbidden');
+      dropClaim();
+      const { claimId } = rooms.claimPlayer(code, playerId);
+      socket.data.claim = { code, claimId };
+      void socket.join(roomNames.claim(code, claimId));
+      return {};
+    });
+
+    on('host:resolveClaim', ({ claimId, accept }) => {
+      rooms.resolveClaim(requireHost(), claimId, accept);
+      return {};
+    });
+
     on('player:resume', ({ code, token }) => {
       const resumed = rooms.resumePlayer(code, token);
       enterPlayer(code, resumed.playerId);
@@ -193,6 +219,7 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     });
 
     socket.on('disconnect', () => {
+      dropClaim();
       const { code, role, id } = socket.data;
       if (code && role) rooms.disconnect({ code, role, id });
     });

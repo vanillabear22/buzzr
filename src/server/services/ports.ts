@@ -15,6 +15,8 @@ export interface Broadcaster {
   sendAddressesToHost(code: RoomCode, addresses: HostAddresses): void;
   /** Уведомить игрока, что его удалили (`player:removed`). */
   notifyPlayerRemoved(code: RoomCode, playerId: string): void;
+  /** Решение по запросу «Это я»: новый токен игрока или `null` — запрос снят. */
+  sendClaimResult(code: RoomCode, claimId: string, result: { playerId: string; token: string } | null): void;
   /** Ссылка входа всем общим экранам комнаты (`screen:joinUrl`). */
   sendJoinUrlToScreens(code: RoomCode, joinUrl: string): void;
   sendMediaCommandToScreens(code: RoomCode, command: MediaCommand): void;

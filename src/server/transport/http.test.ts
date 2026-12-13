@@ -175,6 +175,8 @@ describe('GET /media/:packId/*', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('image/png');
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(res.headers['content-security-policy']).toBe('sandbox');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.rawPayload.equals(Buffer.from(IMAGE))).toBe(true);
   });
 

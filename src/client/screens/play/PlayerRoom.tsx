@@ -6,6 +6,7 @@ import { PLAYER_NAME_MAX_LENGTH } from '../../../shared/game/index.ts';
 import { usePlayerSession } from '@/lib/hooks/use-player-session';
 import { useGameStore } from '@/lib/store';
 import { Button } from '@/ui/button';
+import { PlayerDot } from '@/ui/player-dot';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { HomeLink, PhoneShell } from './PhoneShell';
 import { PlayerGame } from './PlayerGame';
@@ -13,7 +14,7 @@ import { PlayerWaiting } from './PlayerWaiting';
 
 /** Телефон: форма имени → ожидание в цвете игрока. Всю игровую логику ведёт сервер. */
 export function PlayerRoom({ code }: { code: string }) {
-  const { state, submitting, join } = usePlayerSession(code);
+  const { state, submitting, join, claimable, claim } = usePlayerSession(code);
   const navigate = useNavigate();
   const location = useLocation();
   const player = useGameStore((s) => (s.player?.code === code ? s.player : null));
@@ -30,6 +31,7 @@ export function PlayerRoom({ code }: { code: string }) {
     return player.phase.kind === 'lobby' ? <PlayerWaiting me={player.me} players={player.players} /> : <PlayerGame view={player} />;
   }
   if (state.status === 'connecting') return <Connecting />;
+  if (state.status === 'claiming') return <Connecting label={m.play_claim_waiting()} />;
   if (state.status === 'closed') {
     return (
       <PhoneShell right="home">
@@ -96,6 +98,22 @@ export function PlayerRoom({ code }: { code: string }) {
           />
           {state.notice && <p role="alert" className="text-[15px] leading-normal">{state.notice}</p>}
           <p id="player-name-hint" className="text-[15px] leading-normal text-haze">{m.play_name_hint()}</p>
+          {claimable.length > 0 && (
+            <section aria-labelledby="claim-heading" className="flex flex-col gap-2">
+              <h2 id="claim-heading" className="text-[15px] font-semibold text-haze">{m.play_claim_title()}</h2>
+              <ul className="flex flex-col gap-2">
+                {claimable.map((player) => (
+                  <li key={player.id} className="flex items-center gap-3 rounded-2xl bg-stage px-4 py-2">
+                    <PlayerDot color={player.color} decorative />
+                    <span className="min-w-0 flex-1 truncate text-lg font-medium">{player.name}</span>
+                    <Button type="button" variant="secondary" disabled={submitting} onClick={() => void claim(player.id)}>
+                      {m.play_claim_me()}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
         <Button type="submit" size="phone" disabled={!trimmed || submitting}>
           {m.play_join()}
@@ -106,7 +124,7 @@ export function PlayerRoom({ code }: { code: string }) {
 }
 
 /** Phone-Connecting: дуга лаванды крутится, при reduced-motion стоит. */
-function Connecting() {
+function Connecting({ label = m.play_connecting() }: { label?: string }) {
   return (
     <PhoneShell>
       <main className="flex flex-1 flex-col items-center justify-center gap-[22px]" role="status">
@@ -114,7 +132,7 @@ function Connecting() {
           <circle cx="24" cy="24" r="20" className="stroke-muted" strokeWidth="5" />
           <path d="M24 4a20 20 0 0 1 20 20" className="stroke-primary" strokeWidth="5" strokeLinecap="round" />
         </svg>
-        <p className="text-[22px] font-medium">{m.play_connecting()}</p>
+        <p className="text-[22px] font-medium">{label}</p>
       </main>
     </PhoneShell>
   );

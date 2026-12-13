@@ -97,9 +97,8 @@ describe('startGame', () => {
     expect(score(state, 'p1')).toBe(0);
   });
 
-  it('removePlayer и selectPack недоступны в игре, playerJoin — доступен', () => {
+  it('selectPack недоступен в игре, playerJoin — доступен', () => {
     const state = started();
-    expect(code(state, { type: 'removePlayer', at: 0, playerId: 'p1' })).toBe('not_in_lobby');
     expect(code(state, { type: 'selectPack', at: 0, pack: { id: 'x', name: 'x' } })).toBe('not_in_lobby');
     const joined = run(state, { type: 'playerJoin', at: 5, playerId: 'new', name: 'Новый' });
     expect(score(joined, 'new')).toBe(0);

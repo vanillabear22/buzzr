@@ -89,7 +89,7 @@ describe('views в игре', () => {
     expect(player.phase).toMatchObject({ texts: expected.map(item => item.text) });
   }
 
-  it('отложенный текст вопроса появляется у игрока только на раскрытии', () => {
+  it('срез текста только на чтении: после открытия кнопок игрок видит весь текст', () => {
     const pack = samplePack();
     const first = pack.rounds[0]!.themes[0]!.questions[0]!;
     const stagedContent: ContentItem[] = [
@@ -106,11 +106,11 @@ describe('views в игре', () => {
     expect(toHostView(reading, NOW).phase).toMatchObject({ content: stagedContent });
     expect(toScreenView(reading, NOW).phase).toMatchObject({ content: stagedContent });
     const open = run(reading, { type: 'openButtons', at: 3 });
-    expectPublicText(open, [firstText]);
+    expectPublicText(open, [firstText, laterText]);
     expectPublicText(run(open, { type: 'reveal', at: 4 }), [firstText, laterText]);
   });
 
-  it('финал скрывает отложенную подсказку на шагах ответа и проверки', () => {
+  it('финал: на ответе и проверке игрок видит весь текст', () => {
     const pack = samplePack();
     const first = pack.rounds[0]!.themes[0]!.questions[0]!;
     pack.rounds[0]!.themes = [{ name: 'Пробный вопрос', questions: [first] }];
@@ -122,11 +122,11 @@ describe('views в игре', () => {
       { type: 'pick', at: 3, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 4 }, { type: 'next', at: 5 });
     expectPublicText(stake, []);
     const answer = run(stake, { type: 'finalStake', at: 6, playerId: 'p1', amount: 10 });
-    expectPublicText(answer, [firstText]);
+    expectPublicText(answer, [firstText, laterText]);
     expect(toScreenView(answer, NOW).phase).toMatchObject({ content: stagedContent });
     expect(toHostView(answer, NOW).phase).toMatchObject({ content: stagedContent });
     const judge = run(answer, { type: 'finalAnswer', at: 7, playerId: 'p1', text: 'Ответ' });
-    expectPublicText(judge, [firstText]);
+    expectPublicText(judge, [firstText, laterText]);
     const reveal = run(judge, { type: 'finalJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
     expectPublicText(reveal, [firstText, laterText]);
   });

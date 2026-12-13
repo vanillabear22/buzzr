@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { ClaimRequests } from '@/features/host/ClaimRequests';
 import { classifyTarget } from '@/features/host/hotkeys';
 import { SettingsForm } from '@/features/host/SettingsForm';
 import { useHostIntent } from '@/features/host/use-host-intent';
@@ -117,6 +118,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
             </div>
           </section>
 
+          <ClaimRequests view={view} disabled={!online} />
           <PlayerList
             players={view.players}
             renderAction={(player) => (

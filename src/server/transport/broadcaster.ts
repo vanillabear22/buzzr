@@ -15,12 +15,15 @@ export interface SocketData {
   role?: Role;
   /** Есть у игрока. */
   id?: string;
+  /** Телефон ждёт решения ведущего по «Это я». */
+  claim?: { code: RoomCode; claimId: string };
 }
 
 export const rooms = {
   host: (code: RoomCode) => `room:${code}:host`,
   screen: (code: RoomCode) => `room:${code}:screen`,
   player: (code: RoomCode, playerId: string) => `room:${code}:player:${playerId}`,
+  claim: (code: RoomCode, claimId: string) => `room:${code}:claim:${claimId}`,
 };
 
 /**
@@ -60,6 +63,20 @@ export class SocketBroadcaster implements Broadcaster {
 
   sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void {
     this.io?.to(rooms.host(code)).emit('host:mediaStatus', status);
+  }
+
+  sendClaimResult(code: RoomCode, claimId: string, result: { playerId: string; token: string } | null): void {
+    const io = this.io;
+    if (!io) return;
+    const room = rooms.claim(code, claimId);
+    for (const socketId of io.sockets.adapter.rooms.get(room) ?? []) {
+      const socket = io.sockets.sockets.get(socketId);
+      if (!socket) continue;
+      if (result) socket.emit('player:claimed', result);
+      else socket.emit('player:claimRejected', {});
+      void socket.leave(room);
+      delete socket.data.claim;
+    }
   }
 
   notifyPlayerRemoved(code: RoomCode, playerId: string): void {

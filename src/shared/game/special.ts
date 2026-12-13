@@ -24,7 +24,8 @@ export function playSpecial(state: State, phase: QuestionPhase, game: Game, acti
   const change = (newPhase: QuestionPhase): ReduceResult => ({ ok: true, state: { ...state, game, phase: newPhase } });
   const assign = (playerId: string, amount: number): ReduceResult => {
     const solo = { playerId, win: amount, lose: amount };
-    if (question.type === 'secretNoQuestion') return { ok: true, state: { ...state, game,
+    // как после верного ответа: следующий вопрос выбирает получатель; статистика не меняется — он не отвечал
+    if (question.type === 'secretNoQuestion') return { ok: true, state: { ...state, game: { ...game, chooserId: playerId },
       players: state.players.map(p => p.id === playerId ? { ...p, score: p.score + amount } : p),
       phase: { ...phase, solo, results: [...phase.results, { playerId, correct: true, delta: amount }],
         step: { kind: 'reveal' } } } };

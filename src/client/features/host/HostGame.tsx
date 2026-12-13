@@ -10,6 +10,7 @@ import { HostJournal } from './HostJournal.tsx';
 import { HostSpecial } from './HostSpecial.tsx';
 import { HostTopBar } from './HostTopBar.tsx';
 import { QuestionCard } from './QuestionCard.tsx';
+import { ClaimRequests } from './ClaimRequests.tsx';
 import { ScorePanel } from './ScorePanel.tsx';
 import { activeClips } from './screen-clips.ts';
 import { ScreenMediaPanel } from './ScreenMediaControls.tsx';
@@ -29,7 +30,7 @@ function roundSummary(board: BoardView): string {
 export function HostGame({ view, status, renderControls }: { view: HostView; status?: React.ReactNode; renderControls: (
   view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean
 ) => React.ReactNode }) {
-  const { run, busy: pending, error } = useHostIntent();
+  const { run, removePlayer, busy: pending, error } = useHostIntent();
   // hostReady: связь есть и сервер уже признал сокет ведущим (после resume), иначе действие получит forbidden
   const online = useGameStore((s) => s.connected && s.hostReady);
   // без связи действия ведущего не уходят: блокируем кнопки так же, как на время ожидания ack
@@ -113,7 +114,10 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
           hint={phase.kind === 'finished' ? m.host_score_hint_finished() : undefined}
           busy={busy}
           run={run}
-        />
+          remove={(playerId) => void removePlayer(playerId)}
+        >
+          <ClaimRequests view={view} disabled={!online} />
+        </ScorePanel>
       </main>
     </>
   );

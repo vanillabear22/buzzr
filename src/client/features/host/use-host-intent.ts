@@ -6,6 +6,8 @@ import { call } from '@/lib/socket';
 export interface HostIntentRunner {
   /** Отправляет намерение. `false`, если занято (ждём ack предыдущего) или сервер отказал. */
   run: (intent: HostIntent) => Promise<boolean>;
+  /** Удалить игрока (вне лобби — только отключённого). */
+  removePlayer: (playerId: string) => Promise<boolean>;
   /** Ждём ack: кнопки блокируются, повторный вызов `run` игнорируется. */
   busy: boolean;
   error: string | null;
@@ -19,5 +21,9 @@ export function useHostIntent(): HostIntentRunner {
     async (intent: HostIntent) => (await runAction(() => call('host:action', intent))).ok,
     [runAction],
   );
-  return { run, busy: action.busy, error: action.error };
+  const removePlayer = useCallback(
+    async (playerId: string) => (await runAction(() => call('host:removePlayer', { playerId }))).ok,
+    [runAction],
+  );
+  return { run, removePlayer, busy: action.busy, error: action.error };
 }

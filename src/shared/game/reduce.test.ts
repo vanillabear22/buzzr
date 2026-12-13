@@ -3,6 +3,7 @@ import { Action } from './actions.ts';
 import { MAX_PLAYERS } from './config.ts';
 import { reduce, uniqueName, type ReduceResult } from './reduce.ts';
 import { createLobby, State } from './state.ts';
+import { opened, run, started } from './testing.ts';
 
 const lobby = () => createLobby('ABCD');
 
@@ -105,12 +106,23 @@ describe('removePlayer', () => {
     });
   });
 
-  it('вне лобби → not_in_lobby', () => {
-    const state = { ...join(lobby(), 'p1'), phase: { kind: 'playing' } } as unknown as State;
-    expect(reduce(state, { type: 'removePlayer', at: 0, playerId: 'p1' })).toMatchObject({
-      ok: false,
-      error: { code: 'not_in_lobby' },
-    });
+  const remove = (state: State, playerId: string) => reduce(state, { type: 'removePlayer', at: 0, playerId });
+  const offline = (state: State, ...ids: string[]) =>
+    run(state, ...ids.map((id) => ({ type: 'setConnected', at: 0, id, connected: false }) as const));
+
+  it('в игре: подключённого — player_connected, отключённого удаляет; его ход выбирать снимается', () => {
+    const board = run(started(), { type: 'next', at: 1 });
+    expect(remove(board, 'p1')).toMatchObject({ ok: false, error: { code: 'player_connected' } });
+    const state = must(remove(offline(board, 'p1'), 'p1'));
+    expect(state.players.map((p) => p.id)).toEqual(['p2', 'p3']);
+    expect(state.game?.chooserId).toBeNull();
+  });
+
+  it('в игре: занятого в шаге — player_busy, после показа ответа — можно', () => {
+    const answering = offline(run(opened(), { type: 'buzz', at: 1001, playerId: 'p2' }, { type: 'timeout', at: 2000, random: 0 }), 'p2', 'p3');
+    expect(remove(answering, 'p2')).toMatchObject({ ok: false, error: { code: 'player_busy' } });
+    expect(remove(answering, 'p3').ok).toBe(true);
+    expect(remove(run(answering, { type: 'reveal', at: 2001 }), 'p2').ok).toBe(true);
   });
 });
 

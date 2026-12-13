@@ -24,13 +24,18 @@ interface ScorePanelProps {
   run: (intent: HostIntent) => Promise<boolean>;
   /** Своя подсказка внизу вместо подсказки о правке (конец игры). */
   hint?: string | undefined;
+  /** Удалить отключённого игрока. */
+  remove: (playerId: string) => void;
+  /** Над списком: запросы «Это я». */
+  children?: React.ReactNode;
 }
 
 /** Панель «Счёт» справа (HostScorePanel): отметка отвечающего и выбирающего, дельта за вопрос, правка по клику. */
-export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run, hint }: ScorePanelProps) {
+export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run, hint, remove, children }: ScorePanelProps) {
   return (
     <aside aria-label={m.host_score_title()} className="flex w-[300px] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-xl bg-stage p-4">
       <h2 className="mb-1.5 text-[13px] font-semibold text-haze">{m.host_score_title()}</h2>
+      {children}
       <ul className="flex flex-col gap-1.5">
         {players.map((player) => (
           <ScoreRow
@@ -42,6 +47,7 @@ export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChoo
             assign={!canSetChooser ? 'none' : player.id === chooserId ? 'spacer' : 'button'}
             busy={busy}
             run={run}
+            remove={remove}
           />
         ))}
       </ul>
@@ -73,9 +79,10 @@ interface ScoreRowProps {
   assign: 'none' | 'spacer' | 'button';
   busy: boolean;
   run: (intent: HostIntent) => Promise<boolean>;
+  remove: (playerId: string) => void;
 }
 
-function ScoreRow({ player, mark, active, delta, assign, busy, run }: ScoreRowProps) {
+function ScoreRow({ player, mark, active, delta, assign, busy, run, remove }: ScoreRowProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -115,6 +122,19 @@ function ScoreRow({ player, mark, active, delta, assign, busy, run }: ScoreRowPr
         >
           {formatScore(player.score)}
         </button>
+        {!player.connected && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            aria-label={m.host_lobby_kick({ name: player.name })}
+            title={m.host_lobby_kick({ name: player.name })}
+            className="size-7 rounded-md p-0 text-haze"
+            onClick={() => remove(player.id)}
+          >
+            <X aria-hidden="true" className="size-3.5" />
+          </Button>
+        )}
         {assign === 'spacer' && <span aria-hidden="true" className="w-7 shrink-0" />}
         {assign === 'button' && (
           <Button

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerView, RoomCode, ScreenView, PlayerName } from '../game/index.ts';
+import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
@@ -116,6 +116,17 @@ export const clientEvents = {
     payload: z.object({ code: RoomCodeInput, token: Token }),
     ack: z.object({ playerId: Id }),
   },
+  /** Отключённые игроки, на чьё место можно вернуться без токена (форма имени). */
+  'player:claimable': {
+    payload: z.object({ code: RoomCodeInput }),
+    ack: z.object({ players: z.array(PlayerPublic.pick({ id: true, name: true, color: true })) }),
+  },
+  /**
+   * «Это я»: запрос ведущему вернуть место отключённого игрока. Ответ придёт событием `player:claimed`
+   * или `player:claimRejected`. Подключён — `player_connected`, запрос уже есть — `claim_pending`.
+   */
+  'player:claim': { payload: z.object({ code: RoomCodeInput, playerId: Id }), ack: Empty },
+  'host:resolveClaim': { payload: z.object({ claimId: Id, accept: z.boolean() }), ack: Empty },
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
   'host:packHistory': { payload: Empty, ack: z.object({ entries: z.array(PackHistoryEntry) }) },
@@ -170,6 +181,10 @@ export const serverEvents = {
   'host:mediaStatus': MediaStatus,
   /** Хост удалил игрока: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
   'player:removed': Empty,
+  /** Ведущий подтвердил «Это я»: новый токен игрока (прежние отозваны), дальше — `player:resume`. */
+  'player:claimed': z.object({ playerId: Id, token: Token }),
+  /** Запрос «Это я» снят: ведущий отклонил или игрок вернулся сам. */
+  'player:claimRejected': Empty,
   /** Ссылка входа для QR на общем экране: после `screen:join` и при каждой смене адреса (`host:setAddress`). */
   'screen:joinUrl': ScreenJoinUrl,
 } as const;

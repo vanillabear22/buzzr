@@ -24,6 +24,8 @@ export const ERROR_CODES = [
   'room_not_found',
   /** Нет прав: событие хоста от не-хоста, чужая роль. */
   'forbidden',
+  /** На этого игрока уже есть запрос «Это я», ждёт решения ведущего. */
+  'claim_pending',
   'internal',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);

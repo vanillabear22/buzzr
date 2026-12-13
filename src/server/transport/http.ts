@@ -160,6 +160,8 @@ export async function registerHttp(app: FastifyInstance, deps: HttpDeps, options
 
     const file = await packs.resolveMedia(params.data.packId, src);
     if (!file) return fail(reply, 404, 'not_found');
+    // файлы пакета чужие: открытый напрямую HTML или SVG — в отдельном origin, без скриптов и угадывания типа
+    reply.header('Content-Security-Policy', 'sandbox').header('X-Content-Type-Options', 'nosniff');
     return reply.sendFile(file.filePath, file.root, MEDIA_CACHE);
   });
 }

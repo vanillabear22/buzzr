@@ -20,6 +20,9 @@ class FakeBroadcaster implements Broadcaster {
   sendMediaCommandToScreens = vi.fn<(code: RoomCode, command: MediaCommand) => void>();
   sendMediaStatusToHost = vi.fn<(code: RoomCode, status: MediaStatus) => void>();
   notifyPlayerRemoved = (_code: RoomCode, playerId: string) => void this.removed.push(playerId);
+  claimResults: { claimId: string; result: { playerId: string; token: string } | null }[] = [];
+  sendClaimResult = (_code: RoomCode, claimId: string, result: { playerId: string; token: string } | null) =>
+    void this.claimResults.push({ claimId, result });
   clear() {
     this.host = [];
     this.screens = [];
@@ -187,6 +190,35 @@ describe('RoomService', () => {
     expect(broadcaster.removed).toEqual([playerId]);
     expect(() => rooms.resumePlayer(code, token)).toThrowError(expect.objectContaining({ code: 'not_found' }));
     expect(rooms.hostView(code).players).toEqual([]);
+  });
+
+  it('«Это я»: запрос, отказ, подтверждение с новым токеном; возврат по токену снимает запрос', () => {
+    const { rooms, broadcaster } = setup();
+    const { code } = rooms.createRoom();
+    const { playerId, token } = rooms.joinPlayer(code, 'Аня');
+    expect(() => rooms.claimPlayer(code, playerId)).toThrowError(expect.objectContaining({ code: 'player_connected' }));
+    rooms.disconnect({ code, role: 'player', id: playerId });
+    expect(rooms.claimablePlayers(code)).toEqual([{ id: playerId, name: 'Аня', color: 0 }]);
+
+    const first = rooms.claimPlayer(code, playerId);
+    expect(() => rooms.claimPlayer(code, playerId)).toThrowError(expect.objectContaining({ code: 'claim_pending' }));
+    expect(rooms.hostView(code).claims).toEqual([{ id: first.claimId, playerId }]);
+    rooms.resolveClaim(code, first.claimId, false);
+    expect(broadcaster.claimResults).toEqual([{ claimId: first.claimId, result: null }]);
+    expect(rooms.hostView(code).claims).toEqual([]);
+
+    const second = rooms.claimPlayer(code, playerId);
+    rooms.resolveClaim(code, second.claimId, true);
+    const granted = broadcaster.claimResults.at(-1)?.result;
+    expect(granted?.playerId).toBe(playerId);
+    expect(() => rooms.resumePlayer(code, token)).toThrowError(expect.objectContaining({ code: 'not_found' }));
+    expect(rooms.resumePlayer(code, granted?.token ?? '')).toEqual({ playerId });
+
+    rooms.disconnect({ code, role: 'player', id: playerId });
+    const third = rooms.claimPlayer(code, playerId);
+    rooms.resumePlayer(code, granted?.token ?? '');
+    expect(broadcaster.claimResults.at(-1)).toEqual({ claimId: third.claimId, result: null });
+    expect(rooms.hostView(code).claims).toEqual([]);
   });
 
   it('игрок с двух вкладок отключается, только когда закрылась последняя', () => {
