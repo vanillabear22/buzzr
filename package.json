@@ -67,6 +67,7 @@
     "dev": "concurrently -k -n client,server -c cyan,green \"vite\" \"tsx watch src/server/main.ts --public-port 5173\"",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist/server/server/main.js",
+    "dev:room": "tsx e2e/dev-room.ts",
     "build:exe": "vite build && node scripts/build-exe.mjs",
     "test": "pnpm i18n && vitest run",
     "test:e2e": "pnpm build && playwright test",
