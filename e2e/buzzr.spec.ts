@@ -28,9 +28,10 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByRole('link', { name: 'Открыть экран' })).toHaveAttribute('href', '/screen');
       await host.getByRole('link', { name: 'Создать комнату' }).click();
       const screenLink = host.getByRole('link', { name: 'Открыть экран' });
-      await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
-      const screenPath = (await screenLink.getAttribute('href')) ?? '';
-      const joinPath = screenPath.replace('/screen/', '/join/');
+      await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
+      const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
+      const screenPath = screenUrl.pathname + screenUrl.search;
+      const joinPath = screenUrl.pathname.replace('/screen/', '/join/');
 
       await tv.goto(screenPath);
       await expect(tv.getByRole('img', { name: /QR-код для входа/ })).toBeVisible();

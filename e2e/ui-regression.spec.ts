@@ -55,13 +55,14 @@ async function openRoom(browser: Browser, baseURL: string | undefined, contexts:
   await host.goto('/');
   await host.getByRole('link', { name: 'Создать комнату' }).click();
   const screenLink = host.getByRole('link', { name: 'Открыть экран' });
-  await expect(screenLink).toHaveAttribute('href', /^\/screen\/[A-Z0-9]{4}$/);
-  const screenPath = (await screenLink.getAttribute('href')) ?? '';
+  await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
+  const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
+  const screenPath = screenUrl.pathname + screenUrl.search;
   await tv.goto(screenPath);
   await host.getByLabel('Файл пакета .siq').setInputFiles(makeBoardPack());
   await expect(tv.getByRole('heading', { name: 'Большое табло' })).toBeVisible();
 
-  await phone.goto(screenPath.replace('/screen/', '/join/'));
+  await phone.goto(screenUrl.pathname.replace('/screen/', '/join/'));
   await phone.getByLabel('Как вас зовут?').fill('Аня');
   await phone.getByRole('button', { name: 'Войти' }).click();
   await expect(phone.getByRole('heading', { name: 'Аня' })).toBeVisible();

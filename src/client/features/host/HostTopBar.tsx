@@ -106,10 +106,13 @@ function phaseLabel(phase: HostView['phase']): string {
   }
 }
 
-/** Экран открывается только с ключом, который сервер выдал пульту. */
+/**
+ * Экран открывается только с ключом, который сервер выдал пульту. Адрес — сетевой, как у ссылки входа:
+ * пульт открыт на localhost, а ссылку экрана набирают на ТВ.
+ */
 function useScreenHref(code: string | null): string {
-  const key = useGameStore((s) => s.addresses?.screenKey);
-  return code && key ? `/screen/${code}?key=${key}` : '/screen';
+  const addresses = useGameStore((s) => s.addresses);
+  return code && addresses ? `${new URL(addresses.joinUrl).origin}/screen/${code}?key=${addresses.screenKey}` : '/screen';
 }
 
 function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref: string }) {
