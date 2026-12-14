@@ -1,16 +1,29 @@
 name: Release
 
-# git tag v1.0.0 && git push origin v1.0.0 → проверки, сборка buzzr.exe и GitHub Release с ним.
-# Тег с дефисом (v0.1.0-beta.1) публикуется как pre-release.
+# Пуш в main → release-please держит PR «chore(main): release X.Y.Z» (версия в package.json и CHANGELOG.md
+# по Conventional Commits). Мерж этого PR → тег vX.Y.Z, GitHub Release и сборка buzzr.exe к нему.
+# Бета по надобности: коммит с футером «Release-As: 0.2.0-beta.1»; версия с дефисом публикуется как pre-release.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+
   windows:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.created }}
     # exe собирается из node.exe той ОС, где идёт сборка
     runs-on: windows-latest
     steps:
@@ -26,8 +39,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build:exe
       - run: |
-          $flags = @('--generate-notes', '--verify-tag')
-          if ($env:GITHUB_REF_NAME.Contains('-')) { $flags += '--prerelease' }
-          gh release create $env:GITHUB_REF_NAME dist/sea/buzzr.exe @flags
+          gh release upload $env:TAG dist/sea/buzzr.exe
+          if ($env:TAG.Contains('-')) { gh release edit $env:TAG --prerelease }
         env:
+          TAG: ${{ needs.release-please.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
