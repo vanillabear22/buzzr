@@ -32,10 +32,9 @@ describe('пауза без ведущего', () => {
     expect(resume(live, 9000)).toEqual(live);
   });
 
-  it('чтение, фальстарт и ответ', () => {
-    let s = run(inQuestion(), { type: 'buzz', at: 50, playerId: 'p1' });
-    s = resume(pause(s, 100), 1100);
-    expect(step(s)).toMatchObject({ kind: 'reading', startedAt: 1002, falseStarts: { p1: 1050 } });
+  it('чтение и ответ', () => {
+    let s = resume(pause(inQuestion(), 100), 1100);
+    expect(step(s)).toMatchObject({ kind: 'reading', startedAt: 1002 });
     s = run(opened(), { type: 'buzz', at: 1500, playerId: 'p1' }, { type: 'timeout', at: 1500 + 1000, random: 0 });
     expect(step(s)).toMatchObject({ kind: 'answering' });
     const started = (step(s) as Extract<Step, { kind: 'answering' }>).startedAt;

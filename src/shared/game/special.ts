@@ -12,8 +12,8 @@ export function initialStep(state: State, question: Question, chooserId: string,
   if (question.type === 'stake') return { kind: 'stake', order: turnOrder(state.players, chooserId),
     bid: null, passed: [], turnId: chooserId, turnStartedAt: at };
   const { openButtons, openDelaySec } = state.settings;
-  if (openButtons === 'auto' && openDelaySec === 0) return { kind: 'open', openedAt: at, falseStarts: {}, buzzes: [] };
-  return { kind: 'reading', startedAt: at, falseStarts: {} };
+  if (openButtons === 'auto' && openDelaySec === 0) return { kind: 'open', openedAt: at, buzzes: [] };
+  return { kind: 'reading', startedAt: at };
 }
 
 export function playSpecial(state: State, phase: QuestionPhase, game: Game, action: SpecialAction): ReduceResult {

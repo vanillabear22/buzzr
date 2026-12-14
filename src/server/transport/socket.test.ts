@@ -441,7 +441,8 @@ describe('socket transport', () => {
     expect(rooms.playerView(code as string, joined.data['playerId'] as string).phase.kind).toBe('question');
     expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: true });
     expect(await call(host, 'host:action', { type: 'openButtons' })).toEqual({ ok: true, data: {} });
-    // нажал до открытия кнопок — штраф, ошибка правил приходит с кодом
-    expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'false_start' } });
+    expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: true });
+    // ошибка правил приходит с кодом
+    expect(await call(phone, 'player:buzz', {})).toMatchObject({ ok: false, error: { code: 'cannot_buzz' } });
   });
 });

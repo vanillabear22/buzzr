@@ -13,7 +13,7 @@ describe('describeButton', () => {
     expect(describeButton('excluded').label).toBe('Вы выбыли из этого вопроса');
   });
 
-  it('нажатие разрешено только в closed (фальстарт решает сервер) и open', () => {
+  it('нажатие разрешено только в closed (фальстарт считает телефон) и open', () => {
     const pressable = ButtonState.options.filter((state) => describeButton(state).canPress);
     expect(pressable).toEqual(['closed', 'open']);
   });

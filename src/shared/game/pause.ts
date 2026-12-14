@@ -9,16 +9,14 @@ export function resumeTimes(state: State, at: number): State {
   const pausedAt = state.pausedAt;
   if (pausedAt === null) return state;
   const shift = (m: number) => m + at - Math.max(m, pausedAt);
-  const shiftAll = (record: Record<string, number>) =>
-    Object.fromEntries(Object.entries(record).map(([id, m]) => [id, shift(m)]));
   const buzzes = (list: readonly { playerId: string; at: number }[]) => list.map((b) => ({ ...b, at: shift(b.at) }));
 
   const step = (s: Step): Step => {
     switch (s.kind) {
       case 'reading':
-        return { ...s, startedAt: shift(s.startedAt), falseStarts: shiftAll(s.falseStarts) };
+        return { ...s, startedAt: shift(s.startedAt) };
       case 'open':
-        return { ...s, openedAt: shift(s.openedAt), falseStarts: shiftAll(s.falseStarts), buzzes: buzzes(s.buzzes) };
+        return { ...s, openedAt: shift(s.openedAt), buzzes: buzzes(s.buzzes) };
       case 'answering':
         return { ...s, startedAt: shift(s.startedAt), buzzes: buzzes(s.buzzes) };
       case 'stake':

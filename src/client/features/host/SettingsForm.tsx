@@ -234,13 +234,6 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
             ))}
           </div>
         </div>
-        <Switch
-          label={m.host_settings_false_starts()}
-          hint={m.host_settings_false_starts_hint()}
-          checked={settings.falseStarts}
-          disabled={disabled}
-          onChange={(falseStarts) => send({ ...settings, falseStarts })}
-        />
       </Group>
 
       <Group title={m.host_settings_group_rules()}>

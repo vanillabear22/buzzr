@@ -8,6 +8,7 @@ import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { describeButton } from './button-state.ts';
+import { useFalseStart, type ShownButton } from './false-start.ts';
 
 const FLASH_MS = 200;
 
@@ -21,13 +22,17 @@ interface BuzzButtonProps {
   countdown: Countdown | null;
   /** `false` — ведущий отключился: кнопка неактивна (Phone-HostGone). */
   hostConnected?: boolean;
+  /** Идёт чтение: нажатие сейчас — фальстарт. */
+  reading: boolean;
 }
 
 /**
  * Главная кнопка телефона (Phone-*): нижняя половина экрана. Нажатие в `pointerdown`: на пол-клика быстрее,
- * чем `click`. Фальстарт и отказы решает сервер, их состояние придёт во view.
+ * чем `click`. Отказы решает сервер, штраф фальстарта считает сам телефон (`useFalseStart`).
  */
-export function BuzzButton({ state, color, answerer, countdown, hostConnected = true }: BuzzButtonProps) {
+export function BuzzButton({ state: serverState, color, answerer, countdown, hostConnected = true, reading }: BuzzButtonProps) {
+  const falseStart = useFalseStart(serverState, reading);
+  const state = falseStart.shown;
   const spec = describeButton(state, hostConnected);
   const [flash, setFlash] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -37,6 +42,7 @@ export function BuzzButton({ state, color, answerer, countdown, hostConnected = 
 
   const press = () => {
     if (!spec.canPress) return;
+    falseStart.onPress();
     // Мгновенный отклик до ответа сервера; на iOS вибрации нет, остаётся только он.
     setFlash(true);
     clearTimeout(timer.current);
@@ -86,7 +92,7 @@ export function BuzzButton({ state, color, answerer, countdown, hostConnected = 
           <span className={cn('block h-full', dark ? 'bg-current' : 'bg-ink')} style={{ width: `${countdown.fraction * 100}%` }} />
         </span>
       )}
-      {hostConnected ? <Face state={state} answerer={other} hex={hex} /> : (
+      {hostConnected ? <Face state={state} answerer={other} hex={hex} penaltyRunning={falseStart.running} /> : (
         <>
           <span aria-hidden="true" className="flex size-[120px] items-center justify-center rounded-full bg-ink/12">
             <Pause strokeWidth={2} className="size-14" />
@@ -98,7 +104,7 @@ export function BuzzButton({ state, color, answerer, countdown, hostConnected = 
   );
 }
 
-function Face({ state, answerer, hex }: { state: ButtonState; answerer: PlayerPublic | undefined; hex: string }) {
+function Face({ state, answerer, hex, penaltyRunning }: { state: ShownButton; answerer: PlayerPublic | undefined; hex: string; penaltyRunning: boolean }) {
   if (answerer) {
     return (
       <>
@@ -122,7 +128,7 @@ function Face({ state, answerer, hex }: { state: ButtonState; answerer: PlayerPu
         </span>
       );
     case 'penalty':
-      return <PenaltyRing hex={hex} />;
+      return <PenaltyRing key={String(penaltyRunning)} hex={hex} running={penaltyRunning} />; // key: отсчёт с момента открытия кнопок
     case 'excluded':
       return <Ban aria-hidden="true" strokeWidth={1.6} className="size-[120px]" />;
     case 'pressed':
@@ -132,15 +138,16 @@ function Face({ state, answerer, hex }: { state: ButtonState; answerer: PlayerPu
   }
 }
 
-/** Штраф за фальстарт: кольцо убывает за `FALSE_START_PENALTY_MS`, отсчёт на клиенте — только для вида. */
-function PenaltyRing({ hex }: { hex: string }) {
+/** Штраф за фальстарт: во время чтения кольцо полное, после открытия кнопок убывает с момента монтирования. */
+function PenaltyRing({ hex, running }: { hex: string; running: boolean }) {
   const [started] = useState(() => Date.now());
   const [now, setNow] = useState(started);
   useEffect(() => {
+    if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
-  }, []);
-  const left = Math.max(0, FALSE_START_PENALTY_MS - (now - started));
+  }, [running]);
+  const left = running ? Math.max(0, FALSE_START_PENALTY_MS - (now - started)) : FALSE_START_PENALTY_MS;
   const percent = (left / FALSE_START_PENALTY_MS) * 100;
   const seconds = Math.ceil(left / 1000);
   return (

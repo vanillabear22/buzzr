@@ -211,7 +211,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           </p>
         </section>
       ) : (
-        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} />
+        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} reading={step === 'reading'} />
       )}
     </>
   );

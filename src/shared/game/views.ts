@@ -4,7 +4,6 @@ import { secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase } from './state.ts';
 import { buzzCountdownEnd, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
-import { FALSE_START_PENALTY_MS } from './config.ts';
 import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
 
 /**
@@ -232,7 +231,7 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
 export type ScreenPhaseView = z.infer<typeof ScreenPhaseView>;
 
 /** Что видит этот игрок на своей кнопке. */
-export const ButtonState = z.enum(['closed', 'open', 'penalty', 'excluded', 'pressed', 'answering']);
+export const ButtonState = z.enum(['closed', 'open', 'excluded', 'pressed', 'answering']);
 export type ButtonState = z.infer<typeof ButtonState>;
 
 export const PlayerPhaseView = z.discriminatedUnion('kind', [
@@ -669,15 +668,14 @@ function hostPhaseShared(
   }
 }
 
-function playerButton(phase: QuestionPhase, playerId: string, now: number): ButtonState {
+function playerButton(phase: QuestionPhase, playerId: string): ButtonState {
   const { step } = phase;
   switch (step.kind) {
     case 'reading':
-      return playerId in step.falseStarts ? 'penalty' : 'closed';
+      return 'closed';
     case 'open':
       if (phase.excluded.includes(playerId)) return 'excluded';
       if (step.buzzes.some((buzz) => buzz.playerId === playerId)) return 'pressed';
-      if (playerId in step.falseStarts && now < step.openedAt + FALSE_START_PENALTY_MS) return 'penalty';
       return 'open';
     case 'answering':
       if (step.playerId === playerId) return 'answering';
@@ -695,7 +693,7 @@ function playerButton(phase: QuestionPhase, playerId: string, now: number): Butt
   }
 }
 
-function playerPhase(state: State, playerId: string, now: number): PlayerPhaseView {
+function playerPhase(state: State, playerId: string): PlayerPhaseView {
   const { phase } = state;
   switch (phase.kind) {
     case 'lobby':
@@ -736,7 +734,7 @@ function playerPhase(state: State, playerId: string, now: number): PlayerPhaseVi
         auction: base.auction,
         controls: controlsFor(state, phase, question, playerId),
         texts: contentHidden(phase, question) ? [] : texts(publicTextSource(question.content, phase.step.kind === 'reading')),
-        button: playerButton(phase, playerId, now),
+        button: playerButton(phase, playerId),
         answers: questionShowsAnswer(phase, question) ? [...question.answers] : null,
       };
     }
@@ -792,7 +790,7 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     players: state.players.map((player) => maskedPlayer(player, player.id === playerId || scoresPublic(state))),
     showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
-    phase: playerPhase(state, playerId, now),
+    phase: playerPhase(state, playerId),
     hostConnected: state.pausedAt === null,
   };
 }

@@ -132,7 +132,7 @@ describe('http', () => {
   });
 
   it('коды ошибок правил этапа 3 доступны в сокете', () => {
-    for (const code of ['not_playing', 'wrong_phase', 'not_your_turn', 'cannot_buzz', 'false_start', 'nothing_to_undo']) {
+    for (const code of ['not_playing', 'wrong_phase', 'not_your_turn', 'cannot_buzz', 'nothing_to_undo']) {
       expect(ERROR_CODES).toContain(code);
     }
   });

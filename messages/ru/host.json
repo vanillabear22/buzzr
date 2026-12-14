@@ -144,8 +144,6 @@
   "host_settings_final_stake": "ставка",
   "host_settings_final_answer": "ответ",
   "host_settings_range": "Целое число от {min} до {max}.",
-  "host_settings_false_starts": "Штраф за фальстарт",
-  "host_settings_false_starts_hint": "Кнопка блокируется на 1 с",
   "host_settings_show_scores": "Показывать счёт игрокам",
   "host_settings_show_scores_hint": "Строка счёта на ТВ и телефонах во время игры",
   "host_settings_show_screen_participants": "Показывать панель участников на ТВ",

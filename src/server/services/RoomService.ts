@@ -1,7 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   ROOM_CODE_ALPHABET,
-  FALSE_START_PENALTY_MS,
   ROOM_CODE_LENGTH,
   createLobby,
   nextDeadline,
@@ -84,8 +83,6 @@ interface Room {
   importingPack: boolean;
   /** Таймер `nextDeadline` → действие `timeout`. */
   deadlineTimer: unknown;
-  /** Таймер переразсылки views, когда у фальстартера кончается штраф. */
-  penaltyTimer: unknown;
   /** Открытые сокеты пульта; при 0 через `HOST_GRACE_MS` игра встаёт на паузу. */
   hostSockets: number;
   /** Когда закрылся последний пульт: с этого момента считается пауза. */
@@ -156,7 +153,6 @@ export class RoomService implements HostPackUpload {
       connections: new Map(),
       importingPack: false,
       deadlineTimer: null,
-      penaltyTimer: null,
       hostSockets: 0,
       hostLeftAt: 0,
       hostGoneTimer: null,
@@ -409,9 +405,6 @@ export class RoomService implements HostPackUpload {
         });
         return;
       }
-      case 'pick':
-        this.dispatch(room, { type: 'pick', at, themeIndex: intent.themeIndex, questionIndex: intent.questionIndex });
-        return;
       case 'playAgain': {
         const previous = room.state.pack;
         this.dispatch(room, { type: 'resetToLobby', at });
@@ -612,7 +605,7 @@ export class RoomService implements HostPackUpload {
   private async deleteRoom(room: Room): Promise<void> {
     const { code } = room.state;
     if (this.rooms.get(code) !== room) return;
-    for (const timer of [room.deadlineTimer, room.penaltyTimer, room.hostGoneTimer, room.idleTimer]) {
+    for (const timer of [room.deadlineTimer, room.hostGoneTimer, room.idleTimer]) {
       if (timer !== null) this.deps.scheduler.clearTimeout(timer);
     }
     this.rooms.delete(code);
@@ -682,30 +675,16 @@ export class RoomService implements HostPackUpload {
     }
   }
 
-  /** Один таймер по `nextDeadline` и один — на конец штрафа фальстарта. */
+  /** Один таймер по `nextDeadline`. */
   private reschedule(room: Room, minDelay = 0): void {
     const { scheduler, now } = this.deps;
     if (room.deadlineTimer !== null) scheduler.clearTimeout(room.deadlineTimer);
-    if (room.penaltyTimer !== null) scheduler.clearTimeout(room.penaltyTimer);
     room.deadlineTimer = null;
-    room.penaltyTimer = null;
 
     const deadline = nextDeadline(room.state);
     if (deadline) {
       room.deadlineTimer = scheduler.setTimeout(() => this.onDeadline(room), Math.max(minDelay, deadline.at - now()));
     }
-    const penaltyEnd = this.penaltyEnd(room.state);
-    if (penaltyEnd !== null && penaltyEnd > now()) {
-      room.penaltyTimer = scheduler.setTimeout(() => this.onPenaltyEnd(room), penaltyEnd - now());
-    }
-  }
-
-  /** Момент, когда у фальстартера открытого шага кончается штраф (view зависит от времени). */
-  private penaltyEnd(state: State): number | null {
-    const { phase } = state;
-    if (state.pausedAt !== null || phase.kind !== 'question' || phase.step.kind !== 'open') return null;
-    if (Object.keys(phase.step.falseStarts).length === 0) return null;
-    return phase.step.openedAt + FALSE_START_PENALTY_MS;
   }
 
   private onDeadline(room: Room): void {
@@ -733,17 +712,6 @@ export class RoomService implements HostPackUpload {
     } catch (error) {
       this.deps.logger.error({ err: error, code: room.state.code }, 'host pause failed');
     }
-  }
-
-  private onPenaltyEnd(room: Room): void {
-    room.penaltyTimer = null;
-    const end = this.penaltyEnd(room.state);
-    // таймер мог сработать на миллисекунду раньше срока: переставляем, а не рассылаем устаревший view
-    if (end !== null && end > this.deps.now()) {
-      room.penaltyTimer = this.deps.scheduler.setTimeout(() => this.onPenaltyEnd(room), end - this.deps.now());
-      return;
-    }
-    this.broadcast(room);
   }
 
 }

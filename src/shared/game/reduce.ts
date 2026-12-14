@@ -5,7 +5,6 @@ import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Round } from '../pack/index.ts';
 import {
   BUZZ_WINDOW_MS,
-  FALSE_START_PENALTY_MS,
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
   PLAYER_NAME_MAX_LENGTH,
@@ -127,7 +126,7 @@ function apply(state: State, action: Action): ReduceResult {
       const q = questionOf(state);
       if (!q.ok) return q.result;
       if (q.phase.step.kind !== 'reading') return fail('wrong_phase');
-      return ok(withHistory(state, q.game, { ...q.phase, step: openStep(q.phase.step, action.at) }));
+      return ok(withHistory(state, q.game, { ...q.phase, step: openStep(action.at) }));
     }
     case 'buzz':
       return buzz(state, action);
@@ -366,22 +365,17 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
   if (phase.solo) return fail('single_answerer');
   const { step } = phase;
   switch (step.kind) {
-    case 'reading': {
-      if (!state.settings.falseStarts || playerId in step.falseStarts) return ok(state);
-      const falseStarts = { ...step.falseStarts, [playerId]: at };
-      return ok({ ...state, phase: { ...phase, step: { ...step, falseStarts } } });
-    }
+    // фальстарт штрафует сам телефон (buzzer, «Фальстарт»): сервер нажатие во время чтения не учитывает
+    case 'reading':
+      return ok(state);
     case 'awaitReveal':
     case 'open': {
       if (step.kind === 'awaitReveal' && step.reason !== 'noBuzz') return fail('wrong_phase');
       const open: Extract<Step, { kind: 'open' }> = step.kind === 'open'
         ? step
-        : { kind: 'open', openedAt: at, falseStarts: {}, buzzes: [], buzzTimedOut: true };
+        : { kind: 'open', openedAt: at, buzzes: [], buzzTimedOut: true };
       if (phase.excluded.includes(playerId) || open.buzzes.some((item) => item.playerId === playerId)) {
         return fail('cannot_buzz');
-      }
-      if (playerId in open.falseStarts && at < open.openedAt + FALSE_START_PENALTY_MS) {
-        return fail('false_start');
       }
       const end = buzzCountdownEnd(state, open);
       const buzzes = [...open.buzzes, { playerId, at }];
@@ -406,8 +400,8 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
 }
 
 /** Если срок не наступил или таймера нет — возвращает ту же ссылку на state. */
-function openStep(step: Extract<Step, { kind: 'reading' }>, at: number): Step {
-  return { kind: 'open', openedAt: at, falseStarts: step.falseStarts, buzzes: [] };
+function openStep(at: number): Step {
+  return { kind: 'open', openedAt: at, buzzes: [] };
 }
 
 function timeout(state: State, action: TimeoutAction): ReduceResult {
@@ -415,7 +409,7 @@ function timeout(state: State, action: TimeoutAction): ReduceResult {
   if (phase.kind === 'question' && phase.step.kind === 'reading') {
     const end = readingEnd(state, phase.step);
     if (end === null || action.at < end) return ok(state);
-    return ok({ ...state, phase: { ...phase, step: openStep(phase.step, action.at) } });
+    return ok({ ...state, phase: { ...phase, step: openStep(action.at) } });
   }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return ok(state);
   const { step } = phase;
@@ -468,7 +462,7 @@ function judge(state: State, action: JudgeAction): ReduceResult {
     ? { kind: 'answering', playerId: next.playerId, startedAt: action.at, buzzes: phase.step.buzzes }
     : everyoneOut
       ? { kind: 'awaitReveal', reason: 'allWrong' }
-      : { kind: 'open', openedAt: action.at, falseStarts: {}, buzzes: [] };
+      : { kind: 'open', openedAt: action.at, buzzes: [] };
   return ok({ ...state, players, phase: { ...phase, excluded, results, step }, game: base });
 }
 
@@ -480,7 +474,7 @@ function undo(state: State, at: number): ReduceResult {
   let phase = restartTurn(snapshot.phase, at);
   if (phase.kind === 'question' && phase.step.kind === 'open') {
     // иначе таймер сработал бы сразу: окно и тайм-аут считаются от новой точки отсчёта
-    phase = { ...phase, step: { ...phase.step, openedAt: at, buzzes: [], falseStarts: {} } };
+    phase = { ...phase, step: { ...phase.step, openedAt: at, buzzes: [] } };
   }
   const players = state.players.map((player) => {
     const score = snapshot.scores[player.id];

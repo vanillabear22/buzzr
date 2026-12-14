@@ -57,8 +57,6 @@ export const GameSettings = z.object({
   finalRemoveSec: z.int().min(5).max(120),
   finalStakeSec: z.int().min(5).max(120),
   finalAnswerSec: z.int().min(10).max(300),
-  /** При `false` нажатие до открытия кнопок игнорируется без штрафа. */
-  falseStarts: z.boolean(),
   /** Кто открывает правильный ответ после верного ответа игрока. */
   revealAfterCorrect: z.enum(['host', 'auto']),
   /** После неверного ответа: `rebuzz` — кнопки открываются заново, `queue` — отвечает следующий из нажавших. */
@@ -81,7 +79,6 @@ export const DEFAULT_SETTINGS: GameSettings = {
   finalRemoveSec: 30,
   finalStakeSec: 30,
   finalAnswerSec: 45,
-  falseStarts: true,
   revealAfterCorrect: 'host',
   answerOrder: 'rebuzz',
   showPlayerScores: true,
@@ -90,9 +87,6 @@ export const DEFAULT_SETTINGS: GameSettings = {
   openDelaySec: 3,
 };
 
-/** Фальстарты: игрок → время первого раннего нажатия. */
-const FalseStarts = z.record(ParticipantId, z.number());
-
 /** Шаг вопроса. */
 /** Причина ожидания показа ответа. `noBuzz` читается из сохранений прежних версий. */
 export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
@@ -100,12 +94,11 @@ export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
 
 export const Step = z.discriminatedUnion('kind', [
   /** Контент показан, кнопки закрыты; `startedAt` — начало чтения (для автооткрытия). */
-  z.object({ kind: z.literal('reading'), startedAt: z.number().default(0), falseStarts: FalseStarts }),
+  z.object({ kind: z.literal('reading'), startedAt: z.number().default(0) }),
   /** Кнопки открыты; непустой `buzzes` — идёт окно одновременных нажатий. */
   z.object({
     kind: z.literal('open'),
     openedAt: z.number(),
-    falseStarts: FalseStarts,
     buzzes: z.array(Buzz),
     /** Отсчёт закончился, но кнопки ещё открыты. */
     buzzTimedOut: z.literal(true).optional(),

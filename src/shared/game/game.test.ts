@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Action } from './actions.ts';
-import { BUZZ_WINDOW_MS, FALSE_START_PENALTY_MS, UNDO_HISTORY_DEPTH } from './config.ts';
+import { BUZZ_WINDOW_MS, UNDO_HISTORY_DEPTH } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, DEFAULT_SETTINGS, State } from './state.ts';
 import { nextDeadline } from './timers.ts';
@@ -120,7 +120,7 @@ describe('next / pick', () => {
       excluded: [],
       solo: null,
       results: [],
-      step: { kind: 'reading', startedAt: 2, falseStarts: {} },
+      step: { kind: 'reading', startedAt: 2 },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
   });
@@ -162,19 +162,12 @@ describe('кнопка', () => {
     expect(code(lobbyWith(1), { type: 'openButtons', at: 1 })).toBe('not_playing');
   });
 
-  it('нажатие до открытия — фальстарт, первая запись остаётся', () => {
-    let state = run(inQuestion(), { type: 'buzz', at: 100, playerId: 'p2' });
-    const again = must(reduce(state, { type: 'buzz', at: 200, playerId: 'p2' }));
-    expect(again).toBe(state);
-    state = run(state, { type: 'openButtons', at: 1000 });
-    expect(state.phase).toMatchObject({ step: { falseStarts: { p2: 100 } } });
-  });
-
-  it('фальстартивший: штраф FALSE_START_PENALTY_MS после открытия, потом можно', () => {
-    const state = run(inQuestion(), { type: 'buzz', at: 100, playerId: 'p2' }, { type: 'openButtons', at: 1000 });
-    expect(code(state, { type: 'buzz', at: 1000 + FALSE_START_PENALTY_MS - 1, playerId: 'p2' })).toBe('false_start');
-    const ok = run(state, { type: 'buzz', at: 1000 + FALSE_START_PENALTY_MS, playerId: 'p2' });
-    expect(ok.phase).toMatchObject({ step: { buzzes: [{ playerId: 'p2', at: 2000 }] } });
+  it('нажатие до открытия сервер не учитывает: штраф считает телефон', () => {
+    const reading = inQuestion();
+    expect(must(reduce(reading, { type: 'buzz', at: 100, playerId: 'p2' }))).toBe(reading);
+    const state = run(reading, { type: 'buzz', at: 100, playerId: 'p2' }, { type: 'openButtons', at: 1000 });
+    const ok = run(state, { type: 'buzz', at: 1001, playerId: 'p2' });
+    expect(ok.phase).toMatchObject({ step: { buzzes: [{ playerId: 'p2', at: 1001 }] } });
   });
 
   it('повторное нажатие → cannot_buzz; неизвестный игрок → player_not_found', () => {
@@ -280,7 +273,7 @@ describe('judge', () => {
     expect(state.game?.chooserId).toBe('p1');
     expect(state.phase).toMatchObject({
       excluded: ['p2'],
-      step: { kind: 'open', openedAt: 2000, buzzes: [], falseStarts: {} },
+      step: { kind: 'open', openedAt: 2000, buzzes: [] },
     });
     expect(code(state, { type: 'buzz', at: 2100, playerId: 'p2' })).toBe('cannot_buzz');
     const next = run(state, { type: 'buzz', at: 2100, playerId: 'p1' });
@@ -509,7 +502,7 @@ describe('правки ревью', () => {
     expect(nextDeadline(buzzed)).toEqual({ at: at + BUZZ_WINDOW_MS });
   });
 
-  it('undo в open сбрасывает falseStarts', () => {
+  it('undo в open сбрасывает нажатия', () => {
     const state = run(
       inQuestion(),
       { type: 'buzz', at: 100, playerId: 'p2' },
@@ -517,7 +510,7 @@ describe('правки ревью', () => {
       { type: 'reveal', at: 1500 },
     );
     const undone = run(state, { type: 'undo', at: 9000 });
-    expect(undone.phase).toMatchObject({ step: { kind: 'open', openedAt: 9000, falseStarts: {}, buzzes: [] } });
+    expect(undone.phase).toMatchObject({ step: { kind: 'open', openedAt: 9000, buzzes: [] } });
   });
 
 });

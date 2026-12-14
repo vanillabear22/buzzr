@@ -22,7 +22,6 @@ export const RULE_ERROR_CODES = [
   /** На вопрос отвечает один игрок (аукцион, кот в мешке): кнопка не нужна. */
   'single_answerer',
   /** Штраф за фальстарт ещё действует. */
-  'false_start',
   'no_pack',
   'no_players',
   'nothing_to_undo',

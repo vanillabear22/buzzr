@@ -38,7 +38,7 @@ function judged(patch: Partial<Settings>, correct: boolean, count = 3): State {
 
 describe('GameSettings и updateSettings', () => {
   it('меняет настройки в лобби и в игре, resetToLobby их сохраняет', () => {
-    const custom = withSettings({ buzzSec: 3, falseStarts: false });
+    const custom = withSettings({ buzzSec: 3 });
     const state = run(lobbyWith(1), { type: 'updateSettings', at: 0, settings: custom });
     expect(state.settings).toEqual(custom);
     expect(run(started(), { type: 'updateSettings', at: 0, settings: custom }).settings).toEqual(custom);
@@ -235,7 +235,7 @@ describe('answerOrder: queue', () => {
 
   it('очередь пуста, есть ненажимавшие → кнопки снова; выбыли все → allWrong', () => {
     const reopened = run(queued(), { type: 'judge', at: 2000, correct: false }, { type: 'judge', at: 2100, correct: false });
-    expect(step(reopened)).toEqual({ kind: 'open', openedAt: 2100, falseStarts: {}, buzzes: [] });
+    expect(step(reopened)).toEqual({ kind: 'open', openedAt: 2100, buzzes: [] });
     const allOut = run(queued(2), { type: 'judge', at: 2000, correct: false }, { type: 'judge', at: 2100, correct: false });
     expect(step(allOut)).toEqual({ kind: 'awaitReveal', reason: 'allWrong' });
   });
@@ -265,12 +265,12 @@ describe('openButtons', () => {
     expect(must(reduce(reading, { type: 'timeout', at: 999999, random: 0 }))).toBe(reading);
   });
 
-  it('auto: кнопки открываются через openDelaySec от начала чтения, фальстарты сохраняются', () => {
+  it('auto: кнопки открываются через openDelaySec от начала чтения', () => {
     const reading = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'buzz', at: 500, playerId: 'p2' });
     expect(nextDeadline(reading)).toEqual({ at: 4002 });
     expect(must(reduce(reading, { type: 'timeout', at: 4001, random: 0 }))).toBe(reading);
     expect(step(run(reading, { type: 'timeout', at: 4002, random: 0 }))).toEqual({
-      kind: 'open', openedAt: 4002, falseStarts: { p2: 500 }, buzzes: [],
+      kind: 'open', openedAt: 4002, buzzes: [],
     });
   });
 
@@ -281,7 +281,7 @@ describe('openButtons', () => {
   });
 
   it('auto с задержкой 0: вопрос сразу с открытыми кнопками', () => {
-    expect(step(pick(board({ openButtons: 'auto', openDelaySec: 0 })))).toEqual({ kind: 'open', openedAt: 2, falseStarts: {}, buzzes: [] });
+    expect(step(pick(board({ openButtons: 'auto', openDelaySec: 0 })))).toEqual({ kind: 'open', openedAt: 2, buzzes: [] });
   });
 
   it('undo, вернувший чтение, перезапускает отсчёт', () => {
@@ -292,19 +292,11 @@ describe('openButtons', () => {
   });
 });
 
-describe('falseStarts', () => {
-  it('false: нажатие во время чтения игнорируется без штрафа (state не меняется)', () => {
-    const reading = pick(board({ falseStarts: false }));
-    const result = must(reduce(reading, { type: 'buzz', at: 500, playerId: 'p2' }));
-    expect(result).toBe(reading);
-    const open = run(reading, { type: 'openButtons', at: 1000 }, { type: 'buzz', at: 1001, playerId: 'p2' });
-    expect(step(open)).toMatchObject({ kind: 'open', buzzes: [{ playerId: 'p2' }] });
-  });
-
-  it('true: нажатие записывается и дает штраф', () => {
+describe('фальстарт', () => {
+  it('нажатие во время чтения состояние не меняет: штраф считает телефон', () => {
     const reading = pick(board({}));
-    const after = run(reading, { type: 'buzz', at: 500, playerId: 'p2' });
-    expect(step(after)).toMatchObject({ kind: 'reading', falseStarts: { p2: 500 } });
+    expect(must(reduce(reading, { type: 'buzz', at: 500, playerId: 'p2' }))).toBe(reading);
+    expect(toPlayerView(reading, 'p2', 500)?.phase).toMatchObject({ kind: 'question', button: 'closed' });
   });
 });
 

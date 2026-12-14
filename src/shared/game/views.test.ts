@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentItem } from '../pack/index.ts';
-import { FALSE_START_PENALTY_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
 import { inQuestion, lobbyWith, opened, run, samplePack, started } from './testing.ts';
@@ -242,19 +241,17 @@ describe('views в игре', () => {
     expect(toScreenView(inQuestion(), NOW).phase).toMatchObject({ timer: null, buzzes: [] });
   });
 
-  it('кнопка игрока: closed, penalty, open, pressed, answering, excluded', () => {
+  it('кнопка игрока: closed, open, pressed, answering, excluded', () => {
     const button = (state: State, id: string, now = NOW) => {
       const phase = toPlayerView(state, id, now)?.phase;
       return phase?.kind === 'question' ? phase.button : undefined;
     };
     const early = run(inQuestion(), { type: 'buzz', at: 100, playerId: 'p2' });
-    expect(button(early, 'p2')).toBe('penalty');
-    expect(button(early, 'p1')).toBe('closed');
+    expect(button(early, 'p2')).toBe('closed');
     expect(toScreenView(early, NOW).phase).not.toHaveProperty('falseStarts');
     expect(toHostView(early, NOW).phase).not.toHaveProperty('falseStarts');
     const open = run(early, { type: 'openButtons', at: 1000 });
-    expect(button(open, 'p2', 1000 + FALSE_START_PENALTY_MS - 1)).toBe('penalty');
-    expect(button(open, 'p2', 1000 + FALSE_START_PENALTY_MS)).toBe('open');
+    expect(button(open, 'p2', 1001)).toBe('open');
     expect(button(open, 'p1', 1001)).toBe('open');
     const pressed = run(open, { type: 'buzz', at: 2100, playerId: 'p1' });
     expect(button(pressed, 'p1')).toBe('pressed');

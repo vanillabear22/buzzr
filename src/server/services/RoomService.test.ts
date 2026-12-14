@@ -572,24 +572,6 @@ describe('RoomService', () => {
       expect(env.clock.pending).toBe(0);
     });
 
-    it('штраф фальстарта: view переразсылается без action, когда он кончается', async () => {
-      const env = await inGame();
-      const { rooms, code, ids, clock, broadcaster } = env;
-      await rooms.hostAction(code, { type: 'next' });
-      await rooms.hostAction(code, { type: 'pick', themeIndex: 0, questionIndex: 0 });
-      rooms.buzz(code, ids[1] as string); // до открытия кнопок
-      await rooms.hostAction(code, { type: 'openButtons' });
-      const buttonOf = () => {
-        const view = broadcaster.players.filter((p) => p.playerId === ids[1]).at(-1)?.view.phase;
-        return view?.kind === 'question' ? view.button : null;
-      };
-      expect(buttonOf()).toBe('penalty');
-      clock.advance(999);
-      expect(buttonOf()).toBe('penalty');
-      clock.advance(1);
-      expect(buttonOf()).toBe('open');
-    });
-
     it('тот же state → нет рассылки', async () => {
       const env = await inGame();
       await openQuestion(env);
