@@ -6,7 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@11.22.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.20"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
