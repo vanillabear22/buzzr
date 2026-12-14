@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { getAsset, isSea } from 'node:sea';
 import { Worker } from 'node:worker_threads';
 import { mediaUrl } from '../../shared/game/index.ts';
 import { Pack } from '../../shared/pack/index.ts';
@@ -11,13 +12,18 @@ import type { PackLibrary } from './ports.ts';
 
 type WorkerReply = { ok: true; result: SiqImportResult } | { ok: false; code: SiqImportErrorCode };
 
-// в dev и тестах Node исполняет .ts сам; в сборке рядом лежит .js
-const WORKER_URL = new URL(import.meta.url.endsWith('.ts') ? './siq-worker.ts' : './siq-worker.js', import.meta.url);
+function startWorker(bytes: Uint8Array): Worker {
+  // в buzzr.exe воркер — отдельный CJS-бандл в assets; import.meta там пустой, поэтому URL считаем только вне SEA
+  if (isSea()) return new Worker(getAsset('siq-worker.cjs', 'utf8'), { eval: true, workerData: bytes });
+  // в dev и тестах Node исполняет .ts сам; в сборке рядом лежит .js
+  const url = new URL(import.meta.url.endsWith('.ts') ? './siq-worker.ts' : './siq-worker.js', import.meta.url);
+  return new Worker(url, { workerData: bytes });
+}
 
 /** Разбор `.siq` в отдельном потоке: сервер не замирает на больших пакетах. Падение потока — обычная ошибка (→ `internal`). */
 export function importInWorker(bytes: Uint8Array): Promise<SiqImportResult> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(WORKER_URL, { workerData: bytes });
+    const worker = startWorker(bytes);
     worker.once('message', (reply: WorkerReply) => {
       if (reply.ok) resolve(reply.result);
       else reject(new SiqImportError(reply.code));
