@@ -1,0 +1,33 @@
+name: Release
+
+# git tag v1.0.0 && git push origin v1.0.0 → проверки, сборка buzzr.exe и GitHub Release с ним.
+# Тег с дефисом (v0.1.0-beta.1) публикуется как pre-release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    # exe собирается из node.exe той ОС, где идёт сборка
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build:exe
+      - run: |
+          $flags = @('--generate-notes', '--verify-tag')
+          if ($env:GITHUB_REF_NAME.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME dist/sea/buzzr.exe @flags
+        env:
+          GH_TOKEN: ${{ github.token }}
