@@ -97,7 +97,6 @@
   "error_question_not_found": "Такого вопроса нет.",
   "error_question_played": "Этот вопрос уже сыгран.",
   "error_cannot_buzz": "Вы уже не можете нажать кнопку.",
-  "error_buzz_closed": "Время на нажатие вышло.",
   "error_single_answerer": "На этот вопрос отвечает один игрок.",
   "error_false_start": "Фальстарт: подождите секунду.",
   "error_no_pack": "Сначала выберите пакет.",

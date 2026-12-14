@@ -32,7 +32,6 @@ const MESSAGES: Record<CallErrorCode, () => string> = {
   question_not_found: m.error_question_not_found,
   question_played: m.error_question_played,
   cannot_buzz: m.error_cannot_buzz,
-  buzz_closed: m.error_buzz_closed,
   single_answerer: m.error_single_answerer,
   false_start: m.error_false_start,
   no_pack: m.error_no_pack,
