@@ -50,10 +50,7 @@ const screenUrl = new URL(href);
 const code = screenUrl.pathname.split('/').at(-1) ?? '';
 const joinPath = `/join/${code}`;
 
-// Пакет: последний из истории, иначе тестовый из e2e.
-const fromHistory = host.getByRole('button', { name: 'Открыть', exact: true });
-if ((await fromHistory.count()) > 0) await fromHistory.first().click();
-else await host.getByLabel('Файл пакета .siq').setInputFiles(makeTestPack());
+await host.getByLabel('Файл пакета .siq').setInputFiles(makeTestPack());
 
 const screen = await open({ viewport: { width: 1280, height: 720 } });
 await screen.goto(screenUrl.pathname + screenUrl.search);

@@ -18,6 +18,7 @@ const WARNING_TEXTS: Record<ImportWarningCode, (params: WarningParams) => string
     }
   },
   missing_media: (p) => m.import_missing_media({ file: p.file, folder: p.folder }),
+  unsupported_media: (p) => m.import_unsupported_media({ file: p.file, folder: p.folder }),
   external_media: (p) => p.target === 'logo' ? m.import_external_logo() : m.import_external_media({ value: p.value }),
   unknown_content_type: (p) => m.import_unknown_content_type({ type: p.type }),
   invalid_price: (p) => m.import_invalid_price({ price: p.price }),

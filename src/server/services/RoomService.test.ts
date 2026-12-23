@@ -3,7 +3,6 @@ import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type Roo
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
-import { SiqImportError } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 import { ROOM_IDLE_MS, RoomService, type RoomRandom, type RoomServiceDeps } from './RoomService.ts';
 
@@ -43,7 +42,6 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
     removed,
     history: {
       list: () => Promise.resolve([]),
-      read: () => Promise.reject(new Error('not in history')),
       remove: () => Promise.resolve(),
       clear: () => Promise.resolve(),
     },
@@ -268,25 +266,14 @@ describe('RoomService', () => {
     expect(packs.removed).toEqual(['p1']);
   });
 
-  it('пакет из истории: нет файла — pack_not_found, ошибка импорта — её код (И5)', async () => {
-    const { rooms, packs } = setup();
-    const { code } = rooms.createRoom();
-    const id = 'a'.repeat(64);
-    packs.history.read = () => Promise.reject(Object.assign(new Error('gone'), { code: 'ENOENT' }));
-    await expect(rooms.selectHistoryPack(code, id)).rejects.toSatisfy((e) => codeOf(e) === 'pack_not_found');
-    packs.history.read = () => Promise.resolve(Uint8Array.of(9));
-    packs.importSiq = () => Promise.reject(new SiqImportError('not_zip'));
-    await expect(rooms.selectHistoryPack(code, id)).rejects.toSatisfy((e) => codeOf(e) === 'not_zip');
-  });
-
-  it('удаление из истории получает пакеты комнат', async () => {
+  it('удаление из истории передаёт только id записи', async () => {
     const { rooms, packs } = setup();
     const { hostToken } = rooms.createRoom();
     await rooms.replacePack(hostToken, Uint8Array.of(1));
     const remove = vi.fn(() => Promise.resolve());
     packs.history.remove = remove;
     await rooms.deleteHistoryPack('b'.repeat(64));
-    expect(remove).toHaveBeenCalledWith('b'.repeat(64), new Set(['p1']));
+    expect(remove).toHaveBeenCalledWith('b'.repeat(64));
   });
 
   it('screenPackPreview: null без пакета, иначе краткие сведения со статистикой отчёта', async () => {
@@ -601,6 +588,7 @@ describe('RoomService', () => {
 
     it('загрузка вне лобби отклоняется', async () => {
       const env = await inGame();
+      await expect(env.rooms.replaceFromEditor(env.hostToken, vi.fn())).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
       await expect(env.rooms.replacePack(env.hostToken, Uint8Array.of(2))).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
       expect(env.packs.removed).toEqual([]);
     });
@@ -636,6 +624,18 @@ describe('RoomService', () => {
       await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy(e => codeOf(e) === 'no_pack');
     });
 
+    it('передача из редактора проверяет токен повторно и не заменяет пакет после захвата', async () => {
+      const { rooms, packs } = setup();
+      const { code, hostToken } = rooms.createRoom();
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      await expect(rooms.replaceFromEditor(hostToken, async () => {
+        rooms.takeOver(code);
+        return packs.importSiq(Uint8Array.of(2));
+      })).rejects.toSatisfy((e) => codeOf(e) === 'forbidden');
+      expect(rooms.hostView(code).pack?.id).toBe('p1');
+      expect(packs.removed).toEqual(['p2']);
+    });
+
     it('во время замены блокируются повторная загрузка и запуск игры', async () => {
       const { rooms, packs } = setup();
       const { code, hostToken } = rooms.createRoom();
@@ -643,6 +643,7 @@ describe('RoomService', () => {
       await rooms.replacePack(hostToken, Uint8Array.of(1));
       const importSiq = packs.importSiq;
       packs.importSiq = async (bytes) => {
+        await expect(rooms.replaceFromEditor(hostToken, () => importSiq(bytes))).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         await expect(rooms.replacePack(hostToken, bytes)).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         return importSiq(bytes);

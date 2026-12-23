@@ -160,8 +160,8 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         <>
           <span className="flex-1" />
           <div className="flex items-center gap-3 rounded-[10px] bg-bar px-4 py-3.5">
-            <span className="text-[13px] font-semibold text-primary">{m.packs_report_title()}</span>
-            <span className="min-w-0 truncate text-[13px] text-haze">{reportLine(pack)}</span>
+            <span className="text-[13px] font-semibold text-primary">{pack.summary.fromEditor ? m.home_own_title() : m.packs_report_title()}</span>
+            <span className="min-w-0 truncate text-[13px] text-haze">{pack.summary.fromEditor ? m.ed_ready() : reportLine(pack)}</span>
             <span className="flex-1" />
             <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" onClick={() => setDetailsOpen(true)}>
               {m.packs_more()}
@@ -205,7 +205,7 @@ function PackDetails({ pack }: { pack: PackInfo }) {
     [m.packs_meta_difficulty(), pack.difficulty?.toString()],
     [m.packs_meta_restriction(), pack.restriction],
     [m.packs_meta_tags(), pack.tags.join(', ')],
-    [m.packs_meta_format(), `SIQ v${pack.summary.sourceVersion}`],
+    [m.packs_meta_format(), pack.summary.fromEditor ? 'Buzzr' : `SIQ v${pack.summary.sourceVersion}`],
     [m.packs_meta_uploaded(), formatDate(pack.summary.importedAt)],
   ].filter(([, value]) => value);
 

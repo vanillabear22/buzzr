@@ -13,6 +13,7 @@ export const PackSummary = z.object({
   sizeBytes: z.number().int().nonnegative(),
   /** ISO-8601. */
   importedAt: z.iso.datetime(),
+  fromEditor: z.literal(true).optional(),
   sourceVersion: z.union([z.literal(4), z.literal(5)]),
   /** Число предупреждений импорта. */
   warnings: z.number().int().nonnegative(),
@@ -20,7 +21,7 @@ export const PackSummary = z.object({
 export type PackSummary = z.infer<typeof PackSummary>;
 
 export const HistoryId = z.string().regex(/^[a-f0-9]{64}$/);
-export const PackHistoryEntry = PackSummary.pick({ name: true, rounds: true, questions: true, mediaCount: true, sizeBytes: true }).extend({
+export const PackHistoryEntry = PackSummary.pick({ name: true, rounds: true, questions: true }).extend({
   id: HistoryId,
   lastPlayedAt: z.iso.datetime(),
 });

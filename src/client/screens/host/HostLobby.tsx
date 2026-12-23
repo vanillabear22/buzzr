@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { X } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { ClaimRequests } from '@/features/host/ClaimRequests';
@@ -76,7 +77,8 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
-          <PackHistory ready={hostReady} selectingDisabled={uploading || start.busy} />
+          <Button asChild variant="secondary"><Link to="/editor">{m.ed_library()}</Link></Button>
+          <PackHistory ready={hostReady} />
         </div>
 
         <div className="flex w-full shrink-0 flex-col gap-4 lg:w-[440px]">

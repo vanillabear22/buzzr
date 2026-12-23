@@ -55,7 +55,7 @@ const MESSAGES: Record<CallErrorCode, () => string> = {
   forbidden: m.error_forbidden,
   claim_pending: m.error_claim_pending,
   screen_key_invalid: m.error_screen_key_invalid,
-  // импорт пакета из истории: те же тексты, что у загрузки файла
+  // коды импорта для совместимости со старым сервером
   not_zip: m.upload_not_zip,
   too_large: m.upload_too_large,
   no_content_xml: m.upload_no_content_xml,

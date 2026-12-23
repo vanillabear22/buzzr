@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+
+test('автор создаёт пакет, скачивает, открывает копию и начинает игру', async ({ page, context }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Создать пакет' }).click();
+  await page.getByPlaceholder('Название пакета').fill('Столицы');
+  await page.getByRole('button', { name: 'Добавить раунд' }).click();
+  await page.getByRole('button', { name: /Добавить тему/ }).click();
+  await page.getByPlaceholder('Тема').fill('Европа');
+  await page.getByRole('button', { name: 'Добавить вопрос' }).click();
+  await page.getByRole('textbox', { name: 'Вопрос', exact: true }).fill('Столица Италии?');
+  await page.getByLabel('Правильные ответы, по одному в строке').fill('Рим');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Скачать .siq' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Столицы.siq');
+  await page.getByRole('link', { name: /Черновики/ }).click();
+  await page.locator('input[type=file]').setInputFiles(await file.path());
+  await page.getByRole('button', { name: 'Редактировать копию' }).click();
+  await expect(page.getByPlaceholder('Название пакета')).toHaveValue('Столицы');
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Сыграть' }).click();
+  const link = page.getByRole('link', { name: 'Открыть экран' });
+  await expect(link).toHaveAttribute('href', /screen\/[A-Z0-9]{4}/);
+  const code = new URL((await link.getAttribute('href'))!).pathname.split('/').at(-1);
+  const phone = await context.newPage();
+  await phone.goto('/join/' + code);
+  await phone.getByLabel('Как вас зовут?').fill('Анна');
+  await phone.getByRole('button', { name: 'Войти' }).click();
+  await page.getByRole('button', { name: 'Начать игру' }).click();
+  await expect(page.getByRole('button', { name: /^Начать раунд/ })).toBeVisible();
+});

@@ -1,3 +1,5 @@
+import { createEditorService } from './services/EditorService.ts';
+import { registerEditor } from './transport/editor.ts';
 import { join } from 'node:path';
 import { isSea } from 'node:sea';
 import { parseArgs } from 'node:util';
@@ -64,6 +66,7 @@ async function main(): Promise<void> {
   app.addHook('onClose', async () => roomStore.flush());
 
   await registerHttp(app, { packs, hostPacks: rooms, clientDir }, { allowRemoteHost });
+  await registerEditor(app, await createEditorService(join(dataDir, 'drafts')), rooms, packs);
   await app.listen({ host: '0.0.0.0', port });
   const shutdown = (): void => {
     void app.close().then(() => process.exit(0)).catch((error: unknown) => {

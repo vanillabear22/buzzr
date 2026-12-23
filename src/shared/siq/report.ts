@@ -12,6 +12,8 @@ export const IMPORT_WARNING_CODES = [
   'unsupported_param',
   /** params: file, folder. */
   'missing_media',
+  /** Вложение найдено, но редактор не поддерживает его формат. params: file, folder. */
+  'unsupported_media',
   /** params: value? (адрес), target? ('logo' для логотипа). */
   'external_media',
   /** params: type. */

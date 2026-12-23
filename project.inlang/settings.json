@@ -8,6 +8,7 @@
       "./messages/{locale}/common.json",
       "./messages/{locale}/host.json",
       "./messages/{locale}/game.json",
+      "./messages/{locale}/editor.json",
       "./messages/{locale}/screens.json"
     ]
   }

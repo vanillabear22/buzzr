@@ -1,7 +1,7 @@
 import { m } from '@/i18n';
 import { useState } from 'react';
 import type { PackHistoryEntry } from '../../../shared/protocol/index.ts';
-import { formatBytes, formatDate, formatRelative, packStatsLine } from '@/lib/format';
+import { formatDate, formatRelative, packStatsLine } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { describeError } from '@/lib/ack';
@@ -17,7 +17,7 @@ const RECENT = 3;
 const rowButton = 'text-[13px] font-semibold text-haze';
 
 /** История пакетов (HostLobbyHistory): последние пакеты в лобби, полный список с удалением — в панели «Все». */
-export function PackHistory({ ready, selectingDisabled }: { ready: boolean; selectingDisabled: boolean }) {
+export function PackHistory({ ready }: { ready: boolean }) {
   const [entries, setEntries] = useState<PackHistoryEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { run, busy, error: actionError } = useAsyncAction();
@@ -42,9 +42,6 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
     else await call('host:deleteHistoryPack', { id: deletion.id });
     setEntries(list => deletion === 'all' ? [] : list?.filter(entry => entry.id !== deletion.id) ?? []);
   }
-
-  const select = (entry: PackHistoryEntry) => void run(() => call('host:selectHistoryPack', { id: entry.id }));
-  const selectDisabled = !ready || busy || selectingDisabled;
 
   return (
     <section aria-labelledby="pack-history-heading" className="flex flex-col gap-2 rounded-xl bg-stage p-5">
@@ -75,9 +72,7 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
               <time dateTime={entry.lastPlayedAt} title={formatDate(entry.lastPlayedAt, PLAYED_DATE)} className="shrink-0 text-xs text-haze">
                 {formatRelative(entry.lastPlayedAt, now)}
               </time>
-              <Button size="sm" variant="ghost" className={rowButton} disabled={selectDisabled} onClick={() => select(entry)}>
-                {m.packs_select()}
-              </Button>
+              <span className="text-xs text-haze">{packStatsLine(entry)}</span>
             </li>
           ))}
         </ul>
@@ -94,11 +89,10 @@ export function PackHistory({ ready, selectingDisabled }: { ready: boolean; sele
               <div className="min-w-0 flex-1">
                 <h3 className="font-medium wrap-anywhere">{entry.name}</h3>
                 <p className="text-xs text-haze">
-                  {formatBytes(entry.sizeBytes)} · {packStatsLine({ rounds: entry.rounds, questions: entry.questions })} · {m.packs_last_played()}{' '}
+                  {packStatsLine(entry)} · {m.packs_last_played()}{' '}
                   <time dateTime={entry.lastPlayedAt}>{formatDate(entry.lastPlayedAt, PLAYED_DATE)}</time>
                 </p>
               </div>
-              <Button size="sm" variant="ghost" className={rowButton} disabled={selectDisabled} onClick={() => { select(entry); setAllOpen(false); }}>{m.packs_select()}</Button>
               <Button size="sm" variant="ghost" className={rowButton} disabled={!ready || busy} onClick={() => setDeletion(entry)}>{m.packs_delete()}</Button>
             </li>
           ))}

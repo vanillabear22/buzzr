@@ -30,7 +30,7 @@ function safeExtension(src: string): string {
 
 /**
  * Распакованные пакеты в `<root>/<id>/`: `pack.json`, `summary.json`, `report.json`,
- * `media.json` (src → имя файла на диске) и `media/<случайное имя><.ext>`. Исходный `.siq` — в истории.
+ * `media.json` (src → имя файла на диске) и `media/<случайное имя><.ext>`. Исходный `.siq` не сохраняется.
  */
 export class PackRepository {
   readonly root: string;

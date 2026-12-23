@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { getAsset, isSea } from 'node:sea';
 import { Worker } from 'node:worker_threads';
 import { mediaUrl } from '../../shared/game/index.ts';
+import { SiqExportError } from '../../shared/siq/export.ts';
 import { Pack } from '../../shared/pack/index.ts';
-import { HistoryId, ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
+import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
 import { SiqImportError, type SiqImportErrorCode, type SiqImportResult } from '../../shared/siq/index.ts';
 import { PackRepository, type MediaNames } from '../storage/PackRepository.ts';
 import { PackHistoryRepository } from '../storage/PackHistoryRepository.ts';
@@ -12,7 +13,9 @@ import type { PackLibrary } from './ports.ts';
 
 type WorkerReply = { ok: true; result: SiqImportResult } | { ok: false; code: SiqImportErrorCode };
 
-function startWorker(bytes: Uint8Array): Worker {
+type ExportJob = { pack: Pack; media: SiqImportResult['media'] };
+
+function startWorker(bytes: Uint8Array | ExportJob): Worker {
   // в buzzr.exe воркер — отдельный CJS-бандл в assets; import.meta там пустой, поэтому URL считаем только вне SEA
   if (isSea()) return new Worker(getAsset('siq-worker.cjs', 'utf8'), { eval: true, workerData: bytes });
   // в dev и тестах Node исполняет .ts сам; в сборке рядом лежит .js
@@ -33,13 +36,22 @@ export function importInWorker(bytes: Uint8Array): Promise<SiqImportResult> {
   });
 }
 
-/**
- * Пакеты: исходный `.siq` — в истории с момента импорта, `data/packs/<id>` — распакованный кэш
- * (packs, И8): нет папки, а `.siq` есть — пакет распаковывается заново под тем же id.
- */
+/** Сборка и контрольный импорт не занимают поток игровой комнаты. */
+export function exportInWorker(job: ExportJob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const worker = startWorker(job);
+    worker.once('message', (reply: { ok: true; bytes: Uint8Array } | { ok: false; code: SiqExportError['code'] }) => {
+      if (reply.ok) resolve(reply.bytes);
+      else reject(new SiqExportError(reply.code));
+    });
+    worker.once('error', reject);
+    worker.once('exit', (code) => reject(new Error(`siq export worker exited with code ${code}`)));
+  });
+}
+
+/** Распакованные пакеты живут, пока ими пользуются комнаты. */
 export class PackService implements PackLibrary {
   private readonly archiving = new Map<string, Promise<void>>();
-  private readonly rebuilding = new Map<string, Promise<boolean>>();
 
   constructor(
     private readonly repo: PackRepository,
@@ -47,8 +59,8 @@ export class PackService implements PackLibrary {
     private readonly parse: (bytes: Uint8Array) => Promise<SiqImportResult> = importInWorker,
   ) {}
 
-  async recordPlayed(summary: PackSummary, at: number, inUse: ReadonlySet<string>): Promise<void> {
-    const writing = this.history.record(summary, at, inUse);
+  async recordPlayed(summary: PackSummary, at: number): Promise<void> {
+    const writing = this.history.record(summary, at);
     this.archiving.set(summary.id, writing);
     try {
       await writing;
@@ -59,18 +71,17 @@ export class PackService implements PackLibrary {
 
   /**
    * Подготавливает хранилище при старте: удаляет недописанные загрузки и пакеты, на которые не ссылается
-   * ни одна восстановленная комната (`keep`), и их несыгранные `.siq`. Записи истории не затрагиваются.
+   * ни одна восстановленная комната (`keep`). Записи истории не затрагиваются.
    */
   async init(keep: ReadonlySet<string> = new Set()): Promise<void> {
     await this.repo.init();
     for (const summary of await this.repo.list()) {
       if (!keep.has(summary.id)) await this.repo.remove(summary.id);
     }
-    await this.history.pruneUnplayed(keep);
   }
 
   async get(id: string): Promise<{ summary: PackSummary; pack: Pack; media: MediaNames } | null> {
-    if (!PackId.safeParse(id).success || !(await this.cached(id))) return null;
+    if (!PackId.safeParse(id).success) return null;
     const summary = await this.repo.readSummary(id);
     if (!summary) return null;
     const pack = Pack.safeParse(await this.repo.readPack(id));
@@ -114,11 +125,9 @@ export class PackService implements PackLibrary {
     };
   }
 
-  /** Пакет больше не нужен комнатам: удаляется кэш и `.siq`, если пакет не сыгран. */
   async remove(id: string): Promise<boolean> {
     if (!PackId.safeParse(id).success) return false;
     await this.archiving.get(id)?.catch(() => {});
-    if (HistoryId.safeParse(id).success) await this.history.dropUnplayed(id);
     if ((await this.repo.readSummary(id))?.id !== id) return false;
     return this.repo.remove(id);
   }
@@ -127,15 +136,31 @@ export class PackService implements PackLibrary {
   async importSiq(bytes: Uint8Array): Promise<{ summary: PackSummary; report: ImportReport }> {
     const id = createHash('sha256').update(bytes).digest('hex');
     const existing = await this.published(id);
-    if (existing) {
-      await this.history.store(id, bytes);
-      return existing;
-    }
+    if (existing) return existing;
     const { pack, media, report } = await this.parse(bytes);
-    await this.history.store(id, bytes);
+    return this.publish(id, { pack, media, report }, false);
+  }
+
+  async publishDraft(v: { id: string; revision: number }, job: ExportJob) {
+    const id = createHash('sha256').update(`draft:${v.id}:${v.revision}`).digest('hex');
+    const existing = await this.published(id);
+    if (existing) return existing;
+    const themes = job.pack.rounds.flatMap((r) => r.themes);
+    const report: ImportReport = {
+      sourceVersion: 5, warnings: [],
+      stats: {
+        rounds: job.pack.rounds.length, themes: themes.length, media: job.media.length,
+        questions: themes.reduce((n, t) => n + t.questions.length, 0),
+      },
+    };
+    return this.publish(id, { ...job, report }, true);
+  }
+
+  private async publish(id: string, { pack, media, report }: SiqImportResult, fromEditor: boolean) {
     const packJsonBytes = Buffer.byteLength(JSON.stringify(pack));
     const summary: PackSummary = {
       id,
+      ...(fromEditor ? { fromEditor: true as const } : {}),
       name: pack.name,
       rounds: report.stats.rounds,
       questions: report.stats.questions,
@@ -154,20 +179,6 @@ export class PackService implements PackLibrary {
       throw error;
     }
     return { summary, report };
-  }
-
-  /** Кэш распакованного пакета есть или восстановлен из `.siq` истории. */
-  private async cached(id: string): Promise<boolean> {
-    if (await this.repo.readSummary(id)) return true;
-    if (!HistoryId.safeParse(id).success || !(await this.history.has(id))) return false;
-    let job = this.rebuilding.get(id);
-    if (!job) {
-      // битый .siq или ошибка записи — пакета нет (pack_not_found), а не падение
-      job = this.history.read(id).then((bytes) => this.importSiq(bytes)).then(() => true, () => false)
-        .finally(() => this.rebuilding.delete(id));
-      this.rebuilding.set(id, job);
-    }
-    return job;
   }
 
   private async published(id: string): Promise<{ summary: PackSummary; report: ImportReport } | null> {

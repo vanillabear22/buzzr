@@ -1,3 +1,4 @@
+import { isLoopback } from './src/server/transport/loopback.ts';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -15,7 +16,19 @@ const PARAGLIDE = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), paraglideVitePlugin(PARAGLIDE)],
+  plugins: [{
+    name: 'local-editor',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.startsWith('/api/editor') && !isLoopback(req.socket.remoteAddress ?? '')) {
+          res.statusCode = 403;
+          res.end();
+          return;
+        }
+        next();
+      });
+    },
+  }, react(), tailwindcss(), paraglideVitePlugin(PARAGLIDE)],
   resolve: { alias: { '@': fileURLToPath(new URL('./src/client', import.meta.url)) } },
   build: { outDir: 'dist/client', emptyOutDir: true },
   server: {

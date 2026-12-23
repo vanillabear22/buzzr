@@ -22,8 +22,8 @@ test('ведущий и три игрока проходят игру до ит�
     const phones = await test.step('Загрузить пакет и подключить экран и игроков', async () => {
       await host.goto('/');
       await expect(host.getByRole('textbox')).toHaveCount(0);
-      await expect(host.getByRole('button', { name: 'Создать пакет' })).toHaveCount(0);
-      await expect(host.getByText('скоро', { exact: true })).toBeVisible();
+      await expect(host.getByRole('button', { name: 'Создать пакет' })).toBeVisible();
+      await expect(host.getByRole('button', { name: 'Импортировать .siq' })).toBeVisible();
       await expect(host.getByRole('link', { name: 'Войти по коду' })).toHaveAttribute('href', '/play');
       await expect(host.getByRole('link', { name: 'Открыть экран' })).toHaveAttribute('href', '/screen');
       await host.getByRole('link', { name: 'Создать комнату' }).click();

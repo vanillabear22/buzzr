@@ -1,3 +1,5 @@
+import { Library } from '@/screens/editor/Library';
+import { EditorScreen } from '@/screens/editor/EditorScreen';
 import { createBrowserRouter } from 'react-router';
 import { HomeScreen } from '@/screens/home/HomeScreen';
 import { HostScreen } from '@/screens/host/HostScreen';
@@ -6,6 +8,8 @@ import { ScreenEntry, ScreenRoute } from '@/screens/screen/ScreenRoute';
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomeScreen /> },
+  { path: '/editor', element: <Library /> },
+  { path: '/editor/:id', element: <EditorScreen /> },
   { path: '/host', element: <HostScreen /> },
   { path: '/screen', element: <ScreenEntry /> },
   { path: '/screen/:code', element: <ScreenRoute /> },

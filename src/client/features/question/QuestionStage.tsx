@@ -1,3 +1,4 @@
+import { StageText } from '@/ui/stage-text';
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
@@ -53,14 +54,10 @@ function ContentPlayback({ items, media, fit = false, compact = false, children 
     >
       {children}
       {layout.texts.map((text, i) => (
-        <p key={i} className={cn('max-w-6xl shrink-0 leading-snug font-semibold text-pretty wrap-anywhere', textSize(fit, compact))}>
-          {text}
-        </p>
+        <StageText key={i} fit={fit} compact={compact}>{text}</StageText>
       ))}
       {layout.replics.map((text, i) => (
-        <p key={i} className={cn('max-w-5xl shrink-0 text-haze italic wrap-anywhere', textSize(fit, compact))}>
-          {text}
-        </p>
+        <StageText key={i} fit={fit} compact={compact} replic>{text}</StageText>
       ))}
       {layout.visuals.map((item) => item.kind === 'image' ? (
         <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={mediaFit} />
@@ -82,15 +79,6 @@ function ContentPlayback({ items, media, fit = false, compact = false, children 
       ))}
     </div>
   );
-}
-
-/**
- * Размер текста контента. В режиме `fit` он зависит от высоты окна, чтобы медиа хватило места:
- * текст вопроса не мельче 32 px (читается с 3 м), комментарий к ответу — от 24 px.
- */
-function textSize(fit: boolean, compact: boolean): string {
-  if (compact) return 'text-[clamp(1.5rem,3.5vh,2.5rem)]';
-  return fit ? 'text-[clamp(2rem,6.4vh,4.5rem)] leading-[1.28] font-medium' : 'text-4xl md:text-5xl';
 }
 
 /** Ответ на экране мельчает с длиной, но не ниже 32 px. */

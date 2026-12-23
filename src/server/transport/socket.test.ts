@@ -37,7 +37,6 @@ const packs: PackLibrary = {
   importSiq: () => Promise.resolve({ summary: packSummary, report }),
   history: {
     list: () => Promise.resolve([]),
-    read: () => Promise.reject(new Error('not in history')),
     remove: () => Promise.resolve(),
     clear: () => Promise.resolve(),
   },

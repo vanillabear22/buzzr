@@ -7,7 +7,7 @@ import { PackSummary } from '../../shared/protocol/index.ts';
 import { importSiq, SiqImportError } from '../../shared/siq/index.ts';
 import { buildSiq } from '../../shared/siq/testing/buildSiq.ts';
 import { PackRepository } from '../storage/PackRepository.ts';
-import { importInWorker, PackService } from './PackService.ts';
+import { exportInWorker, importInWorker, PackService } from './PackService.ts';
 
 const NS = 'https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd';
 const xml = (name: string) => `<?xml version="1.0" encoding="utf-8"?>
@@ -27,6 +27,11 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 describe('PackService', () => {
+  it('собирает проверенный архив вне главного потока', async () => {
+    const { pack, media } = importSiq(siq());
+    expect(importSiq(await exportInWorker({ pack, media })).pack).toEqual(pack);
+    await expect(exportInWorker({ pack, media: [] })).rejects.toMatchObject({ code: 'export_failed' });
+  });
   it('importSiq сохраняет пакет и считает summary', async () => {
     const { summary, report } = await service.importSiq(siq());
     expect(PackSummary.safeParse(summary).success).toBe(true);
@@ -95,7 +100,7 @@ describe('PackService', () => {
 
   it('история: битая запись пропускается, остальные видны', async () => {
     const { summary } = await service.importSiq(siq());
-    await service.recordPlayed(summary, 0, new Set());
+    await service.recordPlayed(summary, 0);
     const history = join(dir, 'history');
     await writeFile(join(history, 'a'.repeat(64) + '.json'), '{не json');
     await writeFile(join(history, 'a'.repeat(64) + '.siq'), '');
@@ -114,60 +119,54 @@ describe('PackService', () => {
     expect(await service.remove('../x')).toBe(false);
   });
 
-  it('.siq только в истории с импорта; кэш пересобирается из него', async () => {
+  it('после перезапуска доступны только пакеты комнат, архив не сохраняется', async () => {
     const { summary } = await service.importSiq(siq());
-    expect(await readdir(join(dir, 'history'))).toEqual([`${summary.id}.siq`]);
-    expect(await readdir(join(dir, 'packs', summary.id))).not.toContain('source.siq');
-    expect(await service.history.list()).toEqual([]);
-
-    await rm(join(dir, 'packs', summary.id), { recursive: true });
-    const rebuilt = await service.get(summary.id);
-    expect(rebuilt?.pack.name).toBe('Тест');
-    expect(Object.keys(rebuilt?.media ?? {})).toEqual(['Images/pic.png']);
-  });
-
-  it('remove несыгранного пакета удаляет и .siq, сыгранного — оставляет историю', async () => {
-    const unplayed = await service.importSiq(siq('Новый'));
-    const played = await service.importSiq(siq('Сыгранный'));
-    await service.recordPlayed(played.summary, 0, new Set([played.summary.id]));
-    await service.remove(unplayed.summary.id);
-    await service.remove(played.summary.id);
-    expect((await readdir(join(dir, 'history'))).sort()).toEqual([`${played.summary.id}.json`, `${played.summary.id}.siq`].sort());
-    expect((await service.get(played.summary.id))?.pack.name).toBe('Сыгранный');
-  });
-
-  it('init удаляет несыгранные .siq, не нужные комнатам', async () => {
-    const kept = await service.importSiq(siq('Нужный'));
     const dropped = await service.importSiq(siq('Лишний'));
-    await service.init(new Set([kept.summary.id]));
-    expect(await readdir(join(dir, 'history'))).toEqual([`${kept.summary.id}.siq`]);
-    expect(dropped.summary.id).not.toBe(kept.summary.id);
+    const restarted = new PackService(new PackRepository(join(dir, 'packs')));
+    await restarted.init(new Set([summary.id]));
+    expect((await restarted.get(summary.id))?.pack.name).toBe('Тест');
+    expect(await restarted.get(dropped.summary.id)).toBeNull();
+    expect(await restarted.history.list()).toEqual([]);
+    expect(await readdir(dir)).not.toContain('history');
+    await restarted.recordPlayed(summary, 0);
+    await restarted.remove(summary.id);
+    expect(await restarted.get(summary.id)).toBeNull();
+    expect(await readdir(join(dir, 'history'))).toEqual([summary.id + '.json']);
+    expect(await restarted.history.list()).toEqual([{
+      id: summary.id, name: 'Тест', rounds: 1, questions: 1, lastPlayedAt: new Date(0).toISOString(),
+    }]);
   });
 
-  it('история хранит последние 20 пакетов; .siq пакета в комнате остаётся', async () => {
+  it('история хранит последние 20 сводок', async () => {
     const ids: string[] = [];
     // без потоков: 22 импорта в worker не укладываются в таймаут теста
     service = new PackService(new PackRepository(join(dir, 'packs')), undefined, (bytes) => Promise.resolve(importSiq(bytes)));
     for (let i = 0; i < 22; i += 1) {
       const { summary } = await service.importSiq(siq(`П${i}`));
-      await service.recordPlayed(summary, i * 1000, new Set([ids[0] ?? summary.id]));
+      await service.recordPlayed(summary, i * 1000);
       ids.push(summary.id);
     }
     const entries = await service.history.list();
     expect(entries).toHaveLength(20);
     expect(entries.at(-1)?.name).toBe('П2');
     const files = await readdir(join(dir, 'history'));
-    expect(files).toContain(`${ids[0]}.siq`);
+    expect(files).toHaveLength(20);
     expect(files).not.toContain(`${ids[0]}.json`);
     expect(files.some((f) => f.startsWith(ids[1]!))).toBe(false);
   });
 
-  it('удаление из истории не трогает .siq пакета в комнате', async () => {
+  it('старые записи читаются без архива, очистка не удаляет файлы прежней версии', async () => {
     const { summary } = await service.importSiq(siq());
-    await service.recordPlayed(summary, 0, new Set());
-    await service.history.remove(summary.id, new Set([summary.id]));
-    expect(await readdir(join(dir, 'history'))).toEqual([`${summary.id}.siq`]);
-    await service.history.clear(new Set());
-    expect(await readdir(join(dir, 'history'))).toEqual([`${summary.id}.siq`]);
+    const history = join(dir, 'history');
+    await mkdir(history, { recursive: true });
+    await writeFile(join(history, summary.id + '.json'), JSON.stringify({ ...summary, lastPlayedAt: summary.importedAt }));
+    expect(await service.history.list()).toHaveLength(1);
+    await writeFile(join(history, summary.id + '.siq'), siq());
+    await service.history.remove(summary.id);
+    expect(await service.history.list()).toEqual([]);
+    await service.recordPlayed(summary, 0);
+    await service.history.clear();
+    expect(await readdir(history)).toEqual([summary.id + '.siq']);
+    expect(await service.get(summary.id)).not.toBeNull();
   });
 });

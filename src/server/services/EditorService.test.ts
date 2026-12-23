@@ -1,0 +1,118 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { DraftRepository } from '../storage/DraftRepository.ts';
+import { createPackService } from './PackService.ts';
+import { createEditorService, EditorService } from './EditorService.ts';
+import { buildSiq } from '../../shared/siq/testing/buildSiq.ts';
+import { importSiq } from '../../shared/siq/index.ts';
+
+let root: string;
+let service: EditorService;
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'buzzr-edit-'));
+  service = new EditorService(new DraftRepository(root));
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+it('отклоняет чужое вложение и активный контент', async () => {
+  const a = await service.create();
+  const b = await service.create();
+  const { path } = await service.upload(a.id, png);
+  expect((await service.read(a.id, path)).data).toEqual(png);
+  await expect(service.read(b.id, path)).rejects.toMatchObject({ code: 'not_found' });
+  await expect(service.read(a.id, '../draft.json')).rejects.toMatchObject({ code: 'not_found' });
+  await expect(service.save(b, { ...b.draft, logo: path })).rejects.toMatchObject({ code: 'invalid_file' });
+  await expect(service.upload(a.id, Buffer.from('<svg/>'))).rejects.toMatchObject({ code: 'unsupported_media' });
+});
+
+it('конкурирующая запись отклоняется, копия независима от удаления исходника', async () => {
+  const a = await service.create();
+  const { path } = await service.upload(a.id, png);
+  const first = service.save(a, { ...a.draft, name: 'A' });
+  const stale = service.save(a, { ...a.draft, name: 'B' });
+  await expect(stale).rejects.toMatchObject({ code: 'revision_conflict' });
+  const copy = await service.save(a, { ...a.draft, name: 'B', logo: path }, true);
+  await service.remove(await first);
+  await expect(service.save(a, a.draft)).rejects.toMatchObject({ code: 'not_found' });
+  expect((await service.read(copy.id, copy.draft.logo!)).data).toEqual(png);
+  expect(await service.list()).toMatchObject([{ name: 'B' }]);
+  await expect(service.snapshot(copy)).rejects.toMatchObject({ code: 'draft_invalid' });
+});
+
+it('подтверждает импорт, отменяет и выдаёт неизменяемый снимок выбранной версии', async () => {
+  const bytes = buildSiq({ contentXml: `<package version="5" name="А"><rounds><round name="Р"><themes>
+    <theme name="Т"><questions><question price="1"><params><param name="question" type="content"><item>В</item></param></params>
+    <right><answer>О</answer></right></question></questions></theme></themes></round></rounds></package>` });
+  const preview = await service.preview(bytes);
+  expect(await service.confirm(preview.importId, false)).toBeNull();
+  expect(await service.list()).toEqual([]);
+  const a = (await service.confirm((await service.preview(bytes)).importId, true))!;
+  const snapshot = service.snapshot(a);
+  const updated = await service.save(a, { ...a.draft, name: 'Б' });
+  expect((await snapshot).pack.name).toBe('А');
+  await expect(service.export(a)).rejects.toMatchObject({ code: 'revision_conflict' });
+  expect(importSiq(await service.export(updated)).pack.name).toBe('Б');
+});
+
+it('прямая публикация с обложкой не зависит от экспорта и живёт после удаления черновика', async () => {
+  const doc = await service.create();
+  const file = await service.upload(doc.id, png);
+  const draft = doc.draft;
+  draft.name = 'Игра';
+  draft.logo = file.path;
+  draft.rounds.push({ name: 'Р', id: 'r', kind: 'standard', themes: [{
+    name: 'Т', id: 't', questions: [{
+      id: 'q', price: 200, type: 'simple', answers: ['Да'], wrongAnswers: [], authors: [], sources: [],
+      content: [{ kind: 'text', text: 'Тест', placement: 'screen', durationSec: 1.5 }], answerContent: [],
+    }],
+  }] });
+  const saved = await service.save(doc, draft);
+  await expect(service.export(saved)).rejects.toMatchObject({ code: 'export_failed' });
+  const packs = createPackService(join(root, 'packs'));
+  const { summary } = await packs.publishDraft(saved, await service.snapshot(saved));
+  await service.remove(saved);
+  expect(summary.fromEditor).toBe(true);
+  const loaded = await packs.get(summary.id);
+  expect(loaded?.pack.name).toBe('Игра');
+  expect(loaded?.media[file.path]).toBeTruthy();
+});
+
+it('переживает перезапуск после загрузки до автосохранения, не меняя ревизию', async () => {
+  const doc = await service.create();
+  const file = await service.upload(doc.id, png);
+  const restarted = await createEditorService(root);
+  expect(await restarted.get(doc.id)).toEqual(doc);
+  expect((await restarted.read(doc.id, file.path)).data).toEqual(png);
+  const next = await restarted.save(doc, { ...doc.draft, logo: file.path });
+  expect(next.media).toEqual([file]);
+  const again = await createEditorService(root);
+  expect(await again.get(doc.id)).toEqual(next);
+  await again.save(next, doc.draft);
+  await expect((await createEditorService(root)).read(doc.id, file.path)).rejects.toMatchObject({ code: 'not_found' });
+});
+
+it('при импорте сохраняет хвосты JPEG и PNG и различает неподдерживаемое и отсутствующее медиа', async () => {
+  const jpg = Buffer.from('ffd8ffe000074a46494600ffd900010203', 'hex');
+  const image = Buffer.concat([png, Buffer.from('tail')]);
+  const items = ['a.jpg', 'b.png', 'c.gif', 'd.jpg'].map((name) =>
+    `<item type="image" isRef="True">${name}</item>`).join('');
+  const bytes = buildSiq({
+    contentXml: `<package version="5" name="А"><rounds><round name="Р"><themes>
+      <theme name="Т"><questions><question price="1"><params><param name="question" type="content">${items}</param></params>
+      <right><answer>О</answer></right></question></questions></theme></themes></round></rounds></package>`,
+    files: { 'Images/a.jpg': jpg, 'Images/b.png': image, 'Images/c.gif': 'GIF89a' },
+  });
+  const preview = await service.preview(bytes);
+  expect(preview.report.warnings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ code: 'unsupported_media', params: expect.objectContaining({ file: 'c.gif' }) }),
+    expect.objectContaining({ code: 'missing_media', params: expect.objectContaining({ file: 'd.jpg' }) }),
+  ]));
+  const doc = (await service.confirm(preview.importId, true))!;
+  const files = (await service.snapshot(doc)).media;
+  expect(files.map((item) => item.data)).toEqual(expect.arrayContaining([jpg, image]));
+  expect(files).toHaveLength(2);
+  await expect(service.upload(doc.id, png.subarray(0, -5))).rejects.toMatchObject({ code: 'unsupported_media' });
+});

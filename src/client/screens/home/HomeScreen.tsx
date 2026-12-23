@@ -1,3 +1,4 @@
+import { LibraryActions } from '../editor/Library.tsx';
 import { m } from '@/i18n';
 import { Link } from 'react-router';
 import { tokens } from '@/lib/token-store';
@@ -28,7 +29,7 @@ export function HomeScreen() {
         <h1><Logo className="text-[56px]" /></h1>
         <p className="text-xl text-haze">{m.home_title()}</p>
       </div>
-      <div className="relative grid gap-5 md:grid-cols-3 xl:h-[280px]">
+      <div className="relative grid gap-5 md:grid-cols-3 xl:min-h-[280px]">
         <RoleCard title={m.home_host_title()} text={session ? m.home_host_return({ code: session.code }) : m.home_host_new()}>
           <Button asChild className={cardButton}>
             <Link to="/host">{session ? m.home_host_open() : m.home_host_create()}</Link>
@@ -39,8 +40,9 @@ export function HomeScreen() {
             <Link to="/play">{m.home_player_join()}</Link>
           </Button>
         </RoleCard>
-        <RoleCard title={m.home_own_title()} text={m.home_own_text()} muted>
-          <span className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze">{m.home_soon()}</span>
+        <RoleCard title={m.home_own_title()} text={m.home_own_text()}>
+          <LibraryActions />
+          <Button variant="link" asChild><Link to="/editor">{m.ed_library()}</Link></Button>
         </RoleCard>
       </div>
     </main>

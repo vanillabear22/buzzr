@@ -235,10 +235,6 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       requireHost();
       return { entries: await rooms.listPackHistory() };
     });
-    on('host:selectHistoryPack', async ({ id }) => {
-      await rooms.selectHistoryPack(requireHost(), id);
-      return {};
-    });
     on('host:deleteHistoryPack', async ({ id }) => {
       requireHost();
       await rooms.deleteHistoryPack(id);

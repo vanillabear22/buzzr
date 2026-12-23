@@ -33,13 +33,10 @@ export interface Broadcaster {
 export interface PackLibrary {
   history: {
     list(): Promise<PackHistoryEntry[]>;
-    /** Бросает `ENOENT`, если `.siq` нет. */
-    read(id: string): Promise<Uint8Array>;
-    /** `inUse` — пакеты комнат: их `.siq` остаётся, удаляется только запись. */
-    remove(id: string, inUse: ReadonlySet<string>): Promise<void>;
-    clear(inUse: ReadonlySet<string>): Promise<void>;
+    remove(id: string): Promise<void>;
+    clear(): Promise<void>;
   };
-  recordPlayed(summary: PackSummary, at: number, inUse: ReadonlySet<string>): Promise<void>;
+  recordPlayed(summary: PackSummary, at: number): Promise<void>;
   info(id: string): Promise<PackInfo | null>;
   /** `media` — путь медиа → имя файла на диске, из него строятся адреса. */
   get(id: string): Promise<{ summary: PackSummary; pack: Pack; media: Record<string, string> } | null>;

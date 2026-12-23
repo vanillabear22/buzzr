@@ -150,7 +150,6 @@ export const clientEvents = {
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
   'host:packHistory': { payload: Empty, ack: z.object({ entries: z.array(PackHistoryEntry) }) },
-  'host:selectHistoryPack': { payload: z.object({ id: HistoryId }), ack: Empty },
   'host:deleteHistoryPack': { payload: z.object({ id: HistoryId }), ack: Empty },
   'host:clearPackHistory': { payload: Empty, ack: Empty },
   /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
