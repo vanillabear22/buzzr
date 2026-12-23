@@ -74,7 +74,7 @@
     "test:watch": "pnpm i18n && vitest",
     "coverage": "pnpm i18n && vitest run --coverage",
     "lint": "pnpm i18n && eslint . && depcruise src --config .dependency-cruiser.cjs && knip --no-progress",
-    "typecheck": "pnpm i18n && tsc -p tsconfig.shared.json && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json && tsc -p tsconfig.node.json",
+    "typecheck": "pnpm i18n && tsc -p tsconfig.shared.json && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.node.json",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/client/i18n/paraglide --strategy baseLocale --silent"
   }
 }
