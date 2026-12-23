@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Upload } from 'lucide-react';
 import { m } from '@/i18n';
 import { BarDivider, BottomBar, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
@@ -12,7 +13,7 @@ import { editorJson, editorMessage } from '@/lib/editor';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { editor } from '../../../shared/protocol/editor.ts';
 
-/** «Создать пакет» и «Импортировать»; `children` — доп. кнопки в том же ряду. */
+/** «Создать пакет» и «Загрузить»; `children` — доп. кнопки в том же ряду. */
 export function LibraryActions({ className, children }: { className?: string; children?: React.ReactNode }) {
   const navigate = useNavigate();
   const file = useRef<HTMLInputElement>(null);
@@ -43,7 +44,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
   }
   return <div className={cn('flex flex-wrap items-center gap-2', className)}>
     <Button size="main" disabled={busy} onClick={() => void run('create')}>{m.ed_create()}</Button>
-    <Button size="main" disabled={busy} variant="secondary" onClick={() => file.current?.click()}>{m.ed_import()}</Button>
+    <Button size="main" disabled={busy} variant="secondary" onClick={() => file.current?.click()}><Upload />{m.ed_import()}</Button>
     {children}
     <input ref={file} type="file" hidden accept=".siq" onChange={(e) => {
       const selected = e.target.files?.[0];

@@ -1,6 +1,7 @@
 import { LibraryActions } from '../editor/Library.tsx';
 import { m } from '@/i18n';
 import { Link } from 'react-router';
+import { FolderOpen } from 'lucide-react';
 import { tokens } from '@/lib/token-store';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
@@ -48,7 +49,7 @@ export function HomeScreen() {
         <RoleCard title={m.home_own_title()} text={m.home_own_text()}>
           <LibraryActions>
             <Button asChild variant="secondary" size="main">
-              <Link to="/editor">{m.ed_library()}</Link>
+              <Link to="/editor"><FolderOpen />{m.ed_library()}</Link>
             </Button>
           </LibraryActions>
         </RoleCard>
