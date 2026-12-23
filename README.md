@@ -1,5 +1,10 @@
 # Buzzr
 
+[![Release](https://img.shields.io/github/v/release/vanillabear22/buzzr)](https://github.com/vanillabear22/buzzr/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/vanillabear22/buzzr/total)](https://github.com/vanillabear22/buzzr/releases)
+[![CI](https://github.com/vanillabear22/buzzr/actions/workflows/ci.yml/badge.svg)](https://github.com/vanillabear22/buzzr/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Викторина для компании в одной комнате. Вопросы идут на телевизоре или ноутбуке, игроки жмут кнопку на своих телефонах. Нужна только общая Wi-Fi-сеть: интернет и приложения не нужны.
 
 Играет пакеты вопросов `.siq` от SIGame, а свои пакеты можно собрать во встроенном редакторе.
