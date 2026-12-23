@@ -14,7 +14,7 @@ test('автор создаёт пакет, скачивает, открывае
   await page.getByRole('button', { name: 'Скачать .siq' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('Столицы.siq');
-  await page.getByRole('link', { name: /Черновики/ }).click();
+  await page.goto('/editor');
   await page.locator('input[type=file]').setInputFiles(await file.path());
   await page.getByRole('button', { name: 'Редактировать копию' }).click();
   await expect(page.getByPlaceholder('Название пакета')).toHaveValue('Столицы');

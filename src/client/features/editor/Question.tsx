@@ -96,6 +96,9 @@ function Blocks({ id, items, apply, attach, title, field }: {
 export function Question({ id, q, set, final, attach }: { id: string; q: Cell; set: SetCell; final: boolean; attach: Attach }) {
   const [preview, show] = useState(false);
   const [answer, reveal] = useState(false);
+  // Свёрнутый блок подсказывает, что внутри уже есть данные.
+  const filled = ([[m.ed_wrong(), q.wrongAnswers.length], [m.ed_note(), q.comment], [m.ed_authors(), q.authors.length],
+    [m.ed_sources(), q.sources.length]] as const).filter(([, v]) => v).map(([name]) => name);
   return <div className="grid gap-4">
     <div className="flex flex-wrap items-end gap-3">
       {!final && <label className="grid w-24 gap-1.5 text-[13px] text-haze">{m.ed_price()}
@@ -126,11 +129,18 @@ export function Question({ id, q, set, final, attach }: { id: string; q: Cell; s
     </>}
     <Blocks title={m.ed_question()} field="content" id={id} items={q.content} attach={attach} apply={(fn) => set((x) => fn(x.content))} />
     <Lines title={m.ed_answers()} field="answers" value={q.answers} set={(v) => set((x) => { x.answers = v; })} />
-    <Lines title={m.ed_wrong()} value={q.wrongAnswers} set={(v) => set((x) => { x.wrongAnswers = v; })} />
     <Blocks title={m.ed_reveal()} field="answerContent" id={id} items={q.answerContent} attach={attach} apply={(fn) => set((x) => fn(x.answerContent))} />
-    <Field title={m.ed_note()} value={q.comment ?? ''} set={(v) => set((x) => { x.comment = v; })} />
-    <Lines title={m.ed_authors()} value={q.authors} set={(v) => set((x) => { x.authors = v; })} />
-    <Lines title={m.ed_sources()} value={q.sources} set={(v) => set((x) => { x.sources = v; })} />
+    <details className="rounded-lg bg-bar">
+      <summary className="cursor-pointer rounded-lg p-3 text-[13px] font-semibold text-haze outline-none select-none hover:text-paper focus-visible:ring-2 focus-visible:ring-primary">
+        {[m.ed_more(), ...filled].join(' · ')}
+      </summary>
+      <div className="grid gap-4 px-3 pb-3">
+        <Lines title={m.ed_wrong()} value={q.wrongAnswers} set={(v) => set((x) => { x.wrongAnswers = v; })} />
+        <Field title={m.ed_note()} value={q.comment ?? ''} set={(v) => set((x) => { x.comment = v; })} />
+        <Lines title={m.ed_authors()} value={q.authors} set={(v) => set((x) => { x.authors = v; })} />
+        <Lines title={m.ed_sources()} value={q.sources} set={(v) => set((x) => { x.sources = v; })} />
+      </div>
+    </details>
     <Panel title={answer ? m.play_correct_answer() : m.ed_question()} open={preview} onOpenChange={show}
       footer={<Button onClick={() => reveal(!answer)}>{answer ? m.ed_question() : m.ed_reveal()}</Button>}>
       <div className="grid min-h-60 content-center gap-5 rounded-xl bg-ink p-6 text-center text-[32px] wrap-anywhere">
