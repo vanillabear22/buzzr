@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
 import { DisclosureSummary } from './Disclosure.tsx';
-import { warningContext, warningText } from './import-warnings.ts';
+import { ImportWarningList } from './ImportWarningList.tsx';
 
 interface RoomPackProps {
   hostToken: string;
@@ -259,17 +259,7 @@ function ImportWarnings({ warnings }: { warnings: readonly ImportWarning[] }) {
       <DisclosureSummary className="font-medium">
         {m.packs_stat_warnings({ count })} {m.packs_warnings_suffix()}
       </DisclosureSummary>
-      <ul className="mt-2 space-y-2 pl-3">
-        {warnings.map((warning, index) => {
-          const context = warningContext(warning);
-          return (
-            <li key={index} className="wrap-anywhere">
-              {context && <p className="text-muted-foreground">{context}</p>}
-              <p>{warningText(warning)}</p>
-            </li>
-          );
-        })}
-      </ul>
+      <ImportWarningList warnings={warnings} className="mt-2 pl-3" />
     </details>
   );
 }

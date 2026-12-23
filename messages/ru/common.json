@@ -168,7 +168,24 @@
   "import_empty_round_removed": "Раунд не содержит тем с вопросами и удалён.",
   "import_final_not_last": "Финал стоит не последним: раунды после него сыграны не будут, а если финал первый — он будет пропущен.",
   "import_unsafe_media_path": "Недопустимое имя медиафайла «{file}», файл пропущен.",
-  "import_location_question": "Вопрос за {price}",
+  "import_warning_questions": [
+    {
+      "declarations": [
+        "input count",
+        "input text",
+        "input prices",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{text} — {count} вопрос: {prices}",
+        "countPlural=few": "{text} — {count} вопроса: {prices}",
+        "countPlural=*": "{text} — {count} вопросов: {prices}"
+      }
+    }
+  ],
   "packs_history_title": "История игр",
   "packs_refresh": "Обновить",
   "packs_history_loading": "Загружаем историю…",

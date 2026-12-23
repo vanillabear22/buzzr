@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import type { ImportWarning } from '../../../shared/protocol/index.ts';
+import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
 import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
@@ -130,6 +132,16 @@ export function Component() {
                 <StarRating label="Оценка на телефоне" value={stars} onChange={setStars} starClassName="size-11" />
               </div>
             </div>
+          </Section>
+
+          <Section title="Отчёт импорта ImportWarningList">
+            <ImportWarningList className="text-sm" warnings={[
+              { code: 'final_not_last', location: { round: 'Финал' } },
+              ...[100, 200, 600].flatMap((question): ImportWarning[] => [
+                { code: 'unsupported_question_type', params: { type: 'forAll' }, location: { round: '3', theme: 'Кино', question } },
+                { code: 'unsupported_param', params: { name: 'answerType', reason: 'unsupported' }, location: { round: '3', theme: 'Кино', question } },
+              ]),
+            ]} />
           </Section>
         </div>
 

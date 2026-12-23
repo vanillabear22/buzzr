@@ -8,7 +8,7 @@ import { Section } from '@/ui/section';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format';
 import { editorJson, editorMessage } from '@/lib/editor';
-import { warningText, warningContext } from '@/features/packs/import-warnings';
+import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { editor } from '../../../shared/protocol/editor.ts';
 
 /** «Создать пакет» и «Импортировать .siq»; `children` — доп. кнопки в том же ряду. */
@@ -54,7 +54,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
       {preview && <>
         <p>{m.ed_loss()}</p>
         <p>{m.ed_rounds()} · {preview.report.stats.rounds} · {m.ed_questions()} · {preview.report.stats.questions}</p>
-        {preview.report.warnings.map((w, index) => <p key={index}>{warningContext(w)} {warningText(w)}</p>)}
+        <ImportWarningList warnings={preview.report.warnings} />
         <Button disabled={busy} onClick={() => void run('confirm', { importId: preview.importId, confirm: true })}>{m.ed_confirm()}</Button>
       </>}
     </Panel>

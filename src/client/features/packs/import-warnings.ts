@@ -36,8 +36,32 @@ export function warningText({ code, params, message }: ImportWarning): string {
   return WARNING_TEXTS[code](flat);
 }
 
-/** Контекст предупреждения: раунд · тема · «Вопрос за N». */
-export function warningContext({ location }: ImportWarning): string {
-  return [location?.round, location?.theme, location?.question === undefined ? null : m.import_location_question({ price: location.question })]
-    .filter(Boolean).join(' · ');
+/** Строка отчёта: текст и цены вопросов, где оно встретилось (пусто — предупреждение без вопроса). */
+interface WarningLine { text: string; prices: number[] }
+/** Предупреждения одной темы (или раунда без темы): `place` — «раунд · тема». */
+export interface WarningGroup { key: string; place: string; lines: WarningLine[] }
+
+/** Группы по раунду и теме в порядке пакета, группы без темы — в начале; внутри одинаковые тексты сливаются. */
+export function groupWarnings(warnings: readonly ImportWarning[]): WarningGroup[] {
+  const groups = new Map<string, WarningGroup & { themed: boolean; byText: Map<string, number[]> }>();
+  for (const warning of warnings) {
+    const { round, theme, question } = warning.location ?? {};
+    const key = JSON.stringify([round, theme]);
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, place: [round, theme].filter(Boolean).join(' · '), lines: [], themed: theme !== undefined, byText: new Map() };
+      groups.set(key, group);
+    }
+    const text = warningText(warning);
+    let prices = group.byText.get(text);
+    if (!prices) {
+      prices = [];
+      group.byText.set(text, prices);
+      group.lines.push({ text, prices });
+    }
+    if (question !== undefined) prices.push(question);
+  }
+  return [...groups.values()]
+    .sort((a, b) => Number(a.themed) - Number(b.themed))
+    .map(({ key, place, lines }) => ({ key, place, lines }));
 }
