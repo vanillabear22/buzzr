@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { ClaimRequests } from '@/features/host/ClaimRequests';
 import { classifyTarget } from '@/features/host/hotkeys';
 import { SettingsForm } from '@/features/host/SettingsForm';
@@ -14,6 +14,7 @@ import { useGameStore } from '@/lib/store';
 import { BottomBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import type { GameSettings, HostView } from '../../../shared/game/index.ts';
 
 interface HostLobbyProps {
@@ -69,8 +70,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canStart, startRun]);
 
-  const onAddress = (event: ChangeEvent<HTMLSelectElement>) =>
-    void run(() => call('host:setAddress', { address: event.target.value }));
+  const onAddress = (address: string) => void run(() => call('host:setAddress', { address }));
 
   return (
     <>
@@ -99,20 +99,18 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
               {addresses && addresses.addresses.length <= 1 && <span className="text-xs text-haze">{new URL(addresses.joinUrl).host}</span>}
               {addresses && addresses.addresses.length > 1 && (
                 <>
-                  <select
-                    value={addresses.selected}
-                    onChange={onAddress}
-                    disabled={!online}
-                    aria-label={m.host_lobby_address()}
-                    aria-describedby="lobby-address-hint"
-                    className="h-8 max-w-full rounded-lg bg-muted px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {addresses.addresses.map((item) => (
-                      <option key={item.address} value={item.address} className="bg-stage">
-                        {item.address} ({item.interfaceName})
-                      </option>
-                    ))}
-                  </select>
+                  <Select value={addresses.selected} onValueChange={onAddress} disabled={!online}>
+                    <SelectTrigger size="sm" aria-label={m.host_lobby_address()} aria-describedby="lobby-address-hint" className="max-w-full text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {addresses.addresses.map((item) => (
+                        <SelectItem key={item.address} value={item.address} className="text-xs">
+                          {item.address} ({item.interfaceName})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <p id="lobby-address-hint" className="text-xs leading-snug text-haze">{m.host_lobby_address_hint()}</p>
                 </>
               )}

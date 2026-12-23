@@ -5,11 +5,13 @@ import { Kbd } from '@/ui/kbd';
 import { m } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Input } from '@/ui/input';
 import { Section } from '@/ui/section';
 import { newQuestion, tempKey, type Round, type Theme, type Cell } from './use-draft.ts';
 import { issueMap, names, type Issue } from './names.ts';
 import { Problem, Question, type Attach } from './Question.tsx';
+import { TypeIcon } from './TypeIcon.tsx';
 import type { PackDraft } from '../../../shared/pack/draft.ts';
 
 export type Selection = [number, number, number];
@@ -59,6 +61,7 @@ function Actions({ index, list, patch, moved, removed, fixed = false, vertical =
 }) {
   const [Back, Forward] = vertical ? [ArrowUpToLine, ArrowDownToLine] : [ArrowLeftToLine, ArrowRightToLine];
   const [back, forward] = vertical ? [m.ed_up(), m.ed_down()] : [m.ed_left(), m.ed_right()];
+  const [confirm, setConfirm] = useState(false);
   return <div className="flex items-center gap-2">
     {!fixed && <>
       <div className="flex items-center gap-0.5">
@@ -73,11 +76,12 @@ function Actions({ index, list, patch, moved, removed, fixed = false, vertical =
       </div>
       <BarDivider />
     </>}
-    <Button variant="ghost" size="icon-sm" className="text-haze hover:text-destructive" aria-label={m.packs_delete()} title={m.packs_delete()} onClick={() => {
-      if (!window.confirm(m.ed_delete_item())) return;
-      patch((nodes) => nodes.splice(index, 1));
-      removed();
-    }}><Trash2 /></Button>
+    <Button variant="ghost" size="icon-sm" className="text-haze hover:text-destructive" aria-label={m.packs_delete()} title={m.packs_delete()} onClick={() => setConfirm(true)}><Trash2 /></Button>
+    <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={m.ed_delete_item_title()} description={m.ed_delete_item_body()}
+      action={m.packs_delete()} destructive onAction={() => {
+        patch((nodes) => nodes.splice(index, 1));
+        removed();
+      }} />
   </div>;
 }
 
@@ -137,8 +141,8 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
         <Button size="main" onClick={() => addRound('standard')}>{m.ed_add_round()}</Button>
       </div>
     </div>}
-    {r && <div className={'grid items-start gap-4 ' + (theme && !(q && wide) ? 'lg:grid-cols-[minmax(0,1fr)_minmax(380px,40%)]' : '')}>
-      <Section hidden={!!q && wide} className="min-w-0 gap-4" data-node={r.id} title={
+    {r && <div className={'grid items-start gap-4 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] ' + (theme && !(q && wide) ? 'lg:grid-cols-[minmax(0,1fr)_minmax(380px,40%)]' : '')}>
+      <Section hidden={!!q && wide} className="min-w-0 gap-4 lg:max-h-full lg:overflow-y-auto" data-node={r.id} title={
         <Input className="h-[34px] w-auto max-w-80 min-w-24 border-transparent bg-transparent field-sizing-content text-sm font-semibold text-paper hover:bg-muted dark:bg-transparent"
           aria-label={m.ed_round()} placeholder={m.ed_round()} data-field="name" value={r.name} aria-invalid={!!problems(r.id).name}
           onChange={(e) => update((x) => { x.name = e.target.value; })} />
@@ -167,11 +171,12 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
                 return <Draggable key={j} group={t.id} index={j} list={t.questions} patch={questions(i)} fixed={final}
                   moved={(to) => select([ri, i, to])} className="rounded-lg">
                   <Button variant="ghost" title={names[cell.type] + (invalid.has(cell.id) ? ' · ' + (empty ? m.ed_blank() : m.ed_fix()) : '')}
-                    className={cn('h-12 min-w-24 bg-muted font-title text-primary hover:bg-accent', i === ti && j === qi && 'ring-2 ring-inset ring-primary')}
+                    className={cn('relative h-12 min-w-24 bg-muted font-title text-primary hover:bg-accent', i === ti && j === qi && 'ring-2 ring-inset ring-primary')}
                     aria-label={names[cell.type] + ' ' + (cell.price ?? '—') + ' · ' + (empty ? m.ed_blank() : invalid.has(cell.id) ? m.ed_fix() : m.ed_done())}
                     onClick={() => select([ri, i, j])}>
                     {invalid.has(cell.id) && <span className="text-destructive">{empty ? '○' : '!'}</span>}
                     {final ? m.ed_question() : cell.price ?? '—'}
+                    <TypeIcon type={cell.type} className="absolute top-1 right-1 text-haze" />
                   </Button>
                 </Draggable>;
               })}
@@ -188,7 +193,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
           select([ri, r.themes.length, -1], true);
         }}>+ {m.ed_add_theme()}</Button>
       </Section>
-      {q ? <Section data-node={q.id} className={cn('min-w-0 gap-4', !wide && 'lg:sticky lg:top-0 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto')}
+      {q ? <Section data-node={q.id} className="min-w-0 gap-4 lg:max-h-full lg:overflow-y-auto"
         title={[theme.name || m.ed_theme(), !final && m.ed_position({ n: qi + 1, total: theme.questions.length })].filter(Boolean).join(' · ')}
         aside={<>
           <Actions index={qi} list={theme.questions} patch={questions(ti)} fixed={final}
@@ -201,7 +206,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
         </>}>
         <Question id={id} q={q} final={final} attach={attach} errors={problems(q.id)}
           set={(fn) => update((x) => fn(x.themes[ti]!.questions[qi]!))} />
-      </Section> : theme && <Section data-node={theme.id} className="min-w-0 gap-4 lg:sticky lg:top-0" title={m.ed_theme()}
+      </Section> : theme && <Section data-node={theme.id} className="min-w-0 gap-4 lg:max-h-full lg:overflow-y-auto" title={m.ed_theme()}
         aside={<>
           <Actions index={ti} list={r.themes} patch={themes} vertical
             moved={(to) => select([ri, to, -1])} removed={() => select([ri, -1, -1])} />

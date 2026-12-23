@@ -3,7 +3,6 @@ import { useBlocker } from 'react-router';
 import { editor, type DraftDocument } from '../../../shared/protocol/editor.ts';
 import { type PackDraft } from '../../../shared/pack/draft.ts';
 import { editorJson, editorMessage, EditorFailureError } from '@/lib/editor';
-import { m } from '@/i18n';
 import { createSaveQueue } from './save-queue.ts';
 
 let counter = 0;
@@ -63,12 +62,6 @@ export function useDraft(initial: DraftDocument) {
     return () => window.removeEventListener('beforeunload', leave);
   }, [uploading, queue]);
   const blocker = useBlocker(() => (queue.dirty() && !copied.current) || uploading);
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      if (window.confirm(m.ed_leave())) blocker.proceed();
-      else blocker.reset();
-    }
-  }, [blocker]);
 
   async function copy() {
     const result = editor.document.parse(await editorJson('copy', queue.snapshot()));
@@ -85,7 +78,7 @@ export function useDraft(initial: DraftDocument) {
     } finally { setUploading(false); }
   }
   return {
-    draft, change, paths, uploading, upload, flush, copy, dirty,
+    draft, change, paths, uploading, upload, flush, copy, dirty, blocker,
     error: failure ? editorMessage(failure) : '',
     conflict: failure instanceof EditorFailureError && failure.detail.code === 'revision_conflict',
   };

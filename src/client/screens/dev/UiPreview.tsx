@@ -12,12 +12,12 @@ import { Panel } from '@/ui/panel';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { PlayerDot } from '@/ui/player-dot';
 import { Section } from '@/ui/section';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { StarRating } from '@/ui/star-rating';
 import { StageText } from '@/ui/stage-text';
 
 const tokens = [['ink', 'bg-ink'], ['bar', 'bg-bar'], ['stage', 'bg-stage'], ['muted', 'bg-muted'], ['haze', 'bg-haze'], ['paper', 'bg-paper'], ['primary', 'bg-primary'], ['destructive', 'bg-destructive']] as const;
 const variants = ['default', 'secondary', 'ghost', 'destructive'] as const;
-const field = 'h-9 rounded-lg bg-muted px-2 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 /** Витрина общих элементов `client/ui` (только dev, `/dev/ui`): всё, из чего собираются экраны, на одной странице. */
 export function Component() {
@@ -104,7 +104,10 @@ export function Component() {
               <textarea rows={2} className="rounded-lg bg-ink p-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary" />
             </label>
             <label className="grid gap-1.5 text-[13px] text-haze">Select
-              <select className={field}><option className="bg-stage">Вариант</option></select>
+              <Select defaultValue="a">
+                <SelectTrigger className="w-full text-paper"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="a">Вариант</SelectItem><SelectItem value="b">Другой</SelectItem></SelectContent>
+              </Select>
             </label>
             <p role="alert" className="text-[13px] text-destructive">Текст ошибки</p>
           </Section>

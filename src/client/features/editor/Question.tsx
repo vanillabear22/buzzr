@@ -7,10 +7,12 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/ui/input';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { QuestionType, type ContentItem } from '../../../shared/pack/schema.ts';
 import type { Cell } from './use-draft.ts';
 
 import { names } from './names.ts';
+import { TypeIcon } from './TypeIcon.tsx';
 
 export function Field({ title, value, set, field }: {
   title: string; value: string; set: (s: string) => void; field?: string;
@@ -121,11 +123,12 @@ export function Question({ id, q, set, final, attach, errors }: {
             <Input type="number" min={0} data-field="price" aria-invalid={!!errors.price} className="text-paper" value={q.price ?? ''}
               onChange={(e) => set((x) => { x.price = e.target.value === '' ? null : Number(e.target.value); })} /></label>}
           <label className="grid grow gap-1.5 text-[13px] text-haze">{m.ed_type()}
-            <select data-field="type" aria-invalid={!!errors.type} value={q.type}
-              className="h-9 rounded-lg bg-muted px-2 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary aria-invalid:ring-1 aria-invalid:ring-destructive"
-              onChange={(e) => set((x) => { x.type = QuestionType.parse(e.target.value); })}>
-              {QuestionType.options.map((type) => <option key={type} disabled={final && type !== 'simple'} value={type}>{names[type]}</option>)}
-            </select>
+            <Select value={q.type} onValueChange={(v) => set((x) => { x.type = QuestionType.parse(v); })}>
+              <SelectTrigger data-field="type" aria-invalid={!!errors.type} className="w-full text-paper"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {QuestionType.options.map((type) => <SelectItem key={type} disabled={final && type !== 'simple'} value={type}>{names[type]}<TypeIcon type={type} className="text-haze" /></SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
           <Button variant="secondary" size="bar" onClick={() => { reveal(false); show(true); }}>{m.ed_preview()}</Button>
         </div>

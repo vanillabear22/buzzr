@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { m } from '@/i18n';
 import { BarDivider, BottomBar, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Panel } from '@/ui/panel';
 import { Section } from '@/ui/section';
 import { cn } from '@/lib/utils';
@@ -64,6 +65,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
 export function Library() {
   const [list, setList] = useState<ReturnType<typeof editor.library.parse>>();
   const [error, setError] = useState('');
+  const [deletion, setDeletion] = useState<NonNullable<typeof list>[number] | null>(null);
   useEffect(() => {
     let active = true;
     void editorJson('list').then((data) => { if (active) setList(editor.library.parse(data)); })
@@ -83,15 +85,18 @@ export function Library() {
           {list.map((row) => <li key={row.id} className="flex items-center gap-3 rounded-lg bg-bar py-1 pr-1 pl-3">
             <Link to={'/editor/' + row.id} className="min-w-0 flex-1 truncate py-1.5 font-medium hover:text-primary hover:underline">{row.name || m.ed_untitled()}</Link>
             <span className="shrink-0 text-xs text-haze">{m.ed_questions()} · {row.questions} · {formatDate(row.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-            <Button variant="ghost" size="bar" className="text-haze" onClick={() => {
-              if (window.confirm(m.ed_delete_draft())) {
-                void editorJson('remove', { id: row.id, revision: row.revision })
-                  .then(() => setList((items) => items?.filter((x) => x.id !== row.id))).catch((e) => setError(editorMessage(e)));
-              }
-            }}>{m.packs_delete()}</Button>
+            <Button variant="ghost" size="bar" className="text-haze" onClick={() => setDeletion(row)}>{m.packs_delete()}</Button>
           </li>)}
         </ul>}
       </Section>
+      <ConfirmDialog open={deletion !== null} onOpenChange={(open) => { if (!open) setDeletion(null); }}
+        title={m.ed_delete_draft_title()} description={m.ed_delete_draft_body({ name: deletion?.name || m.ed_untitled() })}
+        action={m.packs_delete()} destructive onAction={() => {
+          if (!deletion) return;
+          const { id, revision } = deletion;
+          void editorJson('remove', { id, revision })
+            .then(() => setList((items) => items?.filter((x) => x.id !== id))).catch((e) => setError(editorMessage(e)));
+        }} />
     </main>
     <BottomBar>
       <span className="flex-1" />

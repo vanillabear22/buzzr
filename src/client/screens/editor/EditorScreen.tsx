@@ -4,6 +4,7 @@ import { m } from '@/i18n';
 import { BadgeCheck, CircleAlert, LoaderCircle, SaveCheck, Trash2 } from 'lucide-react';
 import { BarDivider, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Input } from '@/ui/input';
 import { Panel } from '@/ui/panel';
 import { cn } from '@/lib/utils';
@@ -136,8 +137,9 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         </span>}
       <Button size="bar" disabled={blocked} onClick={() => void perform('export')}>{m.ed_download()}</Button>
     </TopBar>
-    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
+    {/* На широком экране main не прокручивается: табло и панель вопроса прокручиваются сами (Board). */}
+    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 lg:overflow-hidden">
+      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:flex-1">
         <Board id={initial.id} draft={draft} change={change} attach={attach} selection={selection} select={select}
           issues={shown} />
       </fieldset>
@@ -159,5 +161,8 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         </div>
       </fieldset>
     </Panel>
+    <ConfirmDialog open={work.blocker.state === 'blocked'} onOpenChange={(open) => { if (!open) work.blocker.reset?.(); }}
+      title={m.ed_leave_title()} description={m.ed_leave_body()} action={m.ed_leave_confirm()} destructive
+      onAction={() => work.blocker.proceed?.()} />
   </div>;
 }
