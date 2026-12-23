@@ -4,6 +4,7 @@ import { BUZZ_WINDOW_MS, UNDO_HISTORY_DEPTH } from './config.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, DEFAULT_SETTINGS, State } from './state.ts';
 import { nextDeadline } from './timers.ts';
+import { toHostView } from './views.ts';
 import { inQuestion, lobbyWith, must, opened, question, run, samplePack, started } from './testing.ts';
 
 const BUZZ_TIMEOUT_MS = DEFAULT_SETTINGS.buzzSec * 1000;
@@ -351,7 +352,7 @@ describe('reveal / adjustScore / skipRound', () => {
 describe('finishGame', () => {
   const finish = { type: 'finishGame', at: 10_000 } as const;
 
-  it('показывает итоги с текущим счётом и статистикой, а отмена возвращает табло', () => {
+  it('показывает итоги с текущим счётом и статистикой, отменить их нельзя', () => {
     const board = run(opened(),
       { type: 'buzz', at: 1100, playerId: 'p1' },
       { type: 'timeout', at: 1200, random: 0 },
@@ -364,7 +365,8 @@ describe('finishGame', () => {
     expect(finished.players).toEqual(board.players);
     expect(score(finished, 'p1')).toBe(100);
     expect(finished.game?.stats.p1).toEqual({ correct: 1, wrong: 0 });
-    expect(run(finished, { type: 'undo', at: 11_000 })).toEqual(board);
+    expect(code(finished, { type: 'undo', at: 11_000 })).toBe('wrong_phase');
+    expect(toHostView(finished, 11_000).canUndo).toBe(false);
     expect(code(finished, finish)).toBe('wrong_phase');
     expect(code(lobbyWith(1), finish)).toBe('not_playing');
   });

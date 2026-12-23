@@ -469,6 +469,7 @@ function judge(state: State, action: JudgeAction): ReduceResult {
 function undo(state: State, at: number): ReduceResult {
   const { game } = state;
   if (!game || state.phase.kind === 'lobby') return fail('not_playing');
+  if (state.phase.kind === 'finished') return fail('wrong_phase');
   const snapshot = game.history[game.history.length - 1];
   if (!snapshot) return fail('nothing_to_undo');
   let phase = restartTurn(snapshot.phase, at);

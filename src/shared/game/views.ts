@@ -757,7 +757,7 @@ export function toHostView(state: State, now: number, claims: HostView['claims']
     pack: packRef(state.pack),
     phase: hostPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
-    canUndo: (state.game?.history.length ?? 0) > 0,
+    canUndo: state.phase.kind !== 'finished' && (state.game?.history.length ?? 0) > 0,
     settings: { ...state.settings },
     roundTimer: hostRoundTimer(state),
     hostConnected: state.pausedAt === null,
