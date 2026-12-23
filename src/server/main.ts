@@ -25,14 +25,15 @@ const dataDir = process.env['DATA_DIR'] ?? sea?.dataDir ?? 'data';
 /** Разрешить пульт ведущего не с этого компьютера (см. docs/adr/0004). */
 const allowRemoteHost = process.env['BUZZR_ALLOW_REMOTE_HOST'] === '1';
 
-const hostUrl = `http://localhost:${port}/host`;
+// окно открывает главную: комнату ведущий создаёт сам, редактор доступен без неё
+const appUrl = `http://localhost:${port}/`;
 
 const app = Fastify({ logger: sea ? { file: sea.logFile } : true });
 
 // CJS-бандл buzzr.exe не поддерживает top-level await
 async function main(): Promise<void> {
   if (sea) {
-    if (await reopenRunning(hostUrl)) process.exit(0);
+    if (await reopenRunning(appUrl)) process.exit(0);
     prepareSeaFiles(sea);
   }
   const packs = new PackService(new PackRepository(join(dataDir, 'packs')), new PackHistoryRepository(join(dataDir, 'history'), app.log));
@@ -76,7 +77,7 @@ async function main(): Promise<void> {
   };
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, shutdown);
   // buzzr.exe без консоли: сервер живёт, пока открыто окно Buzzr
-  if (sea && !openAppWindow(hostUrl, shutdown)) stopWhenIdle(() => io.engine.clientsCount, shutdown);
+  if (sea && !openAppWindow(appUrl, shutdown)) stopWhenIdle(() => io.engine.clientsCount, shutdown);
 }
 
 main().catch((error: unknown) => {

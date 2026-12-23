@@ -18,6 +18,7 @@ import {
 } from '@/ui/alert-dialog';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
+import { Link } from 'react-router';
 import { Logo } from '@/ui/logo';
 import { formatClock } from '@/lib/clock';
 import { useGameStore } from '@/lib/store';
@@ -39,7 +40,7 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
   const screenHref = useScreenHref(code);
   return (
     <header className="flex h-14 shrink-0 items-center gap-3.5 bg-bar px-5">
-      <h1><Logo className="text-base" /><span className="sr-only"> · {m.host_screen_title()}</span></h1>
+      <h1><Link to="/" title={m.play_home_link()}><Logo className="text-base" /></Link><span className="sr-only"> · {m.host_screen_title()}</span></h1>
       {code && (
         <>
           {divider}
