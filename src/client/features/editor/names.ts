@@ -17,10 +17,10 @@ const issueText = {
 };
 
 /** Поле узла, к которому относится ошибка: последний строковый шаг пути. */
-export const issueField = (issue: Issue) => String(issue.path.findLast((x) => typeof x === 'string'));
+const issueField = (issue: Issue) => String(issue.path.findLast((x) => typeof x === 'string'));
 
 /** Причина, понятная рядом с полем или в карточке узла без поля. */
-export function issueMessage(issue: Issue) {
+function issueMessage(issue: Issue) {
   const field = issueField(issue);
   if (issue.code === 'required' && field === 'themes') return m.ed_need_theme();
   if (issue.code === 'required' && field === 'questions') return m.ed_need_question();
