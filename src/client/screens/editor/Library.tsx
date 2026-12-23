@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Upload } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { m } from '@/i18n';
 import { BarDivider, BottomBar, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
@@ -43,7 +43,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
     }
   }
   return <div className={cn('flex flex-wrap items-center gap-2', className)}>
-    <Button size="main" disabled={busy} onClick={() => void run('create')}>{m.ed_create()}</Button>
+    <Button size="main" disabled={busy} onClick={() => void run('create')}><Plus />{m.ed_create()}</Button>
     <Button size="main" disabled={busy} variant="secondary" onClick={() => file.current?.click()}><Upload />{m.ed_import()}</Button>
     {children}
     <input ref={file} type="file" hidden accept=".siq" onChange={(e) => {
