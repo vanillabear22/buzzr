@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/vanillabear22/buzzr/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **editor:** house select and confirm dialogs, question type icons ([4ef0824](https://github.com/vanillabear22/buzzr/commit/4ef0824e65656c68a14632e07767d36636fa578d))
+* game history with results, answer log and ratings ([d4c2e20](https://github.com/vanillabear22/buzzr/commit/d4c2e20e153760a007dfb3e17e9757801cb6540e))
+* **home:** drifting background lights ([7a79e12](https://github.com/vanillabear22/buzzr/commit/7a79e12e6cda8290ff1111146f2e35a1f3f89ad6))
+* **packs:** group import warnings by round and theme ([a34c5ea](https://github.com/vanillabear22/buzzr/commit/a34c5eacd2d9044af845e33c585582a7d8ce0585))
+* **packs:** play own packs from the lobby ([b526519](https://github.com/vanillabear22/buzzr/commit/b526519378351a060e218d87adee2c5d2f820a16))
+
+
+### Bug Fixes
+
+* **editor:** single icon per question type ([aeb02aa](https://github.com/vanillabear22/buzzr/commit/aeb02aaf60af20dddd9999e994166af1837dc0f0))
+* **ui:** add icon to create pack button ([8b8f407](https://github.com/vanillabear22/buzzr/commit/8b8f40710828feeccc5fe1a6f78eada9b11c9d17))
+* **ui:** drop file format from button labels ([3197d28](https://github.com/vanillabear22/buzzr/commit/3197d28585c8eda491f572969c21cd914ae15a3f))
+* **ui:** rename import to upload, add icons to library buttons ([fef95d1](https://github.com/vanillabear22/buzzr/commit/fef95d179f110f140e97c07e2fbbebde7c4ba8eb))
+
 ## [0.2.0](https://github.com/vanillabear22/buzzr/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
