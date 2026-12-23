@@ -25,10 +25,9 @@ export const editor = {
   previewImport: z.object({ importId: id, name: z.string(), report: ImportReport }),
   finishImport: z.object({ importId: id, confirm: z.boolean() }),
   export: version,
-  play: version,
   failure: z.object({
     error: z.object({
-      code: z.union([HttpErrorCode, z.enum(['revision_conflict', 'draft_invalid', 'export_failed', 'unsupported_media', 'not_in_lobby', 'pack_importing'])]),
+      code: z.union([HttpErrorCode, z.enum(['revision_conflict', 'draft_invalid', 'export_failed', 'unsupported_media'])]),
       issues: z.array(DraftIssue).optional(),
     }),
   }),

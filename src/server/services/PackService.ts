@@ -122,29 +122,13 @@ export class PackService implements PackLibrary {
     const existing = await this.published(id);
     if (existing) return existing;
     const { pack, media, report } = await this.parse(bytes);
-    return this.publish(id, { pack, media, report }, false);
+    return this.publish(id, { pack, media, report });
   }
 
-  async publishDraft(v: { id: string; revision: number }, job: ExportJob) {
-    const id = createHash('sha256').update(`draft:${v.id}:${v.revision}`).digest('hex');
-    const existing = await this.published(id);
-    if (existing) return existing;
-    const themes = job.pack.rounds.flatMap((r) => r.themes);
-    const report: ImportReport = {
-      sourceVersion: 5, warnings: [],
-      stats: {
-        rounds: job.pack.rounds.length, themes: themes.length, media: job.media.length,
-        questions: themes.reduce((n, t) => n + t.questions.length, 0),
-      },
-    };
-    return this.publish(id, { ...job, report }, true);
-  }
-
-  private async publish(id: string, { pack, media, report }: SiqImportResult, fromEditor: boolean) {
+  private async publish(id: string, { pack, media, report }: SiqImportResult) {
     const packJsonBytes = Buffer.byteLength(JSON.stringify(pack));
     const summary: PackSummary = {
       id,
-      ...(fromEditor ? { fromEditor: true as const } : {}),
       name: pack.name,
       rounds: report.stats.rounds,
       questions: report.stats.questions,

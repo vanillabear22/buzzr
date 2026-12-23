@@ -13,7 +13,6 @@ export const PackSummary = z.object({
   sizeBytes: z.number().int().nonnegative(),
   /** ISO-8601. */
   importedAt: z.iso.datetime(),
-  fromEditor: z.literal(true).optional(),
   sourceVersion: z.union([z.literal(4), z.literal(5)]),
   /** Число предупреждений импорта. */
   warnings: z.number().int().nonnegative(),

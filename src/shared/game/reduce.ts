@@ -106,17 +106,6 @@ function apply(state: State, action: Action): ReduceResult {
     }
     case 'removePlayer':
       return removePlayer(state, action.playerId);
-    case 'renamePlayer': {
-      if (!state.players.some((player) => player.id === action.playerId)) {
-        return fail('player_not_found');
-      }
-      const others = state.players.filter((player) => player.id !== action.playerId).map((player) => player.name);
-      const name = uniqueName(action.name, others);
-      return ok({
-        ...state,
-        players: state.players.map((player) => (player.id === action.playerId ? { ...player, name, enteredName: action.name } : player)),
-      });
-    }
     case 'selectPack': {
       if (!isLobby(state)) return fail('not_in_lobby');
       return ok({ ...state, pack: action.pack });

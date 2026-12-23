@@ -126,23 +126,6 @@ describe('removePlayer', () => {
   });
 });
 
-describe('renamePlayer', () => {
-  it('переименовывает; свой же текущий ник не считается дублем', () => {
-    let state = join(join(lobby(), 'p1', 'Аня'), 'p2', 'Боря');
-    state = must(reduce(state, { type: 'renamePlayer', at: 0, playerId: 'p1', name: 'Аня' }));
-    expect(state.players[0]?.name).toBe('Аня');
-    state = must(reduce(state, { type: 'renamePlayer', at: 0, playerId: 'p2', name: 'Аня' }));
-    expect(state.players[1]?.name).toBe('Аня 2');
-  });
-
-  it('неизвестный игрок → player_not_found', () => {
-    expect(reduce(lobby(), { type: 'renamePlayer', at: 0, playerId: 'x', name: 'Я' })).toMatchObject({
-      ok: false,
-      error: { code: 'player_not_found' },
-    });
-  });
-});
-
 describe('selectPack', () => {
   it('выбирает пакет', () => {
     const state = must(reduce(lobby(), { type: 'selectPack', at: 0, pack: { id: 'pk', name: 'Пакет' } }));

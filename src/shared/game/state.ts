@@ -44,7 +44,7 @@ const Buzz = z.object({ playerId: ParticipantId, at: z.number() });
 type Buzz = z.infer<typeof Buzz>;
 
 /**
- * Настройки партии (меняются только в лобби). Время в секундах, раунд — в минутах (0 — без ограничения).
+ * Настройки партии (меняются в любой фазе). Время в секундах, раунд — в минутах (0 — без ограничения).
  * Значения по умолчанию взяты из SIGame.
  */
 export const GameSettings = z.object({

@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   app.addHook('onClose', async () => roomStore.flush());
 
   await registerHttp(app, { packs, hostPacks: rooms, clientDir }, { allowRemoteHost });
-  await registerEditor(app, await createEditorService(join(dataDir, 'drafts')), rooms, packs);
+  await registerEditor(app, await createEditorService(join(dataDir, 'drafts')));
   await app.listen({ host: '0.0.0.0', port });
   const shutdown = (): void => {
     void app.close().then(() => process.exit(0)).catch((error: unknown) => {

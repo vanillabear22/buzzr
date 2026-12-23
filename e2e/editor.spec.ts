@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('автор создаёт пакет, скачивает, открывает копию и начинает игру', async ({ page, context }) => {
+test('автор создаёт пакет, скачивает, открывает копию и играет скачанный .siq', async ({ page, context }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Создать пакет' }).click();
   await page.getByPlaceholder('Название пакета').fill('Столицы');
@@ -18,8 +18,10 @@ test('автор создаёт пакет, скачивает, открывае
   await page.locator('input[type=file]').setInputFiles(await file.path());
   await page.getByRole('button', { name: 'Редактировать копию' }).click();
   await expect(page.getByPlaceholder('Название пакета')).toHaveValue('Столицы');
-  page.on('dialog', (dialog) => void dialog.accept());
-  await page.getByRole('button', { name: 'Сыграть' }).click();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Создать комнату' }).click();
+  await page.getByLabel('Файл пакета .siq').setInputFiles(await file.path());
+  await expect(page.getByText('Столицы', { exact: true })).toBeVisible();
   const link = page.getByRole('link', { name: 'Открыть экран' });
   await expect(link).toHaveAttribute('href', /screen\/[A-Z0-9]{4}/);
   const code = new URL((await link.getAttribute('href'))!).pathname.split('/').at(-1);

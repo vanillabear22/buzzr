@@ -630,7 +630,6 @@ describe('RoomService', () => {
 
     it('загрузка вне лобби отклоняется', async () => {
       const env = await inGame();
-      await expect(env.rooms.replaceFromEditor(env.hostToken, vi.fn())).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
       await expect(env.rooms.replacePack(env.hostToken, Uint8Array.of(2))).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
       expect(env.packs.removed).toEqual([]);
     });
@@ -666,14 +665,16 @@ describe('RoomService', () => {
       await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy(e => codeOf(e) === 'no_pack');
     });
 
-    it('передача из редактора проверяет токен повторно и не заменяет пакет после захвата', async () => {
+    it('загрузка проверяет токен повторно и не заменяет пакет после захвата', async () => {
       const { rooms, packs } = setup();
       const { code, hostToken } = rooms.createRoom();
       await rooms.replacePack(hostToken, Uint8Array.of(1));
-      await expect(rooms.replaceFromEditor(hostToken, async () => {
+      const importSiq = packs.importSiq;
+      packs.importSiq = async (bytes) => {
         rooms.takeOver(code);
-        return packs.importSiq(Uint8Array.of(2));
-      })).rejects.toSatisfy((e) => codeOf(e) === 'forbidden');
+        return importSiq(bytes);
+      };
+      await expect(rooms.replacePack(hostToken, Uint8Array.of(2))).rejects.toSatisfy((e) => codeOf(e) === 'forbidden');
       expect(rooms.hostView(code).pack?.id).toBe('p1');
       expect(packs.removed).toEqual(['p2']);
     });
@@ -685,7 +686,6 @@ describe('RoomService', () => {
       await rooms.replacePack(hostToken, Uint8Array.of(1));
       const importSiq = packs.importSiq;
       packs.importSiq = async (bytes) => {
-        await expect(rooms.replaceFromEditor(hostToken, () => importSiq(bytes))).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         await expect(rooms.replacePack(hostToken, bytes)).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         await expect(rooms.hostAction(code, { type: 'start' })).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
         return importSiq(bytes);

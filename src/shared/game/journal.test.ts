@@ -50,11 +50,6 @@ describe('введённое имя', () => {
     expect(state.players[1]).toMatchObject({ name: 'аня 2', enteredName: 'аня' });
   });
 
-  it('переименование обновляет оба имени', () => {
-    const state = run(lobbyWith(2), { type: 'renamePlayer', at: 0, playerId: 'p2', name: 'Игрок1' });
-    expect(state.players[1]).toMatchObject({ name: 'Игрок1 2', enteredName: 'Игрок1' });
-  });
-
   it('сохранённая комната без введённого имени читается, в итоги идёт имя на экране', () => {
     const saved = JSON.parse(JSON.stringify(finished())) as { players: Record<string, unknown>[] };
     for (const player of saved.players) delete player.enteredName;

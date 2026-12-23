@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { DraftRepository } from '../storage/DraftRepository.ts';
-import { createPackService } from './PackService.ts';
 import { createEditorService, EditorService } from './EditorService.ts';
 import { buildSiq } from '../../shared/siq/testing/buildSiq.ts';
 import { importSiq } from '../../shared/siq/index.ts';
@@ -57,12 +56,11 @@ it('подтверждает импорт, отменяет и выдаёт не
   expect(importSiq(await service.export(updated)).pack.name).toBe('Б');
 });
 
-it('прямая публикация с обложкой не зависит от экспорта и живёт после удаления черновика', async () => {
+it('экспорт отказывает кодом, если пакет нельзя записать в .siq', async () => {
   const doc = await service.create();
-  const file = await service.upload(doc.id, png);
   const draft = doc.draft;
   draft.name = 'Игра';
-  draft.logo = file.path;
+  draft.logo = (await service.upload(doc.id, png)).path;
   draft.rounds.push({ name: 'Р', id: 'r', kind: 'standard', themes: [{
     name: 'Т', id: 't', questions: [{
       id: 'q', price: 200, type: 'simple', answers: ['Да'], wrongAnswers: [], authors: [], sources: [],
@@ -71,13 +69,6 @@ it('прямая публикация с обложкой не зависит о
   }] });
   const saved = await service.save(doc, draft);
   await expect(service.export(saved)).rejects.toMatchObject({ code: 'export_failed' });
-  const packs = createPackService(join(root, 'packs'));
-  const { summary } = await packs.publishDraft(saved, await service.snapshot(saved));
-  await service.remove(saved);
-  expect(summary.fromEditor).toBe(true);
-  const loaded = await packs.get(summary.id);
-  expect(loaded?.pack.name).toBe('Игра');
-  expect(loaded?.media[file.path]).toBeTruthy();
 });
 
 it('переживает перезапуск после загрузки до автосохранения, не меняя ревизию', async () => {

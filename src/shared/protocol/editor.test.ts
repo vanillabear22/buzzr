@@ -18,7 +18,7 @@ describe('редактор', () => {
   });
 
   it('запрещает неверные ревизии и пути', () => {
-    for (const schema of [editor.remove, editor.export, editor.play]) {
+    for (const schema of [editor.remove, editor.export]) {
       expect(schema.parse(version)).toEqual(version);
       expect(schema.safeParse({ id, revision: 0 }).success).toBe(false);
       expect(schema.safeParse({ ...version, id: '../' }).success).toBe(false);

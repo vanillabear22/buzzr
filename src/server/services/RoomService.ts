@@ -339,12 +339,6 @@ export class RoomService implements HostPackUpload {
     return this.installPack(room, () => this.deps.packs.importSiq(bytes), token);
   }
 
-  async replaceFromEditor(token: string, load: () => ReturnType<PackLibrary['importSiq']>) {
-    const room = this.roomByHostToken(token);
-    if (!room) throw new AppError('forbidden');
-    return this.installPack(room, load, token);
-  }
-
   /** Время сервера для сверки часов клиента. */
   now(): number { return this.deps.now(); }
 

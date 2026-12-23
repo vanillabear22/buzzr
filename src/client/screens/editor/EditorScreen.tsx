@@ -8,9 +8,6 @@ import { Input } from '@/ui/input';
 import { Panel } from '@/ui/panel';
 import { cn } from '@/lib/utils';
 import { editorJson, editorMessage, requestEditor } from '@/lib/editor';
-import { bootstrapHost, createHostRoom } from '@/lib/session';
-import { call } from '@/lib/socket';
-import { tokens } from '@/lib/token-store';
 import { useDraft } from '@/features/editor/use-draft';
 import { Board, type Selection } from '@/features/editor/Board';
 import { Asset, Field, FileButton, Lines, Problem, type Attach } from '@/features/editor/Question';
@@ -84,9 +81,9 @@ function Workspace({ initial }: { initial: DraftDocument }) {
     });
   }
 
-  async function perform(action: 'export' | 'play' | 'copy' | 'retry') {
+  async function perform(action: 'export' | 'copy' | 'retry') {
     setError('');
-    if ((action === 'export' || action === 'play') && issues[0]) { focus(issues[0]); return; }
+    if (action === 'export' && issues[0]) { focus(issues[0]); return; }
     setBusy(true);
     try {
       if (action === 'copy') {
@@ -102,14 +99,6 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         link.download = draft.name.replace(/[\\/:*?"<>|]/g, '_') + '.siq';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-      }
-      if (action === 'play') {
-        const start = await bootstrapHost(call, tokens);
-        if (!start.session && !window.confirm(m.ed_new_room())) return;
-        const session = start.session ?? await createHostRoom(call, tokens);
-        if (!window.confirm(m.ed_room({ code: session.code }))) return;
-        await requestEditor('play', { id, revision }, session.hostToken);
-        await navigate('/host');
       }
     } catch (e) { setError(editorMessage(e)); }
     finally { setBusy(false); }
@@ -145,8 +134,7 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         : <span role="status" title={m.ed_ready()} className="flex text-primary">
           <BadgeCheck aria-hidden="true" className="size-5" /><span className="sr-only">{m.ed_ready()}</span>
         </span>}
-      <Button variant="ghost" size="bar" className="text-haze" disabled={blocked} onClick={() => void perform('export')}>{m.ed_download()}</Button>
-      <Button size="bar" disabled={blocked} onClick={() => void perform('play')}>{m.ed_play()}</Button>
+      <Button size="bar" disabled={blocked} onClick={() => void perform('export')}>{m.ed_download()}</Button>
     </TopBar>
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">

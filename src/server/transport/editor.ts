@@ -2,11 +2,8 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { editor, type EditorFailure } from '../../shared/protocol/editor.ts';
-import { AppError, HOST_TOKEN_HEADER } from '../../shared/protocol/index.ts';
 import { SiqImportError } from '../../shared/siq/index.ts';
 import { EditorError, type EditorService } from '../services/EditorService.ts';
-import type { RoomService } from '../services/RoomService.ts';
-import type { PackService } from '../services/PackService.ts';
 import { isLoopback } from './loopback.ts';
 
 async function file(req: FastifyRequest) {
@@ -22,8 +19,7 @@ function local(req: FastifyRequest) {
     && origin === 'http://' + host && req.headers['x-buzzr-editor'] === '1';
 }
 
-export async function registerEditor(app: FastifyInstance, service: EditorService,
-  rooms: Pick<RoomService, 'replaceFromEditor'>, packs: Pick<PackService, 'publishDraft'>) {
+export async function registerEditor(app: FastifyInstance, service: EditorService) {
   const token = randomBytes(32).toString('hex');
   await app.register(async (scope) => {
     const route = scope.withTypeProvider<ZodTypeProvider>();
@@ -38,17 +34,14 @@ export async function registerEditor(app: FastifyInstance, service: EditorServic
       let error: EditorFailure;
       if (err instanceof EditorError) error = { code: err.code, issues: err.issues };
       else if (err instanceof SiqImportError) error = { code: err.code };
-      else if (err instanceof AppError) {
-        const { code } = err;
-        error = { code: code === 'forbidden' || code === 'not_in_lobby' || code === 'pack_importing' ? code : 'internal' };
-      } else if (status === 413) error = { code: 'too_large' };
+      else if (status === 413) error = { code: 'too_large' };
       else if (status && status >= 400 && status < 500) error = { code: 'invalid_file' };
       else {
         req.log.error({ err }, 'editor request failed');
         error = { code: 'internal' };
       }
       const code = error.code;
-      const conflict = ['revision_conflict', 'pack_conflict', 'not_in_lobby', 'pack_importing'].includes(code);
+      const conflict = code === 'revision_conflict' || code === 'pack_conflict';
       const http = code === 'internal' ? 500 : code === 'forbidden' ? 403 : code === 'not_found' ? 404
         : code === 'too_large' ? 413 : conflict ? 409 : 422;
       reply.code(http).send(editor.failure.parse({ error }));
@@ -78,11 +71,6 @@ export async function registerEditor(app: FastifyInstance, service: EditorServic
     route.post('/api/editor/export', { schema: { body: editor.export } }, async (req, reply) => {
       const bytes = await service.export(req.body);
       return reply.type('application/octet-stream').send(Buffer.from(bytes));
-    });
-    route.post('/api/editor/play', { schema: { body: editor.play } }, async (req) => {
-      const host = req.headers[HOST_TOKEN_HEADER];
-      if (typeof host !== 'string') throw new EditorError('forbidden');
-      return rooms.replaceFromEditor(host, async () => packs.publishDraft(req.body, await service.snapshot(req.body)));
     });
   });
 }

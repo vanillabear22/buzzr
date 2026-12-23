@@ -68,7 +68,7 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), bid: BidInput }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
   z.object({ type: z.literal('finalJudge'), playerId: Id, correct: z.boolean() }),
-  /** Настройки партии (только лобби). */
+  /** Настройки партии; меняются в любой фазе, идущие отсчёты пересчитываются. */
   z.object({ type: z.literal('updateSettings'), settings: GameSettings }),
   /** «Сыграть ещё»: из итогов в лобби. */
   z.object({ type: z.literal('playAgain') }),
@@ -156,7 +156,7 @@ export const clientEvents = {
   'host:history': { payload: Empty, ack: z.object({ games: z.array(GameSummary) }) },
   'host:deleteHistoryGame': { payload: z.object({ id: GameId }), ack: Empty },
   'host:clearHistory': { payload: Empty, ack: Empty },
-  /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
+  /** `address` должен быть из списка `host:addresses`, иначе `address_not_found`; сервер шлёт обновлённый `host:addresses`. */
   'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
   /** Действие ведущего в игре (только хост). */
   'host:action': { payload: HostIntent, ack: Empty },

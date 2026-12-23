@@ -1,6 +1,5 @@
 import { m } from '../i18n/index.ts';
 import { editor, type EditorFailure } from '../../shared/protocol/editor.ts';
-import { HOST_TOKEN_HEADER } from '../../shared/protocol/index.ts';
 import { uploadErrorMessage } from './upload.ts';
 
 export class EditorFailureError extends Error {
@@ -18,8 +17,6 @@ export function editorMessage(err: unknown) {
     case 'draft_invalid': return m.ed_invalid();
     case 'export_failed': return m.ed_bad_export();
     case 'forbidden': return m.ed_local();
-    case 'not_in_lobby': return m.error_not_in_lobby();
-    case 'pack_importing': return m.error_pack_importing();
     case 'pack_conflict': return m.ed_busy();
     default: return uploadErrorMessage(code);
   }
@@ -34,10 +31,9 @@ async function sessionToken() {
   return editor.session.parse(await session.json()).token;
 }
 
-export async function requestEditor(action: string, data: unknown = {}, host?: string): Promise<Response> {
+export async function requestEditor(action: string, data: unknown = {}): Promise<Response> {
   token ||= await sessionToken();
   const headers: Record<string, string> = { 'x-buzzr-editor': '1', 'x-editor-token': token };
-  if (host) headers[HOST_TOKEN_HEADER] = host;
   let body: FormData | string;
   if (data instanceof File) {
     body = new FormData();
@@ -48,7 +44,7 @@ export async function requestEditor(action: string, data: unknown = {}, host?: s
   }
   let res = await fetch(url + action, { method: 'POST', headers, body });
   // После перезапуска прежний токен отклоняется до вызова обработчика.
-  // Повторяем только запись черновика, не действия ведущего.
+  // Повторяем только запись черновика.
   if (res.status === 403 && action === 'save') {
     token = await sessionToken();
     res = await fetch(url + action, { method: 'POST', headers: { ...headers, 'x-editor-token': token }, body });
