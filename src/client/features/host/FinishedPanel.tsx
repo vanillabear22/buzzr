@@ -1,12 +1,19 @@
-import type { Player, PlayerStats } from '../../../shared/game/index.ts';
+import type { HostView, Player, PlayerStats } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
-import { formatScore } from '@/lib/format';
+import { formatRating, formatScore } from '@/lib/format';
 import { sortStandings } from '@/lib/ranking';
 import { cn } from '@/lib/utils';
 import { PlayerDot } from '@/ui/player-dot';
+import { StarRating } from '@/ui/star-rating';
 
-/** Итоги на пульте (Host-Game-End): места по счёту, верные и неверные ответы; первые места подсвечены. */
-export function FinishedPanel({ players, stats }: { players: readonly Player[]; stats: Record<string, PlayerStats> }) {
+/** Итоги на пульте (Host-Game-End): места по счёту, верные и неверные ответы; первые места подсвечены; оценка пакета. */
+export function FinishedPanel({ players, stats, rating, onRate, disabled }: {
+  players: readonly Player[];
+  stats: Record<string, PlayerStats>;
+  rating: HostView['rating'];
+  onRate: (stars: number) => void;
+  disabled: boolean;
+}) {
   return (
     <section aria-labelledby="host-results" className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage p-6">
       <h2 id="host-results" role="status" className="mb-2 font-title text-[22px] font-bold">{m.host_finished_title()}</h2>
@@ -31,6 +38,15 @@ export function FinishedPanel({ players, stats }: { players: readonly Player[]; 
           );
         })}
       </ol>
+      {rating && (
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <span className="text-[15px] font-semibold">{m.host_rating_label()}</span>
+          <StarRating label={m.host_rating_label()} value={rating.mine} onChange={onRate} disabled={disabled} className="text-primary" />
+          {rating.average !== null && (
+            <span className="text-[13px] text-haze">{m.host_rating_summary({ count: rating.count, average: formatRating(rating.average) })}</span>
+          )}
+        </div>
+      )}
     </section>
   );
 }

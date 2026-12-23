@@ -52,7 +52,15 @@ export function uniqueName(name: string, taken: readonly string[]): string {
 export function reduce(state: State, action: Action): ReduceResult {
   const result = apply(state, action);
   // таймер сервера не должен падать: неприменимое «время вышло» оставляет состояние как есть
-  return action.type === 'timeout' && !result.ok ? ok(state) : result;
+  if (!result.ok) return action.type === 'timeout' ? ok(state) : result;
+  return ok(markFinished(state, result.state, action));
+}
+
+/** Все пути в итоги проходят здесь: время конца и отметка досрочного конца («Завершить игру»). */
+function markFinished(before: State, after: State, action: Action): State {
+  if (after.phase.kind !== 'finished' || before.phase.kind === 'finished' || !after.game) return after;
+  const phase: Phase = action.type === 'finishGame' ? { kind: 'finished', early: true } : { kind: 'finished' };
+  return { ...after, phase, game: { ...after.game, finishedAt: action.at } };
 }
 
 function apply(state: State, action: Action): ReduceResult {
@@ -83,7 +91,7 @@ function apply(state: State, action: Action): ReduceResult {
       if (state.players.length >= MAX_PLAYERS) return fail('room_full');
       if (isKnownId(state, action.playerId)) return fail('already_joined');
       const name = uniqueName(action.name, state.players.map((player) => player.name));
-      const player = { id: action.playerId, name, color: firstFreeColor(state), score: 0, connected: true };
+      const player = { id: action.playerId, name, enteredName: action.name, color: firstFreeColor(state), score: 0, connected: true };
       return ok({ ...state, players: [...state.players, player] });
     }
     case 'setConnected': {
@@ -106,7 +114,7 @@ function apply(state: State, action: Action): ReduceResult {
       const name = uniqueName(action.name, others);
       return ok({
         ...state,
-        players: state.players.map((player) => (player.id === action.playerId ? { ...player, name } : player)),
+        players: state.players.map((player) => (player.id === action.playerId ? { ...player, name, enteredName: action.name } : player)),
       });
     }
     case 'selectPack': {
@@ -200,6 +208,14 @@ function apply(state: State, action: Action): ReduceResult {
         game: null,
         players: state.players.map((player) => ({ ...player, score: 0 })),
       });
+    case 'rate': {
+      const { game, phase } = state;
+      if (!game || phase.kind !== 'finished' || phase.early) return fail('wrong_phase');
+      const voter = action.by;
+      if (voter === undefined) return ok({ ...state, game: { ...game, hostRating: action.stars } });
+      if (!state.players.some((player) => player.id === voter)) return fail('player_not_found');
+      return ok({ ...state, game: { ...game, ratings: { ...game.ratings, [voter]: action.stars } } });
+    }
   }
 }
 
@@ -239,6 +255,7 @@ function snapshotOf(state: State, game: Game): Snapshot {
     chooserId: game.chooserId,
     stats: game.stats,
     scores: Object.fromEntries(state.players.map((player) => [player.id, player.score])),
+    answers: game.answers.length,
   };
 }
 
@@ -280,6 +297,8 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
   const chooser = state.players[Math.min(count - 1, Math.floor(action.random * count))];
   const first = nextPlayableRound(action.pack, -1);
   const game: Game = {
+    id: action.gameId ?? '',
+    startedAt: action.at,
     pack: action.pack,
     media: action.media ?? {},
     roundIndex: Math.max(first, 0),
@@ -288,6 +307,9 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
     stats: zeroStats(state),
     history: [],
     roundStartedAt: null,
+    answers: [],
+    ratings: {},
+    hostRating: null,
   };
   return ok({
     ...state,
@@ -442,7 +464,11 @@ function judge(state: State, action: JudgeAction): ReduceResult {
     ...game.stats,
     [who]: action.correct ? { ...prev, correct: prev.correct + 1 } : { ...prev, wrong: prev.wrong + 1 },
   };
-  const base: Game = { ...pushHistory(state, game), stats };
+  const record = {
+    playerId: who, round: game.roundIndex, theme: game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '',
+    price, correct: action.correct, delta,
+  };
+  const base: Game = { ...pushHistory(state, game), stats, answers: [...game.answers, record] };
   const results = [...phase.results, { playerId: who, correct: action.correct, delta }];
   if (action.correct) {
     const step: Step = state.settings.revealAfterCorrect === 'host' ? { kind: 'awaitReveal', reason: 'correct' } : { kind: 'reveal' };
@@ -491,6 +517,7 @@ function undo(state: State, at: number): ReduceResult {
       played: snapshot.played,
       chooserId: snapshot.chooserId,
       stats: snapshot.stats,
+      answers: snapshot.answers === undefined ? game.answers : game.answers.slice(0, snapshot.answers),
       history: game.history.slice(0, -1),
     },
   });

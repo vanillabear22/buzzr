@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PLAYER_HEX } from '@/lib/player-colors';
+import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
 import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
@@ -10,6 +10,7 @@ import { Panel } from '@/ui/panel';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { PlayerDot } from '@/ui/player-dot';
 import { Section } from '@/ui/section';
+import { StarRating } from '@/ui/star-rating';
 import { StageText } from '@/ui/stage-text';
 
 const tokens = [['ink', 'bg-ink'], ['bar', 'bg-bar'], ['stage', 'bg-stage'], ['muted', 'bg-muted'], ['haze', 'bg-haze'], ['paper', 'bg-paper'], ['primary', 'bg-primary'], ['destructive', 'bg-destructive']] as const;
@@ -20,6 +21,7 @@ const field = 'h-9 rounded-lg bg-muted px-2 text-sm text-paper outline-none focu
 export function Component() {
   const [panel, setPanel] = useState(false);
   const [confirm, setConfirm] = useState<'default' | 'destructive' | null>(null);
+  const [stars, setStars] = useState<number | null>(null);
   return (
     <div className="flex min-h-dvh flex-col text-sm">
       <TopBar title="Витрина UI">
@@ -118,6 +120,15 @@ export function Component() {
               {PLAYER_HEX.map((_, color) => <PlayerAvatar key={color} name={`Игрок ${color + 1}`} color={color} />)}
               <PlayerAvatar name="Не в сети" color={0} off />
               {PLAYER_HEX.map((_, color) => <PlayerDot key={color} color={color} decorative />)}
+            </div>
+          </Section>
+
+          <Section title="Оценка StarRating (пульт и телефон)">
+            <div className="flex flex-wrap items-center gap-6">
+              <StarRating label="Оценка на пульте" value={stars} onChange={setStars} className="text-primary" />
+              <div className={`rounded-2xl p-4 text-ink ${playerBg(1)}`}>
+                <StarRating label="Оценка на телефоне" value={stars} onChange={setStars} starClassName="size-11" />
+              </div>
             </div>
           </Section>
         </div>

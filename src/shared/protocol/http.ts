@@ -20,12 +20,6 @@ export const PackSummary = z.object({
 });
 export type PackSummary = z.infer<typeof PackSummary>;
 
-export const HistoryId = z.string().regex(/^[a-f0-9]{64}$/);
-export const PackHistoryEntry = PackSummary.pick({ name: true, rounds: true, questions: true }).extend({
-  id: HistoryId,
-  lastPlayedAt: z.iso.datetime(),
-});
-export type PackHistoryEntry = z.infer<typeof PackHistoryEntry>;
 
 /** Сведения о текущем пакете в пульте ведущего. */
 export const PackInfo = z.object({

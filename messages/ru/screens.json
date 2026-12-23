@@ -120,5 +120,6 @@
   "play_info_stake": "Ваша ставка",
   "play_info_answer": "Ваш ответ",
   "play_info_correct": "Правильный",
-  "play_correct_later": "после последнего участника"
+  "play_correct_later": "после последнего участника",
+  "play_rating_label": "Оцените пакет"
 }

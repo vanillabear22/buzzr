@@ -8,7 +8,7 @@ import { listAddresses } from './services/network.ts';
 import { PackService } from './services/PackService.ts';
 import { cryptoRandom, realScheduler, RoomService } from './services/RoomService.ts';
 import { PackRepository } from './storage/PackRepository.ts';
-import { PackHistoryRepository } from './storage/PackHistoryRepository.ts';
+import { GameHistoryRepository } from './storage/GameHistoryRepository.ts';
 import { RoomRepository } from './storage/RoomRepository.ts';
 import { SocketBroadcaster } from './transport/broadcaster.ts';
 import { registerHttp } from './transport/http.ts';
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
     if (await reopenRunning(appUrl)) process.exit(0);
     prepareSeaFiles(sea);
   }
-  const packs = new PackService(new PackRepository(join(dataDir, 'packs')), new PackHistoryRepository(join(dataDir, 'history'), app.log));
+  const packs = new PackService(new PackRepository(join(dataDir, 'packs')));
   // комнаты прошлого запуска: без своего пакета не восстанавливаются; пакеты без комнат удаляются
   const roomStore = new RoomRepository(join(dataDir, 'rooms'), app.log);
   const restorable = [];
@@ -57,6 +57,7 @@ async function main(): Promise<void> {
     publicPort,
     logger: app.log,
     store: roomStore,
+    history: new GameHistoryRepository(join(dataDir, 'history', 'games'), app.log),
   });
   rooms.restore(restorable);
 

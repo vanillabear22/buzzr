@@ -4,12 +4,15 @@ import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
+import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { formatDelta, formatScore, roundOverline, roundTitle, sizeByLength } from '@/lib/format';
 import { placeOf, sortStandings } from '@/lib/ranking';
 import { playerBg, playerText } from '@/lib/player-colors';
+import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
+import { StarRating } from '@/ui/star-rating';
 import { awaitRevealText } from '@/features/question/await-reveal';
 import { HostGoneNote } from '@/features/lobby/HostGone';
 import { PhoneSpecial } from './PhoneSpecial.tsx';
@@ -61,8 +64,22 @@ export function PlayerGame({ view }: { view: PlayerView }) {
             meId={me.id}
           />
         )}
+        {finished && view.rating && <PhoneRating mine={view.rating.mine} />}
       </div>
     </main>
+  );
+}
+
+/** Оценка пакета в итогах законченной партии: видна только своя. */
+function PhoneRating({ mine }: { mine: number | null }) {
+  const { run, error } = useAsyncAction();
+  return (
+    <section className="flex flex-col items-center gap-2 py-2">
+      <h2 className="font-title text-lg font-bold">{m.play_rating_label()}</h2>
+      <StarRating label={m.play_rating_label()} value={mine} starClassName="size-11"
+        onChange={(stars) => void run(() => call('player:action', { type: 'rate', stars }))} />
+      {error && <p role="alert" className="font-semibold">{error}</p>}
+    </section>
   );
 }
 

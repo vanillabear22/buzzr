@@ -231,18 +231,18 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return { pack: await rooms.packInfo(requireHost()) };
     });
 
-    on('host:packHistory', async () => {
+    on('host:history', async () => {
       requireHost();
-      return { entries: await rooms.listPackHistory() };
+      return { games: await rooms.listHistory() };
     });
-    on('host:deleteHistoryPack', async ({ id }) => {
+    on('host:deleteHistoryGame', async ({ id }) => {
       requireHost();
-      await rooms.deleteHistoryPack(id);
+      await rooms.deleteHistoryGame(id);
       return {};
     });
-    on('host:clearPackHistory', async () => {
+    on('host:clearHistory', async () => {
       requireHost();
-      await rooms.clearPackHistory();
+      await rooms.clearHistory();
       return {};
     });
 

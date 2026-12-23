@@ -361,7 +361,7 @@ describe('finishGame', () => {
       { type: 'next', at: 1500 },
     );
     const finished = run(board, finish);
-    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(finished.phase).toEqual({ kind: 'finished', early: true });
     expect(finished.players).toEqual(board.players);
     expect(score(finished, 'p1')).toBe(100);
     expect(finished.game?.stats.p1).toEqual({ correct: 1, wrong: 0 });
@@ -375,7 +375,7 @@ describe('finishGame', () => {
     const question = opened();
     expect(nextDeadline(question)).not.toBeNull();
     const finished = run(question, finish);
-    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(finished.phase).toEqual({ kind: 'finished', early: true });
     expect(nextDeadline(finished)).toBeNull();
   });
 
@@ -389,7 +389,7 @@ describe('finishGame', () => {
     );
     expect(final.phase).toMatchObject({ kind: 'final', stakes: { p1: 200 } });
     const finished = run(final, finish);
-    expect(finished.phase).toEqual({ kind: 'finished' });
+    expect(finished.phase).toEqual({ kind: 'finished', early: true });
     expect(score(finished, 'p1')).toBe(300);
     expect(nextDeadline(finished)).toBeNull();
   });

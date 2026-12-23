@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, MAX_PLAYERS, type HostView, type PlayerView, type RoomCode, type ScreenView } from '../../shared/game/index.ts';
+import { DEFAULT_SETTINGS, MAX_PLAYERS, type GameRecord, type HostView, type PlayerView, type RoomCode, type ScreenView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { samplePack } from '../../shared/game/testing.ts';
@@ -40,12 +40,6 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
   const report = { sourceVersion: 5 as const, stats: { rounds: 1, themes: 1, questions: 1, media: 0 }, warnings: [] };
   return {
     removed,
-    history: {
-      list: () => Promise.resolve([]),
-      remove: () => Promise.resolve(),
-      clear: () => Promise.resolve(),
-    },
-    recordPlayed: () => Promise.resolve(),
     info: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), report, authors: [], sources: [], tags: [], rounds: [] } : null),
     get: (id) => Promise.resolve(ids.includes(id) ? { summary: summary(id), pack: samplePack(), media: {} } : null),
     remove: (id) => {
@@ -97,8 +91,21 @@ class FakeClock implements Scheduler {
   }
 }
 
+/** История в памяти: `saved` — все вызовы записи по порядку. */
+function fakeHistory() {
+  const saved: GameRecord[] = [];
+  return {
+    saved,
+    save: vi.fn((record: GameRecord) => { saved.push(record); return Promise.resolve(); }),
+    list: () => Promise.resolve([]),
+    remove: vi.fn(() => Promise.resolve()),
+    clear: () => Promise.resolve(),
+  };
+}
+
 function setup() {
   const clock = new FakeClock();
+  const history = fakeHistory();
   const broadcaster = new FakeBroadcaster();
   const packs = fakePacks(['p1', 'p2']);
   let n = 0;
@@ -118,8 +125,9 @@ function setup() {
       ],
       publicPort: 3000,
       logger,
+      history,
     });
-  return { rooms: build(), build, broadcaster, packs, logger, clock };
+  return { rooms: build(), build, broadcaster, packs, logger, clock, history };
 }
 
 function codeOf(error: unknown): string | undefined {
@@ -266,14 +274,10 @@ describe('RoomService', () => {
     expect(packs.removed).toEqual(['p1']);
   });
 
-  it('удаление из истории передаёт только id записи', async () => {
-    const { rooms, packs } = setup();
-    const { hostToken } = rooms.createRoom();
-    await rooms.replacePack(hostToken, Uint8Array.of(1));
-    const remove = vi.fn(() => Promise.resolve());
-    packs.history.remove = remove;
-    await rooms.deleteHistoryPack('b'.repeat(64));
-    expect(remove).toHaveBeenCalledWith('b'.repeat(64));
+  it('удаление из истории передаёт только id партии', async () => {
+    const { rooms, history } = setup();
+    await rooms.deleteHistoryGame('g1');
+    expect(history.remove).toHaveBeenCalledWith('g1');
   });
 
   it('screenPackPreview: null без пакета, иначе краткие сведения со статистикой отчёта', async () => {
@@ -386,11 +390,49 @@ describe('RoomService', () => {
       expect(ok.rooms.hostView(ok.code).phase.kind).toBe('roundIntro');
     });
 
-    it('ошибка записи истории только в лог: старт успешен', async () => {
-      const env = setup();
-      env.packs.recordPlayed = () => Promise.reject(new Error('disk full'));
+    /** Пропуск раундов: финал без участников с плюсом и пустой раунд пропускаются, после последнего — итоги. */
+    async function finishedGame(env = setup()) {
       const game = await inGame(env);
-      expect(game.rooms.hostView(game.code).phase.kind).toBe('roundIntro');
+      await game.rooms.hostAction(game.code, { type: 'skipRound' });
+      await game.rooms.hostAction(game.code, { type: 'skipRound' });
+      return game;
+    }
+
+    it('при старте история не пишется, законченная партия пишется один раз', async () => {
+      const env = await inGame();
+      expect(env.history.save).not.toHaveBeenCalled();
+      const game = await finishedGame(env);
+      expect(game.rooms.hostView(game.code).phase).toMatchObject({ kind: 'finished' });
+      expect(env.history.saved).toHaveLength(1);
+      expect(env.history.saved[0]).toMatchObject({ packId: 'p1', players: [{ name: 'Игрок1' }, { name: 'Игрок2' }], ratings: [] });
+      await game.rooms.hostAction(game.code, { type: 'next' }).catch(() => {});
+      expect(env.history.saved).toHaveLength(1);
+    });
+
+    it('досрочный конец в историю не пишется', async () => {
+      const game = await inGame();
+      await game.rooms.hostAction(game.code, { type: 'finishGame' });
+      expect(game.history.save).not.toHaveBeenCalled();
+    });
+
+    it('оценки и правка счёта в итогах перезаписывают итоги, тот же голос — нет', async () => {
+      const game = await finishedGame();
+      const { rooms, code, ids, history } = game;
+      await rooms.hostAction(code, { type: 'rate', stars: 4 });
+      rooms.playerAction(code, ids[0] as string, { type: 'rate', stars: 5 });
+      rooms.playerAction(code, ids[0] as string, { type: 'rate', stars: 5 });
+      await rooms.hostAction(code, { type: 'adjustScore', playerId: ids[1] as string, score: 700 });
+      expect(history.saved.map((record) => record.ratings)).toEqual([[], [4], [4, 5], [4, 5]]);
+      expect(history.saved.at(-1)?.players[1]?.score).toBe(700);
+      expect(new Set(history.saved.map((record) => record.id)).size).toBe(1);
+    });
+
+    it('ошибка записи истории только в лог: итоги на месте', async () => {
+      const env = setup();
+      env.history.save.mockImplementation(() => Promise.reject(new Error('disk full')));
+      const game = await finishedGame(env);
+      await Promise.resolve();
+      expect(game.rooms.hostView(game.code).phase).toMatchObject({ kind: 'finished' });
       expect(env.logger.error).toHaveBeenCalled();
     });
 

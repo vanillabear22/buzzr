@@ -7,7 +7,9 @@ import {
   formatDelta,
   formatLag,
   formatRelative,
+  formatRating,
   formatScore,
+  groupByDay,
   sizeByLength,
   normalizeCode,
   packStatsLine,
@@ -175,5 +177,27 @@ describe('sizeByLength', () => {
     expect(sizeByLength('a'.repeat(10), [10, 50], sizes)).toBe('big');
     expect(sizeByLength('a'.repeat(11), [10, 50], sizes)).toBe('mid');
     expect(sizeByLength('a'.repeat(51), [10, 50], sizes)).toBe('small');
+  });
+});
+
+describe('groupByDay / formatRating', () => {
+  // местное время: граница суток не зависит от часового пояса машины
+  const at = (month: number, day: number, hour: number, year = 2026) => ({ startedAt: new Date(year, month, day, hour).toISOString() });
+  const now = new Date(2026, 11, 23, 10).getTime();
+
+  it('«Сегодня», «Вчера», дата; год — только если не текущий; новые первыми', () => {
+    const groups = groupByDay([at(11, 22, 23), at(11, 23, 0), at(11, 23, 9), at(10, 5, 12), at(11, 31, 12, 2025)], now);
+    expect(groups.map((group) => group.label)).toEqual([m.packs_history_today(), m.packs_history_yesterday(), '5 ноября', '31 декабря 2025 г.']);
+    expect(groups[0]?.items).toEqual([at(11, 23, 9), at(11, 23, 0)]);
+    expect(groups[1]?.items).toEqual([at(11, 22, 23)]);
+  });
+
+  it('вчера через границу месяца и года', () => {
+    expect(groupByDay([at(11, 31, 20, 2025)], new Date(2026, 0, 1, 8).getTime())[0]?.label).toBe(m.packs_history_yesterday());
+  });
+
+  it('средняя оценка: одна цифра после запятой', () => {
+    expect(formatRating(4.333)).toBe('4,3');
+    expect(formatRating(4)).toBe('4');
   });
 });

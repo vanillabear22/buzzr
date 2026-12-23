@@ -66,6 +66,9 @@ export function packStatsParts({ rounds, themes, questions }: PackStats): string
   return parts;
 }
 
+/** Средняя оценка: «4,3», целая — «4». */
+export const formatRating = (average: number): string => average.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
+
 /** «2 раунда · 12 тем · 60 вопросов». */
 export const packStatsLine = (stats: PackStats): string => packStatsParts(stats).join(' · ');
 
@@ -92,6 +95,31 @@ export function formatRelative(iso: string, now: number): string {
     value /= size;
   }
   return '';
+}
+
+const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+
+/**
+ * Партии по дням местного времени, новые первыми: «Сегодня», «Вчера», дальше дата (год — только если не текущий).
+ */
+export function groupByDay<T extends { startedAt: string }>(items: readonly T[], now: number): { label: string; items: T[] }[] {
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const groups: { key: string; label: string; items: T[] }[] = [];
+  for (const item of [...items].sort((a, b) => b.startedAt.localeCompare(a.startedAt))) {
+    const date = new Date(item.startedAt);
+    const key = dayKey(date);
+    let group = groups.at(-1);
+    if (group?.key !== key) {
+      const label = key === dayKey(today) ? m.packs_history_today()
+        : key === dayKey(yesterday) ? m.packs_history_yesterday()
+          : date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) });
+      group = { key, label, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups.map(({ label, items }) => ({ label, items }));
 }
 
 /**

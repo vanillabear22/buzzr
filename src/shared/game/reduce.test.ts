@@ -25,7 +25,7 @@ function full(): State {
 describe('playerJoin', () => {
   it('добавляет игрока с первым цветом, нулевым счётом и connected', () => {
     const state = join(lobby(), 'p1', 'Аня');
-    expect(state.players).toEqual([{ id: 'p1', name: 'Аня', color: 0, score: 0, connected: true }]);
+    expect(state.players).toEqual([{ id: 'p1', name: 'Аня', enteredName: 'Аня', color: 0, score: 0, connected: true }]);
   });
 
   it('не мутирует исходное состояние', () => {

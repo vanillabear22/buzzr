@@ -132,6 +132,14 @@ describe('joinAsPlayer', () => {
     const { call } = fakeCaller({ 'player:join': () => ({ playerId: 'p', token: 't' }) });
     await joinAsPlayer(call, store, 'ABCD', 'Аня');
     expect(store.getPlayer('ABCD')).toEqual({ playerId: 'p', token: 't' });
+    expect(store.getName()).toBe('Аня');
+  });
+
+  it('при отказе имя не запоминается', async () => {
+    const store = newStore();
+    const { call } = fakeCaller({ 'player:join': roomNotFound });
+    await expect(joinAsPlayer(call, store, 'ABCD', 'Аня')).rejects.toThrow();
+    expect(store.getName()).toBeNull();
   });
 });
 

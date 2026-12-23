@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
-import { GameSettings, MediaNames, PackRef, ParticipantId, PlayerName } from './state.ts';
+import { GameSettings, MediaNames, PackRef, ParticipantId, PlayerName, Stars } from './state.ts';
 
 /**
  * Действия над состоянием. `at` — время получения сервером (мс), reducer сам времени не измеряет.
@@ -30,7 +30,8 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('renamePlayer'), at, playerId: ParticipantId, name: PlayerName }),
   z.object({ type: z.literal('selectPack'), at, pack: PackRef }),
   /** Только лобби: `pack` — полный пакет, выбранный через `selectPack`. */
-  z.object({ type: z.literal('startGame'), at, pack: Pack, media: MediaNames.optional(), random }),
+  /** `gameId` — id партии в истории, выдаёт сервер. */
+  z.object({ type: z.literal('startGame'), at, pack: Pack, media: MediaNames.optional(), random, gameId: z.string().max(64).optional() }),
   /** Ведущий: заставка → табло; показ ответа → следующий вопрос/раунд. */
   /** `random` — выбор выбирающего среди игроков с наименьшим счётом, если переход начинает новый раунд. */
   z.object({ type: z.literal('next'), at, random: random.optional() }),
@@ -62,5 +63,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('updateSettings'), at, settings: GameSettings }),
   /** Только из `finished`: назад в лобби, счёт 0, пакет и игроки сохраняются. */
   z.object({ type: z.literal('resetToLobby'), at }),
+  /** Оценка пакета в итогах законченной партии; без `by` — ведущий. */
+  z.object({ type: z.literal('rate'), at, by, stars: Stars }),
 ]);
 export type Action = z.infer<typeof Action>;

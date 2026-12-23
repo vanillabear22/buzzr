@@ -30,11 +30,21 @@ describe('createTokenStore', () => {
     expect(store.getPlayer('WXYZ')).toEqual({ playerId: 'p2', token: 't2' });
   });
 
+  it('помнит последнее введённое имя', () => {
+    const store = createTokenStore(memoryStorage());
+    expect(store.getName()).toBeNull();
+    store.setName('Аня');
+    store.setName('Вера');
+    expect(store.getName()).toBe('Вера');
+  });
+
   it('испорченное значение читается как отсутствующее', () => {
     const storage = memoryStorage();
     storage.setItem('buzzr:host', '{не json');
     storage.setItem('buzzr:player:ABCD', JSON.stringify({ playerId: 1 }));
+    storage.setItem('buzzr:name', JSON.stringify(''));
     const store = createTokenStore(storage);
+    expect(store.getName()).toBeNull();
     expect(store.getHost()).toBeNull();
     expect(store.getPlayer('ABCD')).toBeNull();
   });
@@ -55,5 +65,7 @@ describe('createTokenStore', () => {
     expect(() => store.setHost({ code: 'ABCD', hostToken: 'h' })).not.toThrow();
     expect(store.getHost()).toBeNull();
     expect(() => store.clearPlayer('ABCD')).not.toThrow();
+    expect(() => store.setName('Аня')).not.toThrow();
+    expect(store.getName()).toBeNull();
   });
 });

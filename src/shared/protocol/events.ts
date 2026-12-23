@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { FINAL_ANSWER_MAX_LENGTH, GameSettings, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName } from '../game/index.ts';
+import { FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
-import { HistoryId, PackHistoryEntry, PackId, PackInfo } from './http.ts';
+import { PackId, PackInfo } from './http.ts';
 import { MediaCommand, MediaStatus } from './media.ts';
 
 /** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
@@ -72,10 +72,12 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('updateSettings'), settings: GameSettings }),
   /** «Сыграть ещё»: из итогов в лобби. */
   z.object({ type: z.literal('playAgain') }),
+  /** Оценка пакета в итогах законченной партии. */
+  z.object({ type: z.literal('rate'), stars: Stars }),
 ]);
 export type HostIntent = z.infer<typeof HostIntent>;
 
-/** Намерения игрока в спецвопросах и финале; `playerId` берётся из сокета, не из payload. */
+/** Намерения игрока в спецвопросах, финале и итогах; `playerId` берётся из сокета, не из payload. */
 export const PlayerIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('giveSecret'), targetId: Id }),
   z.object({ type: z.literal('choosePrice'), price: Amount }),
@@ -83,6 +85,7 @@ export const PlayerIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
   z.object({ type: z.literal('finalStake'), amount: Amount }),
   z.object({ type: z.literal('finalAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),
+  z.object({ type: z.literal('rate'), stars: Stars }),
 ]);
 export type PlayerIntent = z.infer<typeof PlayerIntent>;
 
@@ -149,9 +152,10 @@ export const clientEvents = {
   'host:resolveClaim': { payload: z.object({ claimId: Id, accept: z.boolean() }), ack: Empty },
   'host:removePlayer': { payload: z.object({ playerId: Id }), ack: Empty },
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
-  'host:packHistory': { payload: Empty, ack: z.object({ entries: z.array(PackHistoryEntry) }) },
-  'host:deleteHistoryPack': { payload: z.object({ id: HistoryId }), ack: Empty },
-  'host:clearPackHistory': { payload: Empty, ack: Empty },
+  /** Законченные партии, новые первыми; без лога ответов. */
+  'host:history': { payload: Empty, ack: z.object({ games: z.array(GameSummary) }) },
+  'host:deleteHistoryGame': { payload: z.object({ id: GameId }), ack: Empty },
+  'host:clearHistory': { payload: Empty, ack: Empty },
   /** `address` должен быть из списка `host:addresses`, иначе `not_found`; сервер шлёт обновлённый `host:addresses`. */
   'host:setAddress': { payload: z.object({ address: z.string().min(1).max(64) }), ack: Empty },
   /** Действие ведущего в игре (только хост). */

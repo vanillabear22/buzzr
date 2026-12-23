@@ -98,7 +98,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
             <ScreenMediaPanel media={screenMedia} clips={clips} />
             {phase.kind === 'finished' && (
               <>
-                <FinishedPanel players={view.players} stats={phase.stats} />
+                <FinishedPanel players={view.players} stats={phase.stats} rating={view.rating} onRate={(stars) => void run({ type: 'rate', stars })} disabled={busy} />
                 <span className="flex-1" />
               </>
             )}

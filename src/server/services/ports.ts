@@ -1,6 +1,6 @@
 import type { Pack } from '../../shared/pack/index.ts';
-import type { HostAddresses, MediaCommand, MediaStatus, PackHistoryEntry, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
-import type { HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
+import type { HostAddresses, MediaCommand, MediaStatus, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
+import type { GameRecord, GameSummary, HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
 import type { ImportReport } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 
@@ -30,13 +30,15 @@ export interface Broadcaster {
   sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void;
 }
 
+/** История законченных партий (packs, «История партий»). */
+export interface GameHistory {
+  save(record: GameRecord): Promise<void>;
+  list(): Promise<GameSummary[]>;
+  remove(id: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export interface PackLibrary {
-  history: {
-    list(): Promise<PackHistoryEntry[]>;
-    remove(id: string): Promise<void>;
-    clear(): Promise<void>;
-  };
-  recordPlayed(summary: PackSummary, at: number): Promise<void>;
   info(id: string): Promise<PackInfo | null>;
   /** `media` — путь медиа → имя файла на диске, из него строятся адреса. */
   get(id: string): Promise<{ summary: PackSummary; pack: Pack; media: Record<string, string> } | null>;

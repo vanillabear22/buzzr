@@ -24,6 +24,8 @@ const PlayerColor = z.int().min(0).max(PLAYER_COLOR_COUNT - 1);
 export const Player = z.object({
   id: ParticipantId,
   name: PlayerName,
+  /** Набранное имя без суффикса уникальности « 2» — чтобы узнавать игрока в разных играх; нет — как `name`. */
+  enteredName: PlayerName.optional(),
   color: PlayerColor,
   score: z.number(),
   connected: z.boolean(),
@@ -181,7 +183,8 @@ export const Phase = z.discriminatedUnion('kind', [
     step: Step,
   }),
   FinalPhase,
-  z.object({ kind: z.literal('finished') }),
+  /** `early` — ведущий завершил игру досрочно: такая партия не идёт в историю и не оценивается. */
+  z.object({ kind: z.literal('finished'), early: z.literal(true).optional() }),
 ]);
 export type Phase = z.infer<typeof Phase>;
 
@@ -196,14 +199,38 @@ export const Snapshot = z.object({
   chooserId: ParticipantId.nullable(),
   stats: z.record(ParticipantId, PlayerStats),
   scores: z.record(ParticipantId, z.number()),
+  /** Длина лога ответов: откат обрезает лог до неё. Нет — лог не трогается (снимок старой версии). */
+  answers: z.int().nonnegative().optional(),
 });
 export type Snapshot = z.infer<typeof Snapshot>;
 
-/** Состояние партии; `null` в лобби. */
+/** Оценка пакета в итогах. */
+export const Stars = z.int().min(1).max(5);
+
+/** Вердикт по ответу в логе партии; тема и номинал скопированы из пакета, чтобы лог читался без него. */
+export const AnswerRecord = z.object({
+  playerId: ParticipantId,
+  round: z.int().nonnegative(),
+  theme: z.string(),
+  price: z.int(),
+  correct: z.boolean(),
+  delta: z.number(),
+  final: z.literal(true).optional(),
+  /** Введённый текст ответа финала. */
+  text: z.string().optional(),
+});
+export type AnswerRecord = z.infer<typeof AnswerRecord>;
+
 /** Путь медиа в пакете → случайное имя файла на диске (packs, «Имена на диске»): из него строится адрес. */
 export const MediaNames = z.record(z.string(), z.string());
 
+/** Состояние партии; `null` в лобби. */
 export const Game = z.object({
+  /** Id партии в истории; выдаёт сервер. Пусто — комната старой версии, в историю не пишется. */
+  id: z.string().max(64).default(''),
+  startedAt: z.number().default(0),
+  /** Когда игра пришла в итоги. */
+  finishedAt: z.number().optional(),
   pack: Pack,
   media: MediaNames.default({}),
   roundIndex: z.int().nonnegative(),
@@ -215,6 +242,11 @@ export const Game = z.object({
   history: z.array(Snapshot).max(UNDO_HISTORY_DEPTH),
   /** Когда раунд вышел на табло (для ограничения времени раунда); `null` — раунд ещё не начат. */
   roundStartedAt: z.number().nullable().default(null),
+  /** Лог вердиктов по порядку; отменённые убираются. */
+  answers: z.array(AnswerRecord).default([]),
+  /** Оценки игроков и ведущего в итогах. */
+  ratings: z.record(ParticipantId, Stars).default({}),
+  hostRating: Stars.nullable().default(null),
 });
 export type Game = z.infer<typeof Game>;
 

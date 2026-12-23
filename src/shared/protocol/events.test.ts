@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '../game/index.ts';
+import { DEFAULT_SETTINGS, GameRecord } from '../game/index.ts';
 import { ackSchema, clientEvents, HostIntent, RoomCodeInput, serverEvents } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
 import { ImportReport } from '../siq/report.ts';
@@ -117,6 +117,26 @@ describe('http', () => {
     expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: 1.5 }).success).toBe(false);
     expect(payload.safeParse({ type: 'adjustScore', playerId: 'p1', score: -300 }).success).toBe(true);
     expect(payload.safeParse({ type: 'nope' }).success).toBe(false);
+  });
+
+  it('оценка 1–5 у ведущего и игрока, история партий без лога ответов', () => {
+    for (const event of ['host:action', 'player:action'] as const) {
+      const payload = clientEvents[event].payload;
+      expect(payload.safeParse({ type: 'rate', stars: 5 }).success).toBe(true);
+      for (const stars of [0, 6, 2.5]) expect(payload.safeParse({ type: 'rate', stars }).success).toBe(false);
+    }
+    const record = {
+      formatVersion: 1, id: 'g_1', packId: 'pk', packName: 'Пакет', rounds: 2, questions: 10,
+      startedAt: '2026-12-23T18:00:00.000Z', finishedAt: '2026-12-23T19:30:00.000Z',
+      players: [{ id: 'p1', name: 'Аня 2', enteredName: 'Аня', color: 1, score: 300, correct: 3, wrong: 1 }],
+      answers: [{ playerId: 'p1', round: 1, theme: 'Ф', price: 0, correct: true, delta: 40, final: true, text: 'Ответ' }],
+      ratings: [4, 5],
+    };
+    expect(GameRecord.parse(record)).toEqual(record);
+    const summary: Partial<typeof record> = { ...record };
+    delete summary.answers;
+    expect(clientEvents['host:history'].ack.parse({ games: [record] })).toEqual({ games: [summary] });
+    expect(clientEvents['host:deleteHistoryGame'].payload.safeParse({ id: '../x' }).success).toBe(false);
   });
 
   it('HostIntent updateSettings: полные настройки в границах', () => {

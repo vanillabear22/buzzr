@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { PLAYER_NAME_MAX_LENGTH } from '../../../shared/game/index.ts';
 import { usePlayerSession } from '@/lib/hooks/use-player-session';
 import { useGameStore } from '@/lib/store';
+import { tokens } from '@/lib/token-store';
 import { Button } from '@/ui/button';
 import { PlayerDot } from '@/ui/player-dot';
 import { CodeForm } from '@/features/lobby/CodeForm';
@@ -18,7 +19,7 @@ export function PlayerRoom({ code }: { code: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const player = useGameStore((s) => (s.player?.code === code ? s.player : null));
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => tokens.getName() ?? '');
 
   const inRoom = state.status === 'player';
   useEffect(() => {

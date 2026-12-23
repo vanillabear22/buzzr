@@ -289,5 +289,7 @@
   "host_final_revealed_count": "Раскрыт {done} из {total}",
   "host_final_following": "Следующий — {name}",
   "host_final_all_revealed": "Все ответы показаны",
-  "host_final_results_hint": "Дальше — итоги игры на всех экранах"
+  "host_final_results_hint": "Дальше — итоги игры на всех экранах",
+  "host_rating_label": "Оцените пакет",
+  "host_rating_summary": "оценок: {count} · средняя {average}"
 }

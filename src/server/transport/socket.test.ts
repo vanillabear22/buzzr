@@ -35,12 +35,6 @@ const packs: PackLibrary = {
     ),
   remove: () => Promise.resolve(false),
   importSiq: () => Promise.resolve({ summary: packSummary, report }),
-  history: {
-    list: () => Promise.resolve([]),
-    remove: () => Promise.resolve(),
-    clear: () => Promise.resolve(),
-  },
-  recordPlayed: () => Promise.resolve(),
 };
 
 beforeEach(async () => {
@@ -149,6 +143,9 @@ describe('socket transport', () => {
     for (const playerId of ids) await hostAction({ type: 'finalJudge', playerId, correct: true });
     for (let i = 0; i <= ids.length; i++) await hostAction({ type: 'next' });
     expect(rooms.screenView(code as string).players.map(p => p.score)).toEqual([125, 125]);
+    expect(await call(first, 'player:action', { type: 'rate', stars: 5 })).toMatchObject({ ok: true });
+    await hostAction({ type: 'rate', stars: 3 });
+    expect(rooms.hostView(code as string).rating).toEqual({ mine: 3, count: 2, average: 4 });
     await hostAction({ type: 'playAgain' });
     expect(rooms.hostView(code as string).phase.kind).toBe('lobby');
   });
@@ -315,10 +312,15 @@ describe('socket transport', () => {
       ['host:packInfo', {}],
       ['screen:packPreview', {}],
       ['host:removePlayer', { playerId: 'x' }],
+      ['host:history', {}],
+      ['host:deleteHistoryGame', { id: 'g1' }],
+      ['host:clearHistory', {}],
     ] as const) {
       expect(await call(phone, event, payload)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
     }
     expect(await call(host, 'host:packInfo', {})).toEqual({ ok: true, data: { pack: null } });
+    expect(await call(host, 'host:history', {})).toEqual({ ok: true, data: { games: [] } });
+    expect(await call(host, 'host:deleteHistoryGame', { id: '../x' })).toMatchObject({ ok: false, error: { code: 'invalid_payload' } });
     await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
     expect(await call(host, 'host:packInfo', {})).toMatchObject({ ok: true, data: { pack: { summary: packSummary } } });
   });

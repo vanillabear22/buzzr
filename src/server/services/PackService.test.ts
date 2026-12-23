@@ -42,7 +42,7 @@ describe('PackService', () => {
 
   it('id — sha256 файла; тот же файл второй раз не разбирается', async () => {
     const parse = vi.fn(importInWorker);
-    const counted = new PackService(new PackRepository(join(dir, 'packs')), undefined, parse);
+    const counted = new PackService(new PackRepository(join(dir, 'packs')), parse);
     const bytes = siq();
     const first = await counted.importSiq(bytes);
     expect(first.summary.id).toBe(createHash('sha256').update(bytes).digest('hex'));
@@ -98,15 +98,6 @@ describe('PackService', () => {
     expect(await readdir(unrelated)).toEqual(['original.siq']);
   });
 
-  it('история: битая запись пропускается, остальные видны', async () => {
-    const { summary } = await service.importSiq(siq());
-    await service.recordPlayed(summary, 0);
-    const history = join(dir, 'history');
-    await writeFile(join(history, 'a'.repeat(64) + '.json'), '{не json');
-    await writeFile(join(history, 'a'.repeat(64) + '.siq'), '');
-    expect((await service.history.list()).map((entry) => entry.name)).toEqual(['Тест']);
-  });
-
   it('resolveMedia: по случайному имени; исходный путь, неизвестное имя и невалидный id — null', async () => {
     const { summary } = await service.importSiq(siq());
     const media = (await service.get(summary.id))?.media ?? {};
@@ -126,47 +117,8 @@ describe('PackService', () => {
     await restarted.init(new Set([summary.id]));
     expect((await restarted.get(summary.id))?.pack.name).toBe('Тест');
     expect(await restarted.get(dropped.summary.id)).toBeNull();
-    expect(await restarted.history.list()).toEqual([]);
     expect(await readdir(dir)).not.toContain('history');
-    await restarted.recordPlayed(summary, 0);
     await restarted.remove(summary.id);
     expect(await restarted.get(summary.id)).toBeNull();
-    expect(await readdir(join(dir, 'history'))).toEqual([summary.id + '.json']);
-    expect(await restarted.history.list()).toEqual([{
-      id: summary.id, name: 'Тест', rounds: 1, questions: 1, lastPlayedAt: new Date(0).toISOString(),
-    }]);
-  });
-
-  it('история хранит последние 20 сводок', async () => {
-    const ids: string[] = [];
-    // без потоков: 22 импорта в worker не укладываются в таймаут теста
-    service = new PackService(new PackRepository(join(dir, 'packs')), undefined, (bytes) => Promise.resolve(importSiq(bytes)));
-    for (let i = 0; i < 22; i += 1) {
-      const { summary } = await service.importSiq(siq(`П${i}`));
-      await service.recordPlayed(summary, i * 1000);
-      ids.push(summary.id);
-    }
-    const entries = await service.history.list();
-    expect(entries).toHaveLength(20);
-    expect(entries.at(-1)?.name).toBe('П2');
-    const files = await readdir(join(dir, 'history'));
-    expect(files).toHaveLength(20);
-    expect(files).not.toContain(`${ids[0]}.json`);
-    expect(files.some((f) => f.startsWith(ids[1]!))).toBe(false);
-  });
-
-  it('старые записи читаются без архива, очистка не удаляет файлы прежней версии', async () => {
-    const { summary } = await service.importSiq(siq());
-    const history = join(dir, 'history');
-    await mkdir(history, { recursive: true });
-    await writeFile(join(history, summary.id + '.json'), JSON.stringify({ ...summary, lastPlayedAt: summary.importedAt }));
-    expect(await service.history.list()).toHaveLength(1);
-    await writeFile(join(history, summary.id + '.siq'), siq());
-    await service.history.remove(summary.id);
-    expect(await service.history.list()).toEqual([]);
-    await service.recordPlayed(summary, 0);
-    await service.history.clear();
-    expect(await readdir(history)).toEqual([summary.id + '.siq']);
-    expect(await service.get(summary.id)).not.toBeNull();
   });
 });

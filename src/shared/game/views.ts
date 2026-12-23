@@ -15,7 +15,10 @@ import { AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, Player
 
 /** Публичные данные игрока (то, что видят все). */
 /** `score: null` — счёт скрыт от этой роли (`showPlayerScores = false`, answers-and-scoring У1). */
-export const PlayerPublic = Player.extend({ score: z.number().nullable() });
+/** Игрок во view: без введённого имени, оно нужно только истории. */
+const ViewPlayer = Player.omit({ enteredName: true });
+type ViewPlayer = z.infer<typeof ViewPlayer>;
+export const PlayerPublic = ViewPlayer.extend({ score: z.number().nullable() });
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
 const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake']);
@@ -289,7 +292,7 @@ const serverNow = z.number();
 export const HostView = z.object({
   serverNow,
   code: RoomCode,
-  players: z.array(Player),
+  players: z.array(ViewPlayer),
   pack: PackRef.nullable(),
   phase: HostPhaseView,
   mediaContext: z.string().nullable(),
@@ -301,6 +304,8 @@ export const HostView = z.object({
   hostConnected: z.boolean(),
   /** Запросы «Это я» на место отключённого игрока (connection, З5): соединения, а не игра — их держит сервер. */
   claims: z.array(z.object({ id: z.string(), playerId: ParticipantId })),
+  /** Оценка пакета в итогах законченной партии; `null` — оценивать нельзя. */
+  rating: z.object({ mine: z.int().nullable(), count: z.int().nonnegative(), average: z.number().nullable() }).nullable(),
 });
 export type HostView = z.infer<typeof HostView>;
 
@@ -321,13 +326,15 @@ export type ScreenView = z.infer<typeof ScreenView>;
 export const PlayerView = z.object({
   serverNow,
   code: RoomCode,
-  me: Player,
+  me: ViewPlayer,
   players: z.array(PlayerPublic),
   showPlayerScores: z.boolean(),
   pack: PackRef.nullable(),
   phase: PlayerPhaseView,
   /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
   hostConnected: z.boolean(),
+  /** Своя оценка пакета в итогах законченной партии; `null` — оценивать нельзя. Чужие голоса не видны. */
+  rating: z.object({ mine: z.int().nullable() }).nullable(),
 });
 export type PlayerView = z.infer<typeof PlayerView>;
 
@@ -337,7 +344,7 @@ export function mediaUrl(packId: string, name: string): string {
 }
 
 /** Поля копируются явно (не spread): лишнее, что попало бы в State, в представление не уйдёт. */
-function publicPlayer(player: Player): Player {
+function publicPlayer(player: Player): ViewPlayer {
   return { id: player.id, name: player.name, color: player.color, score: player.score, connected: player.connected };
 }
 
@@ -749,6 +756,24 @@ function hostRoundTimer(state: State): TimerView | null {
   return end === null ? null : timerView({ startedAt: game.roundStartedAt, durationMs: end - game.roundStartedAt }, state);
 }
 
+/** Игра в итогах законченной партии: можно оценивать. */
+function rateable(state: State): Game | null {
+  return state.phase.kind === 'finished' && !state.phase.early ? state.game : null;
+}
+
+function hostRating(state: State): HostView['rating'] {
+  const game = rateable(state);
+  if (!game) return null;
+  const votes = [...(game.hostRating === null ? [] : [game.hostRating]), ...Object.values(game.ratings)];
+  const average = votes.length ? votes.reduce((sum, vote) => sum + vote, 0) / votes.length : null;
+  return { mine: game.hostRating, count: votes.length, average };
+}
+
+function playerRating(state: State, playerId: string): PlayerView['rating'] {
+  const game = rateable(state);
+  return game ? { mine: game.ratings[playerId] ?? null } : null;
+}
+
 export function toHostView(state: State, now: number, claims: HostView['claims'] = []): HostView {
   return {
     serverNow: now,
@@ -762,6 +787,7 @@ export function toHostView(state: State, now: number, claims: HostView['claims']
     roundTimer: hostRoundTimer(state),
     hostConnected: state.pausedAt === null,
     claims: claims.map((claim) => ({ ...claim })),
+    rating: hostRating(state),
   };
 }
 
@@ -792,5 +818,6 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     pack: packRef(state.pack),
     phase: playerPhase(state, playerId),
     hostConnected: state.pausedAt === null,
+    rating: playerRating(state, playerId),
   };
 }

@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import { PlayerName } from '../../shared/game/index.ts';
 
 /** Хранилище токенов сессии. Токены выдаёт сервер, клиент только сохраняет их в localStorage. */
 const HOST_KEY = 'buzzr:host';
 const playerKey = (code: string) => `buzzr:player:${code}`;
+/** Последнее введённое имя игрока: подставляется в форму входа в любой комнате. */
+const NAME_KEY = 'buzzr:name';
 
 const HostSession = z.object({ code: z.string().min(1), hostToken: z.string().min(1) });
 export type HostSession = z.infer<typeof HostSession>;
@@ -20,6 +23,8 @@ export interface TokenStore {
   getPlayer(code: string): PlayerSession | null;
   setPlayer(code: string, session: PlayerSession): void;
   clearPlayer(code: string): void;
+  getName(): string | null;
+  setName(name: string): void;
 }
 
 function read<T>(storage: KeyValueStorage, key: string, schema: z.ZodType<T>): T | null {
@@ -58,5 +63,7 @@ export function createTokenStore(storage: KeyValueStorage): TokenStore {
     getPlayer: (code) => read(storage, playerKey(code), PlayerSession),
     setPlayer: (code, session) => write(storage, playerKey(code), session),
     clearPlayer: (code) => remove(storage, playerKey(code)),
+    getName: () => read(storage, NAME_KEY, PlayerName),
+    setName: (name) => write(storage, NAME_KEY, name),
   };
 }

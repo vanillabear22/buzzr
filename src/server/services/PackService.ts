@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 import { getAsset, isSea } from 'node:sea';
 import { Worker } from 'node:worker_threads';
 import { mediaUrl } from '../../shared/game/index.ts';
@@ -8,7 +7,6 @@ import { Pack } from '../../shared/pack/index.ts';
 import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
 import { SiqImportError, type SiqImportErrorCode, type SiqImportResult } from '../../shared/siq/index.ts';
 import { PackRepository, type MediaNames } from '../storage/PackRepository.ts';
-import { PackHistoryRepository } from '../storage/PackHistoryRepository.ts';
 import type { PackLibrary } from './ports.ts';
 
 type WorkerReply = { ok: true; result: SiqImportResult } | { ok: false; code: SiqImportErrorCode };
@@ -51,23 +49,10 @@ export function exportInWorker(job: ExportJob): Promise<Uint8Array> {
 
 /** Распакованные пакеты живут, пока ими пользуются комнаты. */
 export class PackService implements PackLibrary {
-  private readonly archiving = new Map<string, Promise<void>>();
-
   constructor(
     private readonly repo: PackRepository,
-    readonly history = new PackHistoryRepository(join(repo.root, '..', 'history')),
     private readonly parse: (bytes: Uint8Array) => Promise<SiqImportResult> = importInWorker,
   ) {}
-
-  async recordPlayed(summary: PackSummary, at: number): Promise<void> {
-    const writing = this.history.record(summary, at);
-    this.archiving.set(summary.id, writing);
-    try {
-      await writing;
-    } finally {
-      if (this.archiving.get(summary.id) === writing) this.archiving.delete(summary.id);
-    }
-  }
 
   /**
    * Подготавливает хранилище при старте: удаляет недописанные загрузки и пакеты, на которые не ссылается
@@ -127,7 +112,6 @@ export class PackService implements PackLibrary {
 
   async remove(id: string): Promise<boolean> {
     if (!PackId.safeParse(id).success) return false;
-    await this.archiving.get(id)?.catch(() => {});
     if ((await this.repo.readSummary(id))?.id !== id) return false;
     return this.repo.remove(id);
   }

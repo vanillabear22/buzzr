@@ -96,6 +96,10 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   const players = state.players.map(p => p.id === id ? { ...p, score: p.score + (correct ? stake : -stake) } : p);
   const stats = game.stats[id] ?? { correct: 0, wrong: 0 };
   const key = correct ? 'correct' : 'wrong';
-  return { ok: true, state: { ...state, players, game: { ...game, stats: { ...game.stats, [id]: { ...stats, [key]: stats[key] + 1 } } },
+  const theme = phase.themeIndex === null ? undefined : game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex];
+  const record = { playerId: id, round: game.roundIndex, theme: theme?.name ?? '', price: theme?.questions[0]?.price ?? 0,
+    correct: correct === true, delta: correct ? stake : -stake, final: true as const, text: phase.answers[id] ?? '' };
+  return { ok: true, state: { ...state, players, game: { ...game, answers: [...game.answers, record],
+    stats: { ...game.stats, [id]: { ...stats, [key]: stats[key] + 1 } } },
     phase: { ...phase, step: { kind: 'reveal' }, revealed: phase.revealed + 1 } } };
 }

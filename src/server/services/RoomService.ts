@@ -3,6 +3,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   createLobby,
+  gameResult,
   nextDeadline,
   reduce,
   screenMediaTarget,
@@ -19,7 +20,7 @@ import {
 import { AppError, type RoomSummary, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
-import type { Broadcaster, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
+import type { Broadcaster, GameHistory, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player';
 
@@ -68,6 +69,8 @@ export interface RoomServiceDeps {
   logger: RoomLogger;
   /** Куда сохранять комнаты; без него комнаты живут только в памяти. */
   store?: RoomStore;
+  /** История законченных партий; без неё партии не сохраняются. */
+  history?: GameHistory;
 }
 
 interface Room {
@@ -93,6 +96,8 @@ interface Room {
   lastActiveAt: number;
   /** Ключ общего экрана: короткий, чтобы набрать на ТВ. */
   screenKey: string;
+  /** Последние отправленные в историю итоги (JSON): одинаковые итоги второй раз не пишутся. */
+  savedResult: string | null;
   /** Открытые сокеты общих экранов. */
   screenSockets: number;
   /** Отсчёт до удаления комнаты без подключений. */
@@ -160,6 +165,7 @@ export class RoomService implements HostPackUpload {
       screenKey: '',
       screenSockets: 0,
       idleTimer: null,
+      savedResult: null,
     };
   }
 
@@ -342,9 +348,9 @@ export class RoomService implements HostPackUpload {
   /** Время сервера для сверки часов клиента. */
   now(): number { return this.deps.now(); }
 
-  listPackHistory() { return this.deps.packs.history.list(); }
-  deleteHistoryPack(id: string) { return this.deps.packs.history.remove(id); }
-  clearPackHistory() { return this.deps.packs.history.clear(); }
+  listHistory() { return this.deps.history?.list() ?? Promise.resolve([]); }
+  async deleteHistoryGame(id: string) { await this.deps.history?.remove(id); }
+  async clearHistory() { await this.deps.history?.clear(); }
 
   private async installPack(room: Room, load: () => ReturnType<PackLibrary['importSiq']>, token: string): Promise<UploadPackResponse> {
     if (room.state.phase.kind !== 'lobby') throw new AppError('not_in_lobby');
@@ -383,10 +389,9 @@ export class RoomService implements HostPackUpload {
         if (room.importingPack || room.state.pack?.id !== ref.id) {
           throw new AppError('pack_changed');
         }
-        this.dispatch(room, { type: 'startGame', at: this.deps.now(), pack: found.pack, media: found.media, random: this.deps.random.fraction() });
-        // игра уже идёт: ошибка истории ведущему не мешает
-        await this.deps.packs.recordPlayed(found.summary, at).catch((error: unknown) => {
-          this.deps.logger.error({ err: error }, 'pack history write failed');
+        this.dispatch(room, {
+          type: 'startGame', at: this.deps.now(), pack: found.pack, media: found.media,
+          random: this.deps.random.fraction(), gameId: this.deps.random.token(),
         });
         return;
       }
@@ -598,6 +603,20 @@ export class RoomService implements HostPackUpload {
     if (room.state.pack) await this.removeUnusedPack(room.state.pack.id);
   }
 
+  /** Итоги законченной партии в историю, когда они изменились (конец игры, правка счёта, оценка). */
+  private saveResult(room: Room): void {
+    const { history } = this.deps;
+    const record = history ? gameResult(room.state) : null;
+    if (!history || !record) return;
+    const json = JSON.stringify(record);
+    if (json === room.savedResult) return;
+    room.savedResult = json;
+    // игра не ждёт диска: ошибка истории только в лог (И4)
+    history.save(record).catch((error: unknown) => {
+      this.deps.logger.error({ err: error }, 'game history write failed');
+    });
+  }
+
   private persist(room: Room): void {
     this.deps.store?.save({
       state: room.state,
@@ -650,6 +669,7 @@ export class RoomService implements HostPackUpload {
     const { state } = room;
     room.lastActiveAt = this.deps.now();
     this.persist(room);
+    this.saveResult(room);
     const { broadcaster } = this.deps;
     const now = this.deps.now();
     broadcaster.sendToHost(state.code, toHostView(state, now, room.claims));

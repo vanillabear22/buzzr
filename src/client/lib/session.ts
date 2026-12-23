@@ -72,6 +72,7 @@ export async function startPlayer(call: Caller, store: TokenStore, code: string)
 export async function joinAsPlayer(call: Caller, store: TokenStore, code: string, name: string): Promise<PlayerSession> {
   const session = await call('player:join', { code, name });
   store.setPlayer(code, session);
+  store.setName(name);
   return session;
 }
 
