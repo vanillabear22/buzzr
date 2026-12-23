@@ -86,9 +86,12 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
   }
   html {
     color-scheme: dark;
+    /* Тонкий скролл в тон интерфейсу; наследуется всеми прокручиваемыми блоками. */
+    scrollbar-color: color-mix(in oklab, var(--color-haze) 35%, transparent) transparent;
   }
   body {
     @apply bg-background text-foreground;
