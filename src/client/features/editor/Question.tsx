@@ -53,7 +53,7 @@ export function FileButton({ attach, apply, cover = false, title }: {
   return <label className="relative inline-flex h-[34px] cursor-pointer items-center rounded-lg bg-muted px-3 text-[13px] font-semibold hover:bg-accent focus-within:ring-2 focus-within:ring-primary">
     {title}
     <input type="file" className="absolute inset-0 w-full cursor-pointer opacity-0"
-      accept={cover ? 'image/png,image/jpeg' : 'image/png,image/jpeg,audio/mpeg,video/mp4'}
+      accept={cover ? 'image/png,image/jpeg,image/webp,image/gif,image/avif' : 'image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp4,video/mp4'}
       onChange={(e) => {
         const file = e.target.files?.[0];
         if (file) attach(file, apply);

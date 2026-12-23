@@ -97,22 +97,30 @@ it('переживает перезапуск после загрузки до �
 it('при импорте сохраняет хвосты JPEG и PNG и различает неподдерживаемое и отсутствующее медиа', async () => {
   const jpg = Buffer.from('ffd8ffe000074a46494600ffd900010203', 'hex');
   const image = Buffer.concat([png, Buffer.from('tail')]);
-  const items = ['a.jpg', 'b.png', 'c.gif', 'd.jpg'].map((name) =>
-    `<item type="image" isRef="True">${name}</item>`).join('');
+  const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([26, 0, 0, 0]), Buffer.from('WEBPVP8 '), Buffer.alloc(18)]);
+  const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1');
+  const avif = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypavif\0\0\0\0mif1'), Buffer.from([0, 0, 0, 8]), Buffer.from('mdat')]);
+  const m4a = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypM4A \0\0\0\0isom'), Buffer.from([0, 0, 0, 8]),
+    Buffer.from('moov'), Buffer.from([0, 0, 0, 8]), Buffer.from('mdat')]);
+  const items = ['a.jpg', 'b.png', 'c.bmp', 'd.jpg', 'e.webp', 'f.gif', 'g.avif'].map((name) =>
+    `<item type="image" isRef="True">${name}</item>`).join('') + '<item type="audio" isRef="True">h.m4a</item>';
   const bytes = buildSiq({
     contentXml: `<package version="5" name="А"><rounds><round name="Р"><themes>
       <theme name="Т"><questions><question price="1"><params><param name="question" type="content">${items}</param></params>
       <right><answer>О</answer></right></question></questions></theme></themes></round></rounds></package>`,
-    files: { 'Images/a.jpg': jpg, 'Images/b.png': image, 'Images/c.gif': 'GIF89a' },
+    files: { 'Images/a.jpg': jpg, 'Images/b.png': image, 'Images/c.bmp': 'BM\0\0\0\0', 'Images/e.webp': webp,
+      'Images/f.gif': gif, 'Images/g.avif': avif, 'Audio/h.m4a': m4a },
   });
   const preview = await service.preview(bytes);
   expect(preview.report.warnings).toEqual(expect.arrayContaining([
-    expect.objectContaining({ code: 'unsupported_media', params: expect.objectContaining({ file: 'c.gif' }) }),
+    expect.objectContaining({ code: 'unsupported_media', params: expect.objectContaining({ file: 'c.bmp' }) }),
     expect.objectContaining({ code: 'missing_media', params: expect.objectContaining({ file: 'd.jpg' }) }),
   ]));
+  expect(preview.report.warnings.filter((w) => w.code === 'unsupported_media')).toHaveLength(1);
   const doc = (await service.confirm(preview.importId, true))!;
   const files = (await service.snapshot(doc)).media;
-  expect(files.map((item) => item.data)).toEqual(expect.arrayContaining([jpg, image]));
-  expect(files).toHaveLength(2);
+  expect(files.map((item) => item.data)).toEqual(expect.arrayContaining([jpg, image, webp, gif, avif, m4a]));
+  expect(files.map((item) => item.path.slice(item.path.lastIndexOf('.'))).sort())
+    .toEqual(['.avif', '.gif', '.jpg', '.m4a', '.png', '.webp']);
   await expect(service.upload(doc.id, png.subarray(0, -5))).rejects.toMatchObject({ code: 'unsupported_media' });
 });

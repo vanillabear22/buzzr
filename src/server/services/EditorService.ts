@@ -29,8 +29,19 @@ function detect(data: Uint8Array) {
   if (b.length > 10 && b.readUInt16BE() === 0xffd8 && b[2] === 255 && b.includes(JPEG_END, 3)) {
     return ['Images', 'jpg', 'image/jpeg'] as const;
   }
-  if (b.length > 16 && b.toString('ascii', 4, 8) === 'ftyp' && b.readUInt32BE() <= b.length
-    && b.includes('moov') && b.includes('mdat')) return ['Video', 'mp4', 'video/mp4'] as const;
+  if (b.length > 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'
+    && b.readUInt32LE(4) + 8 <= b.length) return ['Images', 'webp', 'image/webp'] as const;
+  if (b.length > 13 && /^GIF8[79]a$/.test(b.toString('ascii', 0, 6)) && b.includes(0x3b, 13)) {
+    return ['Images', 'gif', 'image/gif'] as const;
+  }
+  if (b.length > 16 && b.toString('ascii', 4, 8) === 'ftyp' && b.readUInt32BE() <= b.length && b.includes('mdat')) {
+    // Тип ISO BMFF определяет мажорный бренд: SIGame-пакеты кладут так AVIF и M4A рядом с MP4.
+    const brand = b.toString('ascii', 8, 12);
+    if (brand === 'avif' || brand === 'avis') return ['Images', 'avif', 'image/avif'] as const;
+    if (b.includes('moov')) {
+      return brand === 'M4A ' ? ['Audio', 'm4a', 'audio/mp4'] as const : ['Video', 'mp4', 'video/mp4'] as const;
+    }
+  }
   let offset = 0;
   if (b.length >= 10 && b.toString('ascii', 0, 3) === 'ID3') {
     offset = 10 + b[6]! * 2097152 + b[7]! * 16384 + b[8]! * 128 + b[9]!;
