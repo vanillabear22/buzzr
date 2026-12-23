@@ -34,7 +34,7 @@ export function PlayerRoom({ code }: { code: string }) {
   if (state.status === 'claiming') return <Connecting label={m.play_claim_waiting()} />;
   if (state.status === 'closed') {
     return (
-      <PhoneShell right="home">
+      <PhoneShell>
         <main className="flex flex-1 flex-col">
           <CodeForm
             variant="phone"
@@ -53,7 +53,7 @@ export function PlayerRoom({ code }: { code: string }) {
   }
   if (state.status === 'full') {
     return (
-      <PhoneShell right={{ code }}>
+      <PhoneShell code={code}>
         <main className="flex flex-1 flex-col justify-center gap-3.5">
           <span className="grid size-16 place-items-center rounded-full bg-muted">
             <Users aria-hidden="true" className="size-8" strokeWidth={1.8} />
@@ -82,7 +82,7 @@ export function PlayerRoom({ code }: { code: string }) {
   };
 
   return (
-    <PhoneShell right={{ code }}>
+    <PhoneShell code={code}>
       <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
         <div className="flex flex-1 flex-col justify-center gap-4">
           <label htmlFor="player-name" className="font-title text-[26px] font-bold">{m.play_name_label()}</label>

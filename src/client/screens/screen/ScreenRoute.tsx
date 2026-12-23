@@ -1,6 +1,6 @@
 import { m } from '@/i18n';
 import { VolumeX } from 'lucide-react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { HostGoneOverlay } from '@/features/lobby/HostGone';
@@ -9,7 +9,7 @@ import { useGameSounds } from '@/features/sound/use-game-sounds';
 import { useScreenSession } from '@/lib/hooks/use-screen-session';
 import { normalizeCode } from '@/lib/format';
 import { useGameStore } from '@/lib/store';
-import { Logo } from '@/ui/logo';
+import { HomeLogo } from '@/ui/logo';
 import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
@@ -19,13 +19,7 @@ function ScreenGate({ error, initialCode }: { error?: 'closed' | 'forbidden'; in
   return (
     <div className="relative flex min-h-dvh flex-col gap-8 overflow-hidden px-16 py-12">
       <div aria-hidden="true" className="bg-glow absolute -top-[300px] left-[360px] h-[900px] w-[1200px]" />
-      <Link
-        to="/"
-        aria-label={m.screen_home_aria()}
-        className="relative self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
-      >
-        <Logo className="text-[28px]" />
-      </Link>
+      <HomeLogo className="relative self-start" logoClassName="text-[28px]" />
       <main className="relative flex flex-1 flex-col items-center justify-center gap-10">
         <h1 className="sr-only">{m.screen_title()}</h1>
         <CodeForm

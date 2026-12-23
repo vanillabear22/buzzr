@@ -13,7 +13,7 @@ import { names } from './names.ts';
 export function Field({ title, value, set, field }: {
   title: string; value: string; set: (s: string) => void; field?: string;
 }) {
-  return <label className="grid gap-1 text-sm text-haze">{title}
+  return <label className="grid gap-1.5 text-[13px] text-haze">{title}
     <Input className="text-paper" data-field={field} value={value} onChange={(e) => set(e.target.value)} />
   </label>;
 }
@@ -21,8 +21,8 @@ export function Field({ title, value, set, field }: {
 export function Lines({ title, value, set, field }: {
   title: string; value: string[]; set: (v: string[]) => void; field?: string;
 }) {
-  return <label className="grid gap-1 text-sm text-haze">{title}
-    <textarea rows={2} className="rounded-lg bg-ink p-3 text-paper" data-field={field}
+  return <label className="grid gap-1.5 text-[13px] text-haze">{title}
+    <textarea rows={2} className="rounded-lg bg-ink p-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary" data-field={field}
       value={value.join('\n')} onChange={(e) => set(e.target.value ? e.target.value.split('\n') : [])} />
   </label>;
 }
@@ -50,7 +50,7 @@ export type Attach = (file: File, apply: (path: string) => void) => void;
 export function FileButton({ attach, apply, cover = false, title }: {
   attach: Attach; apply: (path: string) => void; cover?: boolean; title: string;
 }) {
-  return <label className="relative cursor-pointer rounded-md bg-muted px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-primary">
+  return <label className="relative inline-flex h-[34px] cursor-pointer items-center rounded-lg bg-muted px-3 text-[13px] font-semibold hover:bg-accent focus-within:ring-2 focus-within:ring-primary">
     {title}
     <input type="file" className="absolute inset-0 w-full cursor-pointer opacity-0"
       accept={cover ? 'image/png,image/jpeg' : 'image/png,image/jpeg,audio/mpeg,video/mp4'}
@@ -72,22 +72,22 @@ function Blocks({ id, items, apply, attach, title, field }: {
   id: string; items: ContentItem[]; apply: (fn: (list: ContentItem[]) => void) => void;
   attach: Attach; title: string; field: string;
 }) {
-  return <section tabIndex={-1} data-field={field} className="space-y-3 rounded-xl bg-ink p-3">
-    <h3 className="font-semibold">{title}</h3>
+  return <section tabIndex={-1} data-field={field} className="space-y-3 rounded-lg bg-bar p-3">
+    <h3 className="text-[13px] font-semibold text-haze">{title}</h3>
     {items.map((item, i) => <div key={i} className="grid gap-2">
-      {item.kind === 'text' ? <textarea aria-label={title} className="rounded-lg bg-stage p-3 text-base" rows={3}
+      {item.kind === 'text' ? <textarea aria-label={title} className="rounded-lg bg-ink p-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-primary" rows={3}
         value={item.text} onChange={(e) => apply((list) => { list[i] = { ...item, text: e.target.value }; })} />
         : <Asset id={id} key={item.src} item={item} />}
       <div className="flex flex-wrap gap-2">
-        {[-1, 1].map((delta) => <Button key={delta} variant="secondary" size="sm"
+        {[-1, 1].map((delta) => <Button key={delta} variant="secondary" size="icon-sm"
           disabled={!items[i + delta]} aria-label={delta < 0 ? m.ed_up() : m.ed_down()}
           onClick={() => apply((list) => { list.splice(i + delta, 0, ...list.splice(i, 1)); })}>{delta < 0 ? '↑' : '↓'}</Button>)}
         {item.kind !== 'text' && <FileButton title={m.ed_replace()} attach={attach} apply={(p) => apply((list) => { list[i] = block(p); })} />}
-        <Button size="sm" variant="ghost" onClick={() => apply((list) => list.splice(i, 1))}>{m.packs_delete()}</Button>
+        <Button size="bar" variant="ghost" className="text-haze" onClick={() => apply((list) => list.splice(i, 1))}>{m.packs_delete()}</Button>
       </div>
     </div>)}
     <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => apply((list) => list.push({ kind: 'text', placement: 'screen', text: '' }))}>{m.ed_text()}</Button>
+      <Button variant="secondary" size="bar" onClick={() => apply((list) => list.push({ kind: 'text', placement: 'screen', text: '' }))}>{m.ed_text()}</Button>
       <FileButton title={m.ed_media()} attach={attach} apply={(p) => apply((list) => list.push(block(p)))} />
     </div>
   </section>;
@@ -98,16 +98,16 @@ export function Question({ id, q, set, final, attach }: { id: string; q: Cell; s
   const [answer, reveal] = useState(false);
   return <div className="grid gap-4">
     <div className="flex flex-wrap items-end gap-3">
-      {!final && <label className="w-24 text-sm text-haze">{m.ed_price()}
+      {!final && <label className="grid w-24 gap-1.5 text-[13px] text-haze">{m.ed_price()}
         <Input type="number" min={0} data-field="price" className="text-paper" value={q.price ?? ''}
           onChange={(e) => set((x) => { x.price = e.target.value === '' ? null : Number(e.target.value); })} /></label>}
-      <label className="grid grow gap-1 text-sm text-haze">{m.ed_type()}
-        <select data-field="type" className="h-9 rounded-md bg-muted px-2 text-paper" value={q.type}
+      <label className="grid grow gap-1.5 text-[13px] text-haze">{m.ed_type()}
+        <select data-field="type" className="h-9 rounded-lg bg-muted px-2 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary" value={q.type}
           onChange={(e) => set((x) => { x.type = QuestionType.parse(e.target.value); })}>
           {QuestionType.options.map((type) => <option key={type} disabled={final && type !== 'simple'} value={type}>{names[type]}</option>)}
         </select>
       </label>
-      <Button variant="secondary" onClick={() => { reveal(false); show(true); }}>{m.ed_preview()}</Button>
+      <Button variant="secondary" size="bar" onClick={() => { reveal(false); show(true); }}>{m.ed_preview()}</Button>
     </div>
     {q.type.startsWith('secret') && <>
       <Field title={m.ed_real_theme()} value={q.theme ?? ''} set={(v) => set((x) => { x.theme = v; })} />

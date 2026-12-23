@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { m } from '@/i18n';
+import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
+import { Section } from '@/ui/section';
+import { cn } from '@/lib/utils';
 import { editorJson, editorMessage, requestEditor } from '@/lib/editor';
 import { bootstrapHost, createHostRoom } from '@/lib/session';
 import { call } from '@/lib/socket';
@@ -23,8 +26,20 @@ export function EditorScreen() {
       .catch((e) => { if (active) setError(editorMessage(e)); });
     return () => { active = false; };
   }, [id]);
-  if (!doc || doc.id !== id) return <main className="p-8"><Link to="/editor">← {m.ed_library()}</Link><p>{error || '…'}</p></main>;
+  if (!doc || doc.id !== id) return <div className="flex h-dvh min-h-[560px] flex-col text-sm">
+    <EditorBar />
+    <main className={cn('px-6 py-5', error ? 'text-destructive' : 'text-haze')}><p role={error ? 'alert' : 'status'}>{error || '…'}</p></main>
+  </div>;
   return <Workspace key={doc.id} initial={doc} />;
+}
+
+/** Шапка редактора: логотип, «Черновики», дальше контекст и действия черновика. */
+function EditorBar({ children }: { children?: React.ReactNode }) {
+  return <TopBar title={m.ed_editor()}>
+    <BarDivider />
+    <Button asChild variant="ghost" size="bar" className="-mx-1.5 text-haze"><Link to="/editor">{m.ed_library()}</Link></Button>
+    {children}
+  </TopBar>;
 }
 
 const issueText = {
@@ -101,52 +116,63 @@ function Workspace({ initial }: { initial: DraftDocument }) {
     finally { setBusy(false); }
   }
 
-  return <main className="mx-auto max-w-[1600px] space-y-5 px-5 py-6 lg:px-9">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link to="/editor" className="font-semibold text-primary">← {m.ed_library()}</Link>
-      <span role="status" className="mr-auto text-sm text-haze">{work.error || (work.dirty || work.uploading ? m.ed_saving() : m.ed_saved())}</span>
+  const blocked = busy || work.uploading || !!work.error;
+  return <div className="flex h-dvh min-h-[560px] flex-col text-sm">
+    <EditorBar>
+      <span aria-hidden="true" className="text-haze">›</span>
+      <span className="min-w-0 truncate text-[13px] font-medium">{draft.name || m.ed_untitled()}</span>
+      <span role="status" className={cn(barPill, 'max-w-[40%] truncate', work.error && 'text-destructive')}>
+        {work.error || (work.dirty || work.uploading ? m.ed_saving() : m.ed_saved())}
+      </span>
+      <span className="flex-1" />
       {work.conflict ? <>
-        <Button onClick={() => void perform('copy')} disabled={busy}>{m.ed_copy()}</Button>
-        <Button variant="secondary" onClick={() => location.reload()}>{m.ed_reload()}</Button>
-      </> : work.error && <Button onClick={() => void perform('retry')}>{m.ed_retry()}</Button>}
-      <Button variant="ghost" onClick={() => check(!checked)}>{m.ed_check()} · {issues.length}</Button>
-      <Button variant="secondary" disabled={busy || work.uploading || !!work.error} onClick={() => void perform('export')}>{m.ed_download()}</Button>
-      <Button disabled={busy || work.uploading || !!work.error} onClick={() => void perform('play')}>{m.ed_play()}</Button>
-    </div>
-    {error && <p role="alert" className="rounded-lg bg-muted p-3">{error}</p>}
-    {checked && <section className="grid max-h-56 gap-2 overflow-auto rounded-xl bg-muted p-4">
-      {!issues.length && <p>{m.ed_ready()}</p>}
-      {issues.map((issue, i) => {
-        const path = issue.path;
-        const r = draft.rounds[Number(path[1])];
-        const t = r?.themes[Number(path[3])];
-        const field = String(path.findLast((x) => typeof x === 'string'));
-        const label = [r && (r.name || m.ed_round()), t && (t.name || m.ed_theme()),
-          typeof path[5] === 'number' && '#' + (path[5] + 1), fields[field], issueText[issue.code]].filter(Boolean).join(' · ');
-        return <button className="text-left hover:underline" key={i} onClick={() => focus(issue)}>{label}</button>;
-      })}
-    </section>}
-    <fieldset disabled={busy || work.uploading} className="min-w-0 space-y-5">
-      <div className="flex items-center gap-3">
-        <Input aria-label={m.ed_name()} className="h-14 border-0 font-title text-xl md:text-2xl" data-field="name"
-          placeholder={m.ed_title()} value={draft.name} onChange={(e) => change((d) => { d.name = e.target.value; })} />
-        <Button variant="secondary" aria-expanded={details} onClick={() => setDetails(!details)}>{m.ed_info()}</Button>
-      </div>
-      {details && <div className="grid items-start gap-4 rounded-xl bg-stage p-5 md:grid-cols-2">
-        <Field title={m.ed_description()} value={draft.comment ?? ''} set={(v) => change((d) => { d.comment = v; })} />
-        <Field title={m.ed_tags()} value={draft.tags.join(',')} set={(v) => change((d) => { d.tags = v ? v.split(',') : []; })} />
-        <Lines title={m.ed_authors()} value={draft.authors} set={(v) => change((d) => { d.authors = v; })} />
-        <Lines title={m.ed_sources()} value={draft.sources} set={(v) => change((d) => { d.sources = v; })} />
-        <div className="space-y-4 py-2" data-field="logo" tabIndex={-1}>
-          <FileButton title={m.ed_cover()} attach={attach} cover apply={(path) => change((d) => { d.logo = path; })} />
-          {draft.logo && <>
-            <Asset key={draft.logo} id={initial.id} item={{ kind: 'image', src: draft.logo, placement: 'screen', waitForFinish: true }} />
-            <Button variant="secondary" onClick={() => change((d) => { delete d.logo; })}>{m.packs_delete()}</Button>
-          </>}
-        </div>
-      </div>}
-      <Board id={initial.id} draft={draft} change={change} attach={attach} selection={selection} select={select}
-        invalid={new Set(issues.map((i) => i.nodeId ?? ''))} />
-    </fieldset>
-  </main>;
+        <Button size="bar" onClick={() => void perform('copy')} disabled={busy}>{m.ed_copy()}</Button>
+        <Button size="bar" variant="secondary" onClick={() => location.reload()}>{m.ed_reload()}</Button>
+      </> : work.error && <Button size="bar" onClick={() => void perform('retry')}>{m.ed_retry()}</Button>}
+    </EditorBar>
+    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+      {checked && <Section title={m.ed_check()} className="max-h-64 shrink-0 overflow-auto">
+        {!issues.length && <p>{m.ed_ready()}</p>}
+        {issues.map((issue, i) => {
+          const path = issue.path;
+          const r = draft.rounds[Number(path[1])];
+          const t = r?.themes[Number(path[3])];
+          const field = String(path.findLast((x) => typeof x === 'string'));
+          const label = [r && (r.name || m.ed_round()), t && (t.name || m.ed_theme()),
+            typeof path[5] === 'number' && '#' + (path[5] + 1), fields[field], issueText[issue.code]].filter(Boolean).join(' · ');
+          return <button className="rounded-lg bg-bar px-3 py-2 text-left hover:text-primary" key={i} onClick={() => focus(issue)}>{label}</button>;
+        })}
+      </Section>}
+      <fieldset disabled={busy || work.uploading} className="flex min-w-0 flex-col gap-4">
+        <Section title={m.ed_pack()} aside={
+          <Button variant="ghost" size="bar" className="text-haze" aria-expanded={details} onClick={() => setDetails(!details)}>{m.ed_info()}</Button>
+        }>
+          <Input aria-label={m.ed_name()} className="h-11 font-title text-lg md:text-lg" data-field="name"
+            placeholder={m.ed_title()} value={draft.name} onChange={(e) => change((d) => { d.name = e.target.value; })} />
+          {details && <div className="mt-2 grid items-start gap-4 md:grid-cols-2">
+            <Field title={m.ed_description()} value={draft.comment ?? ''} set={(v) => change((d) => { d.comment = v; })} />
+            <Field title={m.ed_tags()} value={draft.tags.join(',')} set={(v) => change((d) => { d.tags = v ? v.split(',') : []; })} />
+            <Lines title={m.ed_authors()} value={draft.authors} set={(v) => change((d) => { d.authors = v; })} />
+            <Lines title={m.ed_sources()} value={draft.sources} set={(v) => change((d) => { d.sources = v; })} />
+            <div className="flex flex-wrap items-start gap-3 py-2" data-field="logo" tabIndex={-1}>
+              <FileButton title={m.ed_cover()} attach={attach} cover apply={(path) => change((d) => { d.logo = path; })} />
+              {draft.logo && <>
+                <Button variant="ghost" size="bar" className="text-haze" onClick={() => change((d) => { delete d.logo; })}>{m.packs_delete()}</Button>
+                <div className="basis-full"><Asset key={draft.logo} id={initial.id} item={{ kind: 'image', src: draft.logo, placement: 'screen', waitForFinish: true }} /></div>
+              </>}
+            </div>
+          </div>}
+        </Section>
+        <Board id={initial.id} draft={draft} change={change} attach={attach} selection={selection} select={select}
+          invalid={new Set(issues.map((i) => i.nodeId ?? ''))} />
+      </fieldset>
+    </main>
+    <BottomBar>
+      <Button variant="secondary" size="bar" aria-expanded={checked} onClick={() => check(!checked)}>{m.ed_check()} · {issues.length}</Button>
+      <Button variant="secondary" size="bar" disabled={blocked} onClick={() => void perform('export')}>{m.ed_download()}</Button>
+      <span className="flex-1" />
+      {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
+      <Button size="main" disabled={blocked} onClick={() => void perform('play')}>{m.ed_play()}</Button>
+    </BottomBar>
+  </div>;
 }

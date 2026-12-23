@@ -3,6 +3,7 @@ import type { RoomSummary } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
 import { formatRelative } from '@/lib/format';
 import { Button } from '@/ui/button';
+import { Section } from '@/ui/section';
 
 function phaseLabel(phase: string): string {
   if (phase === 'lobby') return m.host_rooms_phase_lobby();
@@ -14,12 +15,11 @@ function phaseLabel(phase: string): string {
 export function ChooseRoom({ rooms, onChoose }: { rooms: readonly RoomSummary[]; onChoose: (code: string | null) => void }) {
   const [now] = useState(() => Date.now());
   return (
-    <section aria-labelledby="choose-room-heading" className="flex max-w-2xl flex-col gap-3">
-      <h1 id="choose-room-heading" className="font-title text-xl font-bold">{m.host_rooms_title()}</h1>
+    <Section title={m.host_rooms_title()} className="w-full max-w-2xl">
       <p className="text-haze">{m.host_rooms_hint()}</p>
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-2">
         {rooms.map((room) => (
-          <li key={room.code} className="flex items-center gap-3 rounded-lg bg-stage px-4 py-2.5">
+          <li key={room.code} className="flex items-center gap-3 rounded-lg bg-bar py-1 pr-1 pl-3">
             <span className="font-mono text-base font-semibold">{room.code}</span>
             <span className="min-w-0 flex-1 truncate">
               {[room.packName ?? m.host_rooms_no_pack(), phaseLabel(room.phase),
@@ -27,11 +27,11 @@ export function ChooseRoom({ rooms, onChoose }: { rooms: readonly RoomSummary[];
                 room.hostConnected ? m.host_rooms_host_on() : null,
                 formatRelative(new Date(room.lastActiveAt).toISOString(), now)].filter(Boolean).join(' · ')}
             </span>
-            <Button type="button" size="sm" onClick={() => onChoose(room.code)}>{m.host_rooms_take()}</Button>
+            <Button type="button" size="bar" onClick={() => onChoose(room.code)}>{m.host_rooms_take()}</Button>
           </li>
         ))}
       </ul>
-      <Button type="button" variant="outline" className="self-start" onClick={() => onChoose(null)}>{m.host_rooms_new()}</Button>
-    </section>
+      <Button type="button" variant="secondary" size="bar" className="self-start" onClick={() => onChoose(null)}>{m.host_rooms_new()}</Button>
+    </Section>
   );
 }

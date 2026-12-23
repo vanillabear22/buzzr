@@ -10,7 +10,7 @@ import { PlayerRoom } from './PlayerRoom';
 export function PlayEntry() {
   const navigate = useNavigate();
   return (
-    <PhoneShell right="home">
+    <PhoneShell>
       <main className="flex flex-1 flex-col">
         <CodeForm variant="phone" hint={m.play_code_hint()} onSubmit={(code) => void navigate(`/join/${code}`)} />
       </main>

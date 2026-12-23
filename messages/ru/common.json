@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_logo_home": "Buzzr: на главную",
   "common_unit_bytes": "Б",
   "common_unit_kilobytes": "КБ",
   "common_unit_megabytes": "МБ",
@@ -180,7 +181,6 @@
   "packs_clear_body": "Buzzr удалит все записи о сыгранных пакетах.",
   "packs_delete_body": "Buzzr удалит «{name}» из истории.",
   "packs_delete_note": "Исходные файлы и пакет текущей комнаты сохранятся.",
-  "packs_cancel": "Отмена",
   "packs_clear_confirm": "Очистить историю",
   "packs_delete_confirm": "Удалить запись",
   "packs_info_failed": "Не удалось получить сведения о пакете.",

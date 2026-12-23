@@ -3,6 +3,7 @@ import { WifiOff } from 'lucide-react';
 import { MAX_PLAYERS, type PlayerPublic } from '../../../shared/game/index.ts';
 import { cn } from '@/lib/utils';
 import { PlayerAvatar } from '@/ui/player-avatar';
+import { Section } from '@/ui/section';
 
 interface PlayerListProps {
   players: readonly PlayerPublic[];
@@ -13,12 +14,11 @@ interface PlayerListProps {
 /** Игроки в лобби пульта (HostLobbyPlayers): «Игроки N / 8», строки с аватаром; отключённый — контур и иконка. */
 export function PlayerList({ players, renderAction }: PlayerListProps) {
   return (
-    <section aria-labelledby="lobby-players-heading" className="flex min-h-[200px] flex-1 flex-col gap-2.5 rounded-xl bg-stage p-5">
-      <div className="flex items-center">
-        <h2 id="lobby-players-heading" className="text-[13px] font-semibold text-haze">{m.host_lobby_players_title()}</h2>
-        <span className="flex-1" />
-        <span className="font-mono text-xs text-haze">{players.length} / {MAX_PLAYERS}</span>
-      </div>
+    <Section
+      title={m.host_lobby_players_title()}
+      aside={<span className="font-mono text-xs text-haze">{players.length} / {MAX_PLAYERS}</span>}
+      className="min-h-[200px] flex-1"
+    >
       {players.length === 0 ? (
         <p className="flex flex-1 items-center justify-center rounded-[10px] bg-bar p-5 text-center text-sm text-haze">
           {m.host_lobby_players_empty()}
@@ -39,6 +39,6 @@ export function PlayerList({ players, renderAction }: PlayerListProps) {
           })}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }

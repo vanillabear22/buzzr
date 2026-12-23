@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-primary/15 disabled:text-primary/70 disabled:opacity-100",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-ink hover:bg-destructive/90 focus-visible:ring-destructive/40",
         outline:
           "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
@@ -29,6 +29,10 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
+        /** Кнопка шапки и нижней панели широкого экрана. */
+        bar: "h-[34px] gap-1.5 rounded-lg px-3 text-[13px] font-semibold",
+        /** Главное действие широкого экрана. */
+        main: "h-11 rounded-lg px-4 text-[15px] font-semibold",
         /** Единственная главная кнопка телефона. */
         phone: "h-[88px] w-full shrink-0 rounded-full text-[22px] font-semibold",
       },

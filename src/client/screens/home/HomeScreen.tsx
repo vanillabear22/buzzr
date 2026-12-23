@@ -16,8 +16,6 @@ function RoleCard({ title, text, muted = false, children }: { title: string; tex
   );
 }
 
-const cardButton = 'h-11 rounded-lg px-4 text-[15px] font-semibold';
-
 /** Главная: выбор роли. */
 export function HomeScreen() {
   const session = tokens.getHost();
@@ -31,18 +29,21 @@ export function HomeScreen() {
       </div>
       <div className="relative grid gap-5 md:grid-cols-3 xl:min-h-[280px]">
         <RoleCard title={m.home_host_title()} text={session ? m.home_host_return({ code: session.code }) : m.home_host_new()}>
-          <Button asChild className={cardButton}>
+          <Button asChild size="main">
             <Link to="/host">{session ? m.home_host_open() : m.home_host_create()}</Link>
           </Button>
         </RoleCard>
         <RoleCard title={m.home_player_title()} text={m.home_player_text()}>
-          <Button asChild variant="secondary" className={cardButton}>
+          <Button asChild variant="secondary" size="main">
             <Link to="/play">{m.home_player_join()}</Link>
           </Button>
         </RoleCard>
         <RoleCard title={m.home_own_title()} text={m.home_own_text()}>
-          <LibraryActions />
-          <Button variant="link" asChild><Link to="/editor">{m.ed_library()}</Link></Button>
+          <LibraryActions>
+            <Button asChild variant="secondary" size="main">
+              <Link to="/editor">{m.ed_library()}</Link>
+            </Button>
+          </LibraryActions>
         </RoleCard>
       </div>
     </main>

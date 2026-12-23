@@ -8,7 +8,8 @@ import { describeError } from '@/lib/ack';
 import { call } from '@/lib/socket';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/ui/alert-dialog';
+import { Section } from '@/ui/section';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 
 const PLAYED_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 /** Сколько последних пакетов видно в карточке лобби; полный список с удалением — в «Все». */
@@ -44,16 +45,14 @@ export function PackHistory({ ready }: { ready: boolean }) {
   }
 
   return (
-    <section aria-labelledby="pack-history-heading" className="flex flex-col gap-2 rounded-xl bg-stage p-5">
-      <div className="mb-1 flex h-[34px] items-center">
-        <h2 id="pack-history-heading" className="text-[13px] font-semibold text-haze">{m.packs_history_title()}</h2>
-        <span className="flex-1" />
-        {entries && entries.length > 0 && (
-          <Button type="button" variant="ghost" size="sm" className={rowButton} onClick={() => setAllOpen(true)}>
-            {m.packs_history_all({ count: entries.length })}
-          </Button>
-        )}
-      </div>
+    <Section
+      title={m.packs_history_title()}
+      aside={entries && entries.length > 0 && (
+        <Button type="button" variant="ghost" size="sm" className={rowButton} onClick={() => setAllOpen(true)}>
+          {m.packs_history_all({ count: entries.length })}
+        </Button>
+      )}
+    >
       {loadError && (
         <div role="alert" className="flex items-center gap-3 text-sm">
           {loadError}
@@ -99,20 +98,15 @@ export function PackHistory({ ready }: { ready: boolean }) {
         </ul>
       </Panel>
 
-      <AlertDialog open={deletion !== null} onOpenChange={open => { if (!open) setDeletion(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{deletion === 'all' ? m.packs_clear_title() : m.packs_delete_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deletion === 'all' ? m.packs_clear_body() : m.packs_delete_body({ name: deletion?.name ?? '' })} {m.packs_delete_note()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{m.packs_cancel()}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => void run(remove)}>{deletion === 'all' ? m.packs_clear_confirm() : m.packs_delete_confirm()}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
+      <ConfirmDialog
+        open={deletion !== null}
+        onOpenChange={open => { if (!open) setDeletion(null); }}
+        title={deletion === 'all' ? m.packs_clear_title() : m.packs_delete_title()}
+        description={<>{deletion === 'all' ? m.packs_clear_body() : m.packs_delete_body({ name: deletion?.name ?? '' })} {m.packs_delete_note()}</>}
+        action={deletion === 'all' ? m.packs_clear_confirm() : m.packs_delete_confirm()}
+        destructive
+        onAction={() => void run(remove)}
+      />
+    </Section>
   );
 }

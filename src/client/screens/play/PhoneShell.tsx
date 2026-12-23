@@ -1,20 +1,19 @@
 import { m } from '@/i18n';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils';
-import { Logo } from '@/ui/logo';
+import { HomeLogo } from '@/ui/logo';
 
-/** Входные экраны телефона: строка «Buzzr … справа» и колонка на весь экран. */
-export function PhoneShell({ right, children }: { right?: 'home' | { code: string }; children: React.ReactNode }) {
+/** Входные экраны телефона: строка «Buzzr (на главную) … код комнаты» и колонка на весь экран. */
+export function PhoneShell({ code, children }: { code?: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 p-5">
       <header className="flex items-center">
-        <Logo />
+        <HomeLogo />
         <span className="flex-1" />
-        {right === 'home' && <HomeLink />}
-        {right && right !== 'home' && (
+        {code && (
           <p className="text-sm">
             <span className="text-haze">{m.play_room_label()}</span>
-            <span className="ml-2 font-mono font-semibold">{right.code}</span>
+            <span className="ml-2 font-mono font-semibold">{code}</span>
           </p>
         )}
       </header>

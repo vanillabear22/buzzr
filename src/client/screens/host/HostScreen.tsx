@@ -6,8 +6,9 @@ import { m } from '@/i18n';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useHostSession } from '@/lib/hooks/use-host-session';
 import { useGameStore } from '@/lib/store';
+import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
+import { Section } from '@/ui/section';
 import { HostLobby } from './HostLobby';
 import { ChooseRoom } from './ChooseRoom';
 
@@ -22,14 +23,9 @@ export function HostScreen() {
   const status = (
     <>
       {session.status === 'not_local' && (
-        <Card className="max-w-xl gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardTitle>{m.host_screen_forbidden_title()}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 text-sm text-muted-foreground">
-            {m.host_screen_forbidden_description()}
-          </CardContent>
-        </Card>
+        <Section title={m.host_screen_forbidden_title()} className="w-full max-w-xl">
+          <p className="text-sm text-paper">{m.host_screen_forbidden_description()}</p>
+        </Section>
       )}
       {session.status === 'choose' && <ChooseRoom rooms={session.rooms} onChoose={choose} />}
       {session.status === 'replaced' && (
@@ -62,8 +58,9 @@ export function HostScreen() {
       <div className="flex h-dvh min-h-[560px] flex-col text-sm">
         <ConnectionBanner role="host" />
         <HostTopBar code={ready ? view.code : null} />
+        {/* без комнаты экран — одна карточка, её ставим по центру; ошибка в лобби — полосой над ним */}
         {(!ready || error) && (
-          <div className="flex flex-col gap-4 px-6 pt-5">
+          <div className={cn('flex flex-col gap-4 px-6', ready ? 'pt-5' : 'flex-1 items-center justify-center py-5')}>
             {status}
             {session.status === 'connecting' && <p className="text-sm text-haze">{m.host_screen_creating()}</p>}
           </div>

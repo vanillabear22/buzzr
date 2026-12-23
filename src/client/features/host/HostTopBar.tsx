@@ -1,28 +1,18 @@
-import { Clock, Monitor, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
+import { Clock, House, Monitor, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
 import { roundTitle } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/ui/alert-dialog';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { Link } from 'react-router';
-import { Logo } from '@/ui/logo';
+import { BarDivider, TopBar, barPill } from '@/ui/app-bar';
 import { formatClock } from '@/lib/clock';
 import { useGameStore } from '@/lib/store';
-import { cn } from '@/lib/utils';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 import { SettingsForm } from './SettingsForm.tsx';
 
@@ -32,18 +22,14 @@ export interface HostTopBarGame {
   run: (intent: HostIntent) => Promise<boolean>;
 }
 
-const divider = <span aria-hidden="true" className="h-5 w-px shrink-0 bg-muted" />;
-const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-nowrap text-haze';
-
 /** Шапка пульта (HostTopBar): в лобби — комната и «Открыть экран»; в игре — где мы, фаза, таймеры, отмена и меню. */
 export function HostTopBar({ code, game }: { code: string | null; game?: HostTopBarGame }) {
   const screenHref = useScreenHref(code);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3.5 bg-bar px-5">
-      <h1><Link to="/" title={m.play_home_link()}><Logo className="text-base" /></Link><span className="sr-only"> · {m.host_screen_title()}</span></h1>
+    <TopBar title={m.host_screen_title()}>
       {code && (
         <>
-          {divider}
+          <BarDivider />
           <p className="flex items-center gap-2">
             <span className="text-[13px] text-haze">{game ? m.host_top_room() : m.host_lobby_room_code()}</span>
             <span aria-label={m.host_lobby_room_code_aria({ code: code.split('').join(' ') })} className="font-mono text-sm font-semibold">
@@ -54,16 +40,19 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
             <GameBar screenHref={screenHref} {...game} />
           ) : (
             <>
-              <span className={pill}>{m.host_screen_lobby()}</span>
+              <span className={barPill}>{m.host_screen_lobby()}</span>
               <span className="flex-1" />
-              <Button asChild variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold">
+              <Button asChild variant="ghost" size="bar" className="text-haze">
+                <Link to="/editor">{m.ed_library()}</Link>
+              </Button>
+              <Button asChild variant="secondary" size="bar">
                 <a href={screenHref} title={screenHref} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
               </Button>
             </>
           )}
         </>
       )}
-    </header>
+    </TopBar>
   );
 }
 
@@ -125,13 +114,12 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
   const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const online = useGameStore((s) => s.connected && s.hostReady);
-  const actionRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
-      {divider}
+      <BarDivider />
       {where && <span className="min-w-0 truncate text-[13px] text-haze">{where}</span>}
-      <span className={pill}>{phaseLabel(phase)}</span>
+      <span className={barPill}>{phaseLabel(phase)}</span>
       {roundTimer && <RoundClock timer={roundTimer} />}
       <span className="flex-1" />
       {stepTimer && <StepClock timer={stepTimer} />}
@@ -140,7 +128,8 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
         variant="ghost"
         disabled={!view.canUndo || busy}
         aria-keyshortcuts={HOTKEY_ARIA.undo}
-        className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze"
+        size="bar"
+        className="text-haze"
         onClick={(event) => {
           event.currentTarget.blur();
           void run({ type: 'undo' });
@@ -167,6 +156,12 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
                 <Monitor aria-hidden="true" className="size-4" />
                 {m.host_top_screen()}
               </a>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item asChild className="flex h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 outline-none data-[highlighted]:bg-accent">
+              <Link to="/">
+                <House aria-hidden="true" className="size-4" />
+                {m.play_home_link()}
+              </Link>
             </DropdownMenu.Item>
             {round && <>
               <DropdownMenu.Item onSelect={() => setSettingsOpen(true)} className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent">
@@ -197,42 +192,16 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
 
       <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
 
-      <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
-        <AlertDialogContent
-          overlayClassName="bg-[rgb(10_8_20/0.62)]"
-          // Enter в макете — подтверждение: фокус на действие, а не на «Отмену» (по умолчанию Radix)
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            actionRef.current?.focus();
-          }}
-          className="w-[460px] gap-3 rounded-2xl border-0 bg-stage p-6 sm:max-w-[460px]"
-        >
-          <AlertDialogHeader className="place-items-start gap-3 text-left">
-            <AlertDialogTitle className="text-lg font-semibold">
-              {dialog === 'skip' ? m.host_toolbar_skip_title() : m.host_toolbar_finish_title()}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm leading-[1.55] text-haze">
-              {dialog === 'skip' && round ? m.host_toolbar_skip_description({ name: roundTitle(round.name, round.index) }) : m.host_toolbar_finish_description()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="mt-3 flex-row justify-end gap-2.5">
-            <AlertDialogCancel variant="ghost" className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze">
-              {m.host_dialog_cancel()}
-              <Kbd>Esc</Kbd>
-            </AlertDialogCancel>
-            <AlertDialogAction
-              ref={actionRef}
-              variant={dialog === 'skip' ? 'default' : 'destructive'}
-              disabled={busy}
-              className={cn('h-11 rounded-lg px-4 text-[15px] font-semibold', dialog !== 'skip' && 'text-ink dark:bg-destructive dark:hover:bg-destructive/90')}
-              onClick={() => void run({ type: dialog === 'skip' ? 'skipRound' : 'finishGame' })}
-            >
-              {dialog === 'skip' ? m.host_toolbar_skip_round() : m.host_toolbar_finish_game()}
-              <Kbd>Enter</Kbd>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={dialog !== null}
+        onOpenChange={(open) => !open && setDialog(null)}
+        title={dialog === 'skip' ? m.host_toolbar_skip_title() : m.host_toolbar_finish_title()}
+        description={dialog === 'skip' && round ? m.host_toolbar_skip_description({ name: roundTitle(round.name, round.index) }) : m.host_toolbar_finish_description()}
+        action={dialog === 'skip' ? m.host_toolbar_skip_round() : m.host_toolbar_finish_game()}
+        destructive={dialog !== 'skip'}
+        disabled={busy}
+        onAction={() => void run({ type: dialog === 'skip' ? 'skipRound' : 'finishGame' })}
+      />
     </>
   );
 }

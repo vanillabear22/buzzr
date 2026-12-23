@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import { PLAYER_HEX } from '@/lib/player-colors';
+import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
+import { Button } from '@/ui/button';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
+import { Input } from '@/ui/input';
+import { Kbd } from '@/ui/kbd';
+import { HomeLogo, Logo } from '@/ui/logo';
+import { Panel } from '@/ui/panel';
+import { PlayerAvatar } from '@/ui/player-avatar';
+import { PlayerDot } from '@/ui/player-dot';
+import { Section } from '@/ui/section';
+import { StageText } from '@/ui/stage-text';
+
+const tokens = [['ink', 'bg-ink'], ['bar', 'bg-bar'], ['stage', 'bg-stage'], ['muted', 'bg-muted'], ['haze', 'bg-haze'], ['paper', 'bg-paper'], ['primary', 'bg-primary'], ['destructive', 'bg-destructive']] as const;
+const variants = ['default', 'secondary', 'ghost', 'destructive'] as const;
+const field = 'h-9 rounded-lg bg-muted px-2 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary';
+
+/** Витрина общих элементов `client/ui` (только dev, `/dev/ui`): всё, из чего собираются экраны, на одной странице. */
+export function Component() {
+  const [panel, setPanel] = useState(false);
+  const [confirm, setConfirm] = useState<'default' | 'destructive' | null>(null);
+  return (
+    <div className="flex min-h-dvh flex-col text-sm">
+      <TopBar title="Витрина UI">
+        <BarDivider />
+        <span className="text-[13px] text-haze">Контекст</span>
+        <span className="font-mono text-sm font-semibold">AB12</span>
+        <span className={barPill}>Пилюля статуса</span>
+        <span className="flex-1" />
+        <Button variant="ghost" size="bar" className="text-haze">Действие ghost</Button>
+        <Button variant="secondary" size="bar">Действие secondary</Button>
+      </TopBar>
+
+      <main className="flex flex-1 flex-col gap-4 px-6 py-5">
+        <Section title="Цвета (токены)">
+          <div className="flex flex-wrap gap-3">
+            {tokens.map(([name, bg]) => (
+              <div key={name} className="flex flex-col items-center gap-1.5">
+                <span className={`size-14 rounded-lg ring-1 ring-paper/10 ${bg}`} />
+                <span className="text-xs text-haze">{name}</span>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Шрифты и логотип">
+          <div className="flex flex-wrap items-end gap-8">
+            <Logo className="text-[40px]" />
+            <HomeLogo logoClassName="text-base" />
+            <span className="font-title text-[26px] font-bold">Unbounded — заголовки и цены 500</span>
+            <span className="text-[15px]">Onest — основной текст</span>
+            <span className="font-mono text-[15px] font-semibold text-primary">Martian Mono 0:15</span>
+          </div>
+        </Section>
+
+        <Section title="Кнопки: стандарт — size bar (шапка, панели, строки) и main (главное действие, диалоги)">
+          {(['bar', 'main'] as const).map((size) => (
+            <div key={size} className="flex flex-wrap items-center gap-2.5">
+              <span className="w-12 font-mono text-xs text-haze">{size}</span>
+              {variants.map((variant) => <Button key={variant} variant={variant} size={size}>{variant}</Button>)}
+              <Button size={size}>С клавишей<Kbd>Enter</Kbd></Button>
+              <Button size={size} disabled>disabled</Button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="w-12 font-mono text-xs text-haze">иконки</span>
+            <Button variant="ghost" size="icon-xs" aria-label="xs">×</Button>
+            <Button variant="ghost" size="icon-sm" aria-label="sm">×</Button>
+            <Button variant="secondary" size="icon-sm" aria-label="sm">↑</Button>
+          </div>
+        </Section>
+
+        <Section title="Ещё есть в коде — кандидаты на замену стандартом">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm">size sm (12 мест)</Button>
+            <Button>size default</Button>
+            <Button variant="outline">variant outline (3 места)</Button>
+            <Button variant="link">variant link</Button>
+          </div>
+        </Section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Section title="Карточка Section" aside={<Button variant="ghost" size="bar" className="text-haze">aside</Button>}>
+            <ul className="flex flex-col gap-2">
+              {['Строка списка', 'Вторая строка'].map((row) => (
+                <li key={row} className="flex items-center gap-3 rounded-lg bg-bar py-1 pr-1 pl-3">
+                  <span className="min-w-0 flex-1 truncate font-medium">{row}</span>
+                  <span className="text-xs text-haze">мета · 12 вопросов</span>
+                  <Button variant="ghost" size="bar" className="text-haze">Удалить</Button>
+                </li>
+              ))}
+            </ul>
+            <p className="rounded-[10px] bg-bar p-5 text-center text-sm text-haze">Пустое состояние</p>
+          </Section>
+
+          <Section title="Поля">
+            <label className="grid gap-1.5 text-[13px] text-haze">Input<Input placeholder="Плейсхолдер" className="text-paper" /></label>
+            <label className="grid gap-1.5 text-[13px] text-haze">Textarea
+              <textarea rows={2} className="rounded-lg bg-ink p-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+            </label>
+            <label className="grid gap-1.5 text-[13px] text-haze">Select
+              <select className={field}><option className="bg-stage">Вариант</option></select>
+            </label>
+            <p role="alert" className="text-[13px] text-destructive">Текст ошибки</p>
+          </Section>
+
+          <Section title="Диалоги">
+            <div className="flex flex-wrap gap-2.5">
+              <Button variant="secondary" size="bar" onClick={() => setConfirm('default')}>ConfirmDialog</Button>
+              <Button variant="secondary" size="bar" onClick={() => setConfirm('destructive')}>ConfirmDialog destructive</Button>
+              <Button variant="secondary" size="bar" onClick={() => setPanel(true)}>Panel</Button>
+            </div>
+          </Section>
+
+          <Section title="Игроки (8 цветов)">
+            <div className="flex flex-wrap items-center gap-3">
+              {PLAYER_HEX.map((_, color) => <PlayerAvatar key={color} name={`Игрок ${color + 1}`} color={color} />)}
+              <PlayerAvatar name="Не в сети" color={0} off />
+              {PLAYER_HEX.map((_, color) => <PlayerDot key={color} color={color} decorative />)}
+            </div>
+          </Section>
+        </div>
+
+        <Section title="Общий экран и телефон (шоу)">
+          <div className="flex flex-wrap items-start gap-6">
+            <div className="grid min-h-40 flex-1 content-center rounded-xl bg-ink p-6 text-center text-[32px]"><StageText fit>Текст вопроса на экране от 32 px</StageText></div>
+            <div className="w-[340px] rounded-2xl bg-ink p-5"><Button size="phone">Кнопка телефона</Button></div>
+          </div>
+        </Section>
+      </main>
+
+      <BottomBar>
+        <Button variant="secondary" size="bar">Вторичное</Button>
+        <span className="text-[13px] text-haze">Сводка · статус</span>
+        <span className="flex-1" />
+        <p className="text-[13px] text-haze">Подсказка</p>
+        <Button size="main">Главное действие<Kbd>Enter</Kbd></Button>
+      </BottomBar>
+
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title={confirm === 'destructive' ? 'Завершить игру?' : 'Пропустить раунд?'}
+        description="Описание последствий действия в одну-две строки."
+        action={confirm === 'destructive' ? 'Завершить' : 'Пропустить'}
+        destructive={confirm === 'destructive'}
+        onAction={() => setConfirm(null)}
+      />
+      <Panel title="Panel" open={panel} onOpenChange={setPanel} footer={<><span className="flex-1" /><Button size="main" onClick={() => setPanel(false)}>Готово</Button></>}>
+        <p className="text-haze">Тело панели прокручивается, внизу — панель bg-bar.</p>
+      </Panel>
+    </div>
+  );
+}

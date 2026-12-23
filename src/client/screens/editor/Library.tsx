@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { m } from '@/i18n';
+import { BarDivider, BottomBar, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
+import { Section } from '@/ui/section';
+import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format';
 import { editorJson, editorMessage } from '@/lib/editor';
 import { warningText, warningContext } from '@/features/packs/import-warnings';
 import { editor } from '../../../shared/protocol/editor.ts';
 
-export function LibraryActions() {
+/** «Создать пакет» и «Импортировать .siq»; `children` — доп. кнопки в том же ряду. */
+export function LibraryActions({ className, children }: { className?: string; children?: React.ReactNode }) {
   const navigate = useNavigate();
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ReturnType<typeof editor.previewImport.parse>>();
@@ -36,15 +40,16 @@ export function LibraryActions() {
       setPreview(undefined);
     }
   }
-  return <div className="flex flex-wrap items-center gap-2">
-    <Button disabled={busy} onClick={() => void run('create')}>{m.ed_create()}</Button>
-    <Button disabled={busy} variant="secondary" onClick={() => file.current?.click()}>{m.ed_import()}</Button>
+  return <div className={cn('flex flex-wrap items-center gap-2', className)}>
+    <Button size="main" disabled={busy} onClick={() => void run('create')}>{m.ed_create()}</Button>
+    <Button size="main" disabled={busy} variant="secondary" onClick={() => file.current?.click()}>{m.ed_import()}</Button>
+    {children}
     <input ref={file} type="file" hidden accept=".siq" onChange={(e) => {
       const selected = e.target.files?.[0];
       if (selected) void run('import', selected);
       e.target.value = '';
     }} />
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
     <Panel title={preview?.name ?? ''} open={!!preview} onOpenChange={cancel}>
       {preview && <>
         <p>{m.ed_loss()}</p>
@@ -65,21 +70,32 @@ export function Library() {
       .catch((e) => { if (active) setError(editorMessage(e)); });
     return () => { active = false; };
   }, []);
-  return <main className="mx-auto max-w-4xl space-y-6 p-8">
-    <Link className="text-primary" to="/">← {m.play_home_link()}</Link>
-    <h1 className="font-title text-3xl">{m.ed_library()}</h1>
-    <LibraryActions />
-    {error && <p role="alert">{error}</p>}
-    {list?.length === 0 && <p className="text-haze">{m.ed_empty()}</p>}
-    {list?.map((row) => <div key={row.id} className="flex items-center gap-4 rounded-xl bg-stage p-5">
-      <Link to={'/editor/' + row.id} className="flex-1 truncate font-semibold text-primary">{row.name || m.ed_untitled()}</Link>
-      <span className="text-sm text-haze">{m.ed_questions()} · {row.questions} · {formatDate(row.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-      <Button variant="ghost" onClick={() => {
-        if (window.confirm(m.ed_delete_draft())) {
-          void editorJson('remove', { id: row.id, revision: row.revision })
-            .then(() => setList((items) => items?.filter((x) => x.id !== row.id))).catch((e) => setError(editorMessage(e)));
-        }
-      }}>{m.packs_delete()}</Button>
-    </div>)}
-  </main>;
+  return <div className="flex h-dvh min-h-[560px] flex-col text-sm">
+    <TopBar title={m.ed_library()}>
+      <BarDivider />
+      <span className="text-[13px] text-haze">{m.ed_library()}</span>
+    </TopBar>
+    <main className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <Section title={m.ed_library()} className="mx-auto max-w-4xl">
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {list?.length === 0 && <p className="rounded-[10px] bg-bar p-5 text-center text-sm text-haze">{m.ed_empty()}</p>}
+        {!!list?.length && <ul className="flex flex-col gap-2">
+          {list.map((row) => <li key={row.id} className="flex items-center gap-3 rounded-lg bg-bar py-1 pr-1 pl-3">
+            <Link to={'/editor/' + row.id} className="min-w-0 flex-1 truncate py-1.5 font-medium hover:text-primary hover:underline">{row.name || m.ed_untitled()}</Link>
+            <span className="shrink-0 text-xs text-haze">{m.ed_questions()} · {row.questions} · {formatDate(row.updatedAt, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            <Button variant="ghost" size="bar" className="text-haze" onClick={() => {
+              if (window.confirm(m.ed_delete_draft())) {
+                void editorJson('remove', { id: row.id, revision: row.revision })
+                  .then(() => setList((items) => items?.filter((x) => x.id !== row.id))).catch((e) => setError(editorMessage(e)));
+              }
+            }}>{m.packs_delete()}</Button>
+          </li>)}
+        </ul>}
+      </Section>
+    </main>
+    <BottomBar>
+      <span className="flex-1" />
+      <LibraryActions className="flex-row-reverse" />
+    </BottomBar>
+  </div>;
 }

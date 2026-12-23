@@ -16,4 +16,6 @@ export const router = createBrowserRouter([
   { path: '/play', element: <PlayEntry /> },
   { path: '/play/:code', element: <PlayRoute /> },
   { path: '/join/:code', element: <PlayRoute /> },
+  // витрина общих элементов UI; в сборку не попадает
+  ...(import.meta.env.DEV ? [{ path: '/dev/ui', lazy: () => import('@/screens/dev/UiPreview') }] : []),
 ]);

@@ -1,4 +1,3 @@
-import { Link } from 'react-router';
 import { X } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { ClaimRequests } from '@/features/host/ClaimRequests';
@@ -12,6 +11,7 @@ import { QrCode } from '@/features/qr/QrCode';
 import { m } from '@/i18n';
 import { call } from '@/lib/socket';
 import { useGameStore } from '@/lib/store';
+import { BottomBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import type { GameSettings, HostView } from '../../../shared/game/index.ts';
@@ -77,7 +77,6 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
-          <Button asChild variant="secondary"><Link to="/editor">{m.ed_library()}</Link></Button>
           <PackHistory ready={hostReady} />
         </div>
 
@@ -141,8 +140,8 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
         </div>
       </div>
 
-      <footer className="flex min-h-18 shrink-0 flex-wrap items-center gap-3 bg-bar px-6 py-3">
-        <Button type="button" variant="secondary" size="sm" className="h-[34px] rounded-lg text-[13px] font-semibold" onClick={() => setSettingsOpen(true)}>
+      <BottomBar>
+        <Button type="button" variant="secondary" size="bar" onClick={() => setSettingsOpen(true)}>
           {m.host_settings_open()}
         </Button>
         <span className="text-[13px] text-haze">{settingsSummary(view.settings)}</span>
@@ -151,7 +150,8 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
         {startHint && <p id="start-hint" className="text-[13px] text-haze">{startHint}</p>}
         <Button
           type="button"
-          className="h-11 rounded-lg px-4 text-[15px] font-semibold disabled:bg-muted disabled:text-haze"
+          size="main"
+          className="disabled:bg-muted disabled:text-haze"
           disabled={!canStart}
           aria-describedby={startHint ? 'start-hint' : undefined}
           onClick={() => void start.run({ type: 'start' })}
@@ -159,7 +159,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
           {m.host_lobby_start()}
           <Kbd>Enter</Kbd>
         </Button>
-      </footer>
+      </BottomBar>
 
       <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { m } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
+import { Section } from '@/ui/section';
 import { newQuestion, tempKey, type Round, type Theme, type Cell } from './use-draft.ts';
 import { names } from './names.ts';
 import { Question, type Attach } from './Question.tsx';
@@ -75,23 +76,25 @@ export function Board({ id, draft, change, selection, select, invalid, attach }:
         <Tools group="round" index={i} list={draft.rounds} fixed={round.kind === 'final'}
           patch={(fn) => { change((d) => fn(d.rounds)); select([0, -1, -1]); }} />
       </div>)}
-      <Button variant="secondary" onClick={() => addRound('standard')}>+ {m.ed_round()}</Button>
-      {!hasFinal && <Button variant="secondary" onClick={() => addRound('final')}>+ {m.ed_final()}</Button>}
+      <Button variant="secondary" size="bar" onClick={() => addRound('standard')}>+ {m.ed_round()}</Button>
+      {!hasFinal && <Button variant="secondary" size="bar" onClick={() => addRound('final')}>+ {m.ed_final()}</Button>}
     </div>
-    {!draft.rounds.length && <div className="rounded-2xl border border-dashed border-haze/40 py-16 text-center">
-      <h2 className="mb-4 font-title text-xl">{m.ed_start()}</h2>
-      <Button onClick={() => addRound('standard')}>{m.ed_add_round()}</Button>
+    {!draft.rounds.length && <div className="flex flex-col items-center gap-4 rounded-xl bg-stage p-5">
+      <div className="flex w-full flex-col items-center gap-4 rounded-[10px] bg-bar px-5 py-12 text-center">
+        <h2 className="font-title text-lg font-bold">{m.ed_start()}</h2>
+        <Button size="main" onClick={() => addRound('standard')}>{m.ed_add_round()}</Button>
+      </div>
     </div>}
     {r && <div className={'grid items-start gap-4 ' + (q ? 'lg:grid-cols-[minmax(0,1fr)_minmax(380px,40%)]' : '')}>
-      <section className="min-w-0 space-y-4 rounded-2xl bg-stage p-5" data-node={r.id}>
+      <Section title={m.ed_round()} className="min-w-0 gap-4" data-node={r.id}>
         <div className="flex flex-wrap gap-2">
           <Input className="max-w-60 font-semibold" aria-label={m.ed_round()} data-field="name" value={r.name}
             onChange={(e) => update((x) => { x.name = e.target.value; })} />
-          {final && ri !== draft.rounds.length - 1 && <Button variant="secondary" onClick={() => {
+          {final && ri !== draft.rounds.length - 1 && <Button variant="secondary" size="bar" onClick={() => {
             change((d) => d.rounds.push(...d.rounds.splice(ri, 1)));
             select([draft.rounds.length - 1, ti, qi]);
           }}>{m.ed_move_final()}</Button>}
-          {final && <Button variant="secondary" data-field="kind" onClick={() => update((x) => { x.kind = 'standard'; })}>{m.ed_convert()}</Button>}
+          {final && <Button variant="secondary" size="bar" data-field="kind" onClick={() => update((x) => { x.kind = 'standard'; })}>{m.ed_convert()}</Button>}
         </div>
         <div className="space-y-3 overflow-x-auto pb-2" tabIndex={-1} data-field="themes">
           {r.themes.map((t, i) => <div key={i} className="flex min-w-max items-stretch gap-2" data-node={t.id}>
@@ -120,20 +123,17 @@ export function Board({ id, draft, change, selection, select, invalid, attach }:
             </div>
           </div>)}
         </div>
-        <Button variant="secondary" onClick={() => {
+        <Button variant="secondary" size="bar" className="self-start" onClick={() => {
           update((x) => x.themes.push({ name: '', id: tempKey(), questions: final ? [newQuestion(0)] : [] }));
           select([ri, r.themes.length, final ? 0 : -1]);
         }}>+ {m.ed_add_theme()}</Button>
-        <p className="text-sm text-haze">{m.ed_legend()}</p>
-      </section>
-      {q && <section data-node={q.id} className="min-w-0 space-y-4 rounded-2xl bg-stage p-5">
-        <div className="flex justify-between gap-2">
-          <h2 className="self-center font-semibold">{theme?.name || m.ed_question()}</h2>
-          <Button size="sm" variant="ghost" onClick={() => select([ri, -1, -1])}>{m.ed_close()}</Button>
-        </div>
+        <p className="text-[13px] text-haze">{m.ed_legend()}</p>
+      </Section>
+      {q && <Section data-node={q.id} className="min-w-0 gap-4" title={theme?.name || m.ed_question()}
+        aside={<Button size="bar" variant="ghost" className="text-haze" onClick={() => select([ri, -1, -1])}>{m.ed_close()}</Button>}>
         <Question key={selection.join('-')} id={id} q={q} final={final} attach={attach}
           set={(fn) => update((x) => fn(x.themes[ti]!.questions[qi]!))} />
-      </section>}
+      </Section>}
     </div>}
   </>;
 }
