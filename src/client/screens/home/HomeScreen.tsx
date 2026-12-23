@@ -23,6 +23,13 @@ export function HomeScreen() {
   return (
     <main className="relative flex min-h-dvh flex-col justify-center gap-12 overflow-hidden bg-ink px-6 py-12 md:px-[120px]">
       <div aria-hidden="true" className="bg-glow absolute -top-[260px] left-[220px] h-[640px] w-[1000px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="home-light" />
+        <div className="home-light" />
+        <div className="home-light" />
+        <div className="home-light" />
+        <div className="home-light" />
+      </div>
       <div className="relative flex flex-col gap-3">
         <h1><Logo className="text-[56px]" /></h1>
         <p className="text-xl text-haze">{m.home_title()}</p>

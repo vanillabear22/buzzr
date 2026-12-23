@@ -83,6 +83,35 @@
   pointer-events: none;
 }
 
+/* Фон главной: медленно плавающие огоньки (6–12 %); траектория у каждого своя через переменные */
+.home-light {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: rgb(196 181 253 / 0.12);
+  filter: blur(80px);
+  animation: home-drift var(--t) ease-in-out var(--d) infinite alternate;
+}
+.home-light:nth-child(even) {
+  background: rgb(255 214 170 / 0.12);
+}
+.home-light:nth-child(1) { --size: 420px; top: 8%; left: -6%; --mx: 90px; --my: 60px; --x: 160px; --y: -40px; --t: 28s; --d: -3s; }
+.home-light:nth-child(2) { --size: 360px; top: 55%; left: 18%; --mx: -70px; --my: -90px; --x: 60px; --y: -150px; --t: 34s; --d: -11s; }
+.home-light:nth-child(3) { --size: 480px; top: 20%; left: 48%; --mx: 110px; --my: 80px; --x: -90px; --y: 130px; --t: 39s; --d: -20s; }
+.home-light:nth-child(4) { --size: 320px; top: 62%; left: 70%; --mx: -120px; --my: 40px; --x: -40px; --y: -110px; --t: 23s; --d: -7s; }
+.home-light:nth-child(5) { --size: 380px; top: -8%; left: 78%; --mx: -60px; --my: 120px; --x: -150px; --y: 50px; --t: 31s; --d: -16s; }
+
+@keyframes home-drift {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.5; }
+  50% { transform: translate(var(--mx), var(--my)) scale(1.15); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) scale(0.9); opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-light { animation: none; }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
