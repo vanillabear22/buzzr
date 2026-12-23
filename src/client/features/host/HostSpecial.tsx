@@ -30,7 +30,7 @@ const tile = 'rounded-[10px] bg-ink/45';
 
 export function MainButton({ busy, onClick, children }: { busy: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <Button type="button" disabled={busy} aria-keyshortcuts={HOTKEY_ARIA.next} className="h-11 rounded-lg px-4 text-[15px] font-semibold"
+    <Button type="button" disabled={busy} aria-keyshortcuts={HOTKEY_ARIA.next} size="main"
       onClick={(event) => {
         event.currentTarget.blur();
         onClick();
@@ -243,13 +243,13 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
                 className="h-11 w-[110px] rounded-lg bg-muted text-center font-mono text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
             )}
             {controls.canPass && (
-              <Button type="button" variant="ghost" disabled={busy} className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze"
+              <Button type="button" variant="ghost" size="bar" disabled={busy} className="text-haze"
                 onClick={() => void run({ type: 'stake', bid: { kind: 'pass' } })}>
                 {m.game_pass()}
               </Button>
             )}
             {controls.canAllIn && (
-              <Button type="button" variant="secondary" disabled={busy} className="h-11 rounded-lg px-4 text-[15px] font-semibold"
+              <Button type="button" variant="secondary" size="main" disabled={busy}
                 onClick={() => void run({ type: 'stake', bid: { kind: 'allIn' } })}>
                 {m.game_all_in()} · <span className="font-mono">{formatScore(turn?.score ?? 0)}</span>
               </Button>

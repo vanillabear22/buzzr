@@ -39,7 +39,7 @@ export function HostScreen() {
       {session.status === 'error' && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
           <p className="text-destructive">{m.host_screen_error_retrying({ message: session.message })}</p>
-          <Button type="button" size="sm" variant="outline" onClick={retry}>
+          <Button type="button" size="sm" variant="secondary" onClick={retry}>
             {m.host_screen_retry()}
           </Button>
         </div>

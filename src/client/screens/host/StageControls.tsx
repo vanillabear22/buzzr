@@ -134,7 +134,8 @@ function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
           [true, false].map((correct) => (
             <Button key={String(correct)} type="button" disabled={busy} variant={correct && judging ? 'default' : 'secondary'}
               aria-keyshortcuts={judging ? HOTKEY_ARIA[correct ? 'correct' : 'wrong'] : undefined}
-              className={cn('h-[34px] rounded-lg px-3 text-[13px] font-semibold', !correct && 'text-destructive')}
+              size="bar"
+              className={cn(!correct && 'text-destructive')}
               onClick={(event) => {
                 event.currentTarget.blur();
                 void run({ type: 'finalJudge', playerId: entry.playerId, correct });
@@ -149,7 +150,7 @@ function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
           <>
             <Verdict correct={entry.verdict} />
             {step === 'judge' ? (
-              <Button type="button" variant="ghost" disabled={busy} className="h-[34px] rounded-lg px-3 text-[13px] font-semibold text-haze"
+              <Button type="button" variant="ghost" size="bar" disabled={busy} className="text-haze"
                 onClick={() => void run({ type: 'finalJudge', playerId: entry.playerId, correct: !entry.verdict })}>
                 {m.host_final_change()}
               </Button>

@@ -197,7 +197,7 @@ function ScoreRow({ player, mark, active, delta, canAssign, busy, run, remove }:
           <Button type="submit" size="icon" disabled={busy} aria-label={m.host_score_save()}>
             <Check aria-hidden="true" />
           </Button>
-          <Button type="button" size="icon" variant="outline" aria-label={m.host_score_cancel_edit()} onClick={() => setEditing(false)}>
+          <Button type="button" size="icon" variant="secondary" aria-label={m.host_score_cancel_edit()} onClick={() => setEditing(false)}>
             <X aria-hidden="true" />
           </Button>
         </form>

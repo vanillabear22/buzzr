@@ -13,3 +13,8 @@ export function formatClock(remainingMs: number): string {
   const seconds = total % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+/** Секунды медиа → «м:сс», вниз до целой секунды (позиция плеера, длительность клипа). */
+export function formatSeconds(seconds: number): string {
+  return formatClock(Math.floor(seconds) * 1000);
+}

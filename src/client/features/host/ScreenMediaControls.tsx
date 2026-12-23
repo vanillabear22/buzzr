@@ -3,17 +3,13 @@ import { Slider } from 'radix-ui';
 import { useState } from 'react';
 import type { MediaStatus } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
+import { formatSeconds } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import type { ScreenClip } from './screen-clips.ts';
 import type { useScreenMedia } from './use-screen-media.ts';
 
 type ScreenMedia = ReturnType<typeof useScreenMedia>;
-
-function time(seconds: number): string {
-  const total = Math.floor(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 function MediaSlider({ label, valueText, value, max, step, disabled, className, onCommit }: {
   label: string;
@@ -89,10 +85,10 @@ function ClipRow({ clip, status, online, send }: {
         <RotateCcw aria-hidden="true" />
       </Button>
       <span className="mx-2 flex min-w-0 flex-1 items-center gap-3 font-mono text-xs text-haze tabular-nums">
-        <span>{time(position)}</span>
+        <span>{formatSeconds(position)}</span>
         <MediaSlider
           label={m.host_media_screen_position()}
-          valueText={(value) => (duration === null ? time(value) : `${time(value)} / ${time(duration)}`)}
+          valueText={(value) => (duration === null ? formatSeconds(value) : `${formatSeconds(value)} / ${formatSeconds(duration)}`)}
           value={position}
           max={duration || Math.max(1, position)}
           step={0.1}
@@ -100,7 +96,7 @@ function ClipRow({ clip, status, online, send }: {
           className="grow"
           onCommit={(value) => send({ ...target, type: 'seek', position: value })}
         />
-        <span>{duration === null ? '–:––' : time(duration)}</span>
+        <span>{duration === null ? '–:––' : formatSeconds(duration)}</span>
       </span>
       <Volume2 aria-hidden="true" className="size-[18px] shrink-0 text-haze" />
       <MediaSlider

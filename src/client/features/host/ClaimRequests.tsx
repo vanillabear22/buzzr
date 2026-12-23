@@ -24,7 +24,7 @@ export function ClaimRequests({ view, disabled = false }: { view: HostView; disa
               title={m.host_claim_accept({ name: player.name })} onClick={() => resolve(claim.id, true)}>
               <Check aria-hidden="true" />
             </Button>
-            <Button type="button" size="icon-sm" variant="outline" disabled={busy || disabled} aria-label={m.host_claim_reject({ name: player.name })}
+            <Button type="button" size="icon-sm" variant="secondary" disabled={busy || disabled} aria-label={m.host_claim_reject({ name: player.name })}
               title={m.host_claim_reject({ name: player.name })} onClick={() => resolve(claim.id, false)}>
               <X aria-hidden="true" />
             </Button>

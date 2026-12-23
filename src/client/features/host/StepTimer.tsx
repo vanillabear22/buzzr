@@ -1,7 +1,6 @@
 import type { TimerView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { useCountdown } from '@/lib/hooks/use-countdown';
-import { isTimeUp } from '@/lib/seconds';
 import { formatClock } from '@/lib/clock';
 
 /**
@@ -11,7 +10,7 @@ import { formatClock } from '@/lib/clock';
 export function StepTimer({ timer, label, color }: { timer: TimerView; label: string; color?: string }) {
   const countdown = useCountdown(timer);
   if (!countdown) return null;
-  const up = isTimeUp(countdown.remainingMs);
+  const up = countdown.remainingMs <= 0;
   return (
     <div className={color ? 'flex items-center gap-2.5' : 'flex items-center gap-2.5 text-primary'} style={color ? { color } : undefined}>
       <div aria-hidden="true" className="h-1.5 w-[220px] overflow-hidden rounded-full bg-muted">

@@ -187,7 +187,7 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           </Button>
           {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
           <span className="flex-1" />
-          <Button type="button" className="h-11 rounded-lg px-4 text-[15px] font-semibold" onClick={() => close(false)}>
+          <Button type="button" size="main" onClick={() => close(false)}>
             {m.host_settings_done()}
             <Kbd>Enter</Kbd>
           </Button>

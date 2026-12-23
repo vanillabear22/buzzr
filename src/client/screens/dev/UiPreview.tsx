@@ -69,18 +69,8 @@ export function Component() {
           ))}
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="w-12 font-mono text-xs text-haze">иконки</span>
-            <Button variant="ghost" size="icon-xs" aria-label="xs">×</Button>
             <Button variant="ghost" size="icon-sm" aria-label="sm">×</Button>
             <Button variant="secondary" size="icon-sm" aria-label="sm">↑</Button>
-          </div>
-        </Section>
-
-        <Section title="Ещё есть в коде — кандидаты на замену стандартом">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button size="sm">size sm (12 мест)</Button>
-            <Button>size default</Button>
-            <Button variant="outline">variant outline (3 места)</Button>
-            <Button variant="link">variant link</Button>
           </div>
         </Section>
 

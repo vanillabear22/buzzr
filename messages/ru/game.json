@@ -10,7 +10,6 @@
   "game_result_correct_delta": "Верно! {delta}",
   "game_result_wrong_free": "Неверно, без штрафа",
   "game_result_wrong": "Неверно {delta}",
-  "game_score_aria": "Счёт",
   "game_scoreboard_aria": "Счёт игроков",
   "game_status_choosing": "выбирает",
   "game_final_stats": "верно {correct} · неверно {wrong}",

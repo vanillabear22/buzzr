@@ -33,13 +33,10 @@ function IntentButton({ intent, run, busy, hotkey, look = 'main', children }: In
     <Button
       type="button"
       variant={look === 'main' ? 'default' : look === 'wrong' ? 'secondary' : 'ghost'}
+      size={look === 'quiet' ? 'bar' : 'main'}
       disabled={busy}
       aria-keyshortcuts={hotkey && HOTKEY_ARIA[hotkey]}
-      className={cn(
-        'rounded-lg font-semibold',
-        look === 'quiet' ? 'h-[34px] px-3 text-[13px] text-haze' : 'h-11 px-4 text-[15px]',
-        look === 'wrong' && 'text-destructive',
-      )}
+      className={cn(look === 'quiet' && 'text-haze', look === 'wrong' && 'text-destructive')}
       onClick={(event) => {
         event.currentTarget.blur();
         void run(intent);

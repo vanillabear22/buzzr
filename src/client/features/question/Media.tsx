@@ -1,7 +1,8 @@
 import { m } from '@/i18n';
+import { formatSeconds } from '@/lib/clock';
 import { Pause, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { MediaItem } from './media-item.ts';
+import type { MediaItem } from './layout.ts';
 import { useMediaPlayback, type ScreenPlayback } from './use-media-playback.ts';
 
 interface MediaProps {
@@ -18,11 +19,6 @@ function FitFrame({ fit, children }: { fit: MediaProps['fit']; children: React.R
     ? 'relative grid min-h-12 w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center'
     : 'relative min-h-[20vh] w-full flex-1';
   return <div className={frameClass}>{children}</div>;
-}
-
-function time(seconds: number): string {
-  const total = Math.floor(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 /** Позиция клипа для полосы прогресса; длительность ограничена `durationSec` из пакета. */
@@ -160,7 +156,7 @@ export function PlaybackBlock({
     // shortcut: несколько видимых аудио сразу лягут друг на друга; в пакетах такого не встречали
     <div
       role="img"
-      aria-label={m.game_media_audio_playing({ position: time(clock.position), duration: time(clock.duration) })}
+      aria-label={m.game_media_audio_playing({ position: formatSeconds(clock.position), duration: formatSeconds(clock.duration) })}
       className="absolute top-7 right-7 z-20 flex items-center gap-3.5 rounded-full bg-muted px-[18px] py-2"
     >
       <span className="flex h-8 items-center gap-1">
@@ -172,7 +168,7 @@ export function PlaybackBlock({
         <span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
       </span>
       <span className="font-mono text-[15px] text-haze tabular-nums">
-        {time(clock.position)} / {time(clock.duration)}
+        {formatSeconds(clock.position)} / {formatSeconds(clock.duration)}
       </span>
     </div>
   );

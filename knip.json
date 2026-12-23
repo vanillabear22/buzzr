@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/shared/siq/index.ts", "src/server/services/siq-worker.ts", "e2e/dev-room.ts"],
+  "entry": ["src/shared/siq/index.ts", "src/server/services/siq-worker.ts"],
   "ignoreDependencies": ["@inlang/plugin-message-format"],
   "ignoreIssues": {
     "src/client/ui/**": ["exports"]
