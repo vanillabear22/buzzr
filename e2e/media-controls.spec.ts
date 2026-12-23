@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildSiq } from '../src/shared/siq/testing/buildSiq.ts';
+import { createRoom } from './room.ts';
 
 interface Playback {
   paused: boolean;
@@ -46,9 +47,7 @@ test('пульт управляет звуком вопроса и раскры�
   try {
     const screen = await screenContext.newPage();
     const phone = await phoneContext.newPage();
-    await host.goto('/');
-    await host.getByRole('link', { name: 'Создать комнату' }).click();
-    const screenLink = host.getByRole('link', { name: 'Открыть экран' });
+    const screenLink = await createRoom(host);
     await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
     const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
     const screenPath = screenUrl.pathname + screenUrl.search;

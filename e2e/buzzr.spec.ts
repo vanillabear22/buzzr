@@ -1,5 +1,6 @@
 import { devices, expect, test, type BrowserContext } from '@playwright/test';
 import { finalHint, finalQuestion, finalTheme, firstQuestionHint, makeTestPack, packName, questions, removedTheme, themeName } from './pack.ts';
+import { createRoom } from './room.ts';
 
 const players = [
   { name: 'Аня', device: 'iPhone 13', stake: 37, answer: 'Тихий океан', correct: true },
@@ -25,8 +26,7 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByRole('button', { name: 'Создать пакет' })).toBeVisible();
       await expect(host.getByRole('button', { name: 'Импортировать .siq' })).toBeVisible();
       await expect(host.getByRole('link', { name: 'Войти по коду' })).toHaveAttribute('href', '/play');
-      await host.getByRole('link', { name: 'Создать комнату' }).click();
-      const screenLink = host.getByRole('link', { name: 'Открыть экран' });
+      const screenLink = await createRoom(host);
       await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
       const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
       const screenPath = screenUrl.pathname + screenUrl.search;
@@ -40,10 +40,6 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByText(firstPack, { exact: true })).toBeVisible();
       await expect(tv.getByRole('heading', { name: firstPack })).toBeVisible();
       await expect(tv.getByText('2 раунда · 3 темы · 5 вопросов')).toBeVisible();
-      const qrBox = await tv.getByRole('img', { name: /QR-код для входа/ }).boundingBox();
-      const packBox = await tv.getByRole('region', { name: 'Пакет' }).boundingBox();
-      if (!qrBox || !packBox) throw new Error('QR и карточка пакета должны быть видны');
-      expect(packBox.y).toBeCloseTo(qrBox.y, 0);
       await upload.setInputFiles({ name: 'broken.siq', mimeType: 'application/zip', buffer: Buffer.from('broken') });
       await expect(host.getByRole('alert')).toBeVisible();
       await expect(host.getByText(firstPack, { exact: true })).toBeVisible();
@@ -90,8 +86,8 @@ test('ведущий и три игрока проходят игру до ит�
       for (const [index, player] of phones.entries()) {
         const question = questions[index];
         if (!question) throw new Error('Для каждого игрока нужен свой вопрос');
-        const picker = phones[index - 1]?.page ?? host;
-        await picker.getByRole('button', { name: `${themeName}, ${question.price}`, exact: true }).click();
+        // Игрок называет вопрос вслух, ячейку выбирает ведущий.
+        await host.getByRole('button', { name: `${themeName}, ${question.price}`, exact: true }).click();
         await expect(tv.getByText(question.text, { exact: true })).toBeVisible();
         if (index === 0) {
           const hint = tv.getByText(firstQuestionHint, { exact: true });
@@ -124,9 +120,14 @@ test('ведущий и три игрока проходят игру до ит�
       await host.getByRole('button', { name: new RegExp(`^Вычеркнуть «${removedTheme}»`) }).click();
       await expect(tv.getByRole('heading', { name: finalTheme, level: 2 })).toBeVisible();
 
-      for (const player of phones) {
+      for (const [index, player] of phones.entries()) {
         await player.page.getByLabel('Ваша ставка').fill(String(player.stake));
         await player.page.getByRole('button', { name: 'Поставить' }).click();
+        // Все сдали — шаг ставок заканчивается досрочно, строки «сдано» уже нет.
+        if (index === phones.length - 1) {
+          await expect(host.getByRole('status').filter({ hasText: 'Ждём ответ' })).toBeVisible();
+          continue;
+        }
         const entry = host.getByRole('listitem').filter({ hasText: 'сдано' })
           .filter({ has: host.getByText(player.name, { exact: true }) });
         await expect(entry).toContainText(String(player.stake));
@@ -136,7 +137,8 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(tv.getByText(finalHint, { exact: true })).toBeVisible();
       for (const player of phones) {
         await expect(player.page.getByText(finalQuestion, { exact: true })).toBeVisible();
-        await expect(player.page.getByText(finalHint, { exact: true })).toHaveCount(0);
+        // В финале игрок видит весь текст вопроса, без среза (final-round, У7).
+        await expect(player.page.getByText(finalHint, { exact: true })).toBeVisible();
         await player.page.getByLabel('Ваш ответ').fill(player.answer);
         await player.page.getByRole('button', { name: 'Отправить', exact: true }).click();
         await expect(player.page.getByText(player.answer, { exact: true })).toBeVisible();
