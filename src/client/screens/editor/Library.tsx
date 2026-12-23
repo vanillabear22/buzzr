@@ -12,7 +12,7 @@ import { editorJson, editorMessage } from '@/lib/editor';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { editor } from '../../../shared/protocol/editor.ts';
 
-/** «Создать пакет» и «Импортировать .siq»; `children` — доп. кнопки в том же ряду. */
+/** «Создать пакет» и «Импортировать»; `children` — доп. кнопки в том же ряду. */
 export function LibraryActions({ className, children }: { className?: string; children?: React.ReactNode }) {
   const navigate = useNavigate();
   const file = useRef<HTMLInputElement>(null);

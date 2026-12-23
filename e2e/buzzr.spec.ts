@@ -24,7 +24,7 @@ test('ведущий и три игрока проходят игру до ит�
       await host.goto('/');
       await expect(host.getByRole('textbox')).toHaveCount(0);
       await expect(host.getByRole('button', { name: 'Создать пакет' })).toBeVisible();
-      await expect(host.getByRole('button', { name: 'Импортировать .siq' })).toBeVisible();
+      await expect(host.getByRole('button', { name: 'Импортировать' })).toBeVisible();
       await expect(host.getByRole('link', { name: 'Войти по коду' })).toHaveAttribute('href', '/play');
       const screenLink = await createRoom(host);
       await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);

@@ -12,7 +12,7 @@ test('автор создаёт пакет, скачивает, открывае
   await page.getByRole('textbox', { name: 'Вопрос', exact: true }).fill('Столица Италии?');
   await page.getByLabel('Правильные ответы, по одному в строке').fill('Рим');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Скачать .siq' }).click();
+  await page.getByRole('button', { name: 'Скачать' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('Столицы.siq');
   await page.goto('/editor');
