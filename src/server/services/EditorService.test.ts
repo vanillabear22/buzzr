@@ -38,6 +38,8 @@ it('конкурирующая запись отклоняется, копия �
   await expect(service.save(a, a.draft)).rejects.toMatchObject({ code: 'not_found' });
   expect((await service.read(copy.id, copy.draft.logo!)).data).toEqual(png);
   expect(await service.list()).toMatchObject([{ name: 'B' }]);
+  expect((await service.list())[0]!.issues).toBeGreaterThan(0);
+  expect(Object.keys((await service.list())[0]!)).not.toContain('draft');
   await expect(service.snapshot(copy)).rejects.toMatchObject({ code: 'draft_invalid' });
 });
 
@@ -54,6 +56,7 @@ it('подтверждает импорт, отменяет и выдаёт не
   expect((await snapshot).pack.name).toBe('А');
   await expect(service.export(a)).rejects.toMatchObject({ code: 'revision_conflict' });
   expect(importSiq(await service.export(updated)).pack.name).toBe('Б');
+  expect(await service.list()).toMatchObject([{ id: a.id, name: 'Б', issues: 0 }]);
 });
 
 it('экспорт отказывает кодом, если пакет нельзя записать в .siq', async () => {

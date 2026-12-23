@@ -51,6 +51,8 @@ function fakePacks(ids: string[]): PackLibrary & { removed: string[] } {
       if (!ids.includes(id)) return Promise.reject(new Error('invalid package'));
       return Promise.resolve({ summary: summary(id), report });
     },
+    // снимок черновика: id пакета — его название
+    importDraft: ({ pack }) => Promise.resolve({ summary: summary(pack.name), report: { ...report, sourceVersion: 'draft' } }),
   };
 }
 
@@ -677,6 +679,52 @@ describe('RoomService', () => {
       await expect(rooms.replacePack(hostToken, Uint8Array.of(2))).rejects.toSatisfy((e) => codeOf(e) === 'forbidden');
       expect(rooms.hostView(code).pack?.id).toBe('p1');
       expect(packs.removed).toEqual(['p2']);
+    });
+
+    it('черновик ставится снимком, прежний пакет убирается, правка черновика пакет не трогает', async () => {
+      const env = setup();
+      const snapshot = vi.fn((v: { id: string }) => Promise.resolve({ pack: { ...samplePack(), name: v.id }, media: [] }));
+      const rooms = env.build({ drafts: { snapshot } });
+      const { code, hostToken } = rooms.createRoom();
+      rooms.joinPlayer(code, 'Аня');
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      const result = await rooms.replacePackFromDraft(hostToken, { id: 'p2', revision: 3 });
+      expect(result.report.sourceVersion).toBe('draft');
+      expect(snapshot).toHaveBeenCalledWith({ id: 'p2', revision: 3 });
+      expect(rooms.hostView(code).pack).toEqual({ id: 'p2', name: 'Пакет p2' });
+      expect(env.packs.removed).toEqual(['p1']);
+      await rooms.hostAction(code, { type: 'start' });
+      expect(snapshot).toHaveBeenCalledOnce();
+    });
+
+    it('ошибка снимка черновика не меняет пакет комнаты', async () => {
+      const env = setup();
+      const failure = Object.assign(new Error('revision_conflict'), { code: 'revision_conflict' });
+      const rooms = env.build({ drafts: { snapshot: () => Promise.reject(failure) } });
+      const { code, hostToken } = rooms.createRoom();
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      await expect(rooms.replacePackFromDraft(hostToken, { id: 'p2', revision: 1 })).rejects.toBe(failure);
+      expect(rooms.hostView(code).pack?.id).toBe('p1');
+      expect(env.packs.removed).toEqual([]);
+    });
+
+    it('черновик: чужой токен, вне лобби и во время импорта — отказ', async () => {
+      const env = setup();
+      const rooms = env.build({ drafts: { snapshot: (v) => Promise.resolve({ pack: { ...samplePack(), name: v.id }, media: [] }) } });
+      const { code, hostToken } = rooms.createRoom();
+      await expect(rooms.replacePackFromDraft('nope', { id: 'p2', revision: 1 })).rejects.toSatisfy((e) => codeOf(e) === 'forbidden');
+      rooms.joinPlayer(code, 'Аня');
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      const importSiq = env.packs.importSiq;
+      env.packs.importSiq = async (bytes) => {
+        await expect(rooms.replacePackFromDraft(hostToken, { id: 'p2', revision: 1 })).rejects.toSatisfy((e) => codeOf(e) === 'pack_importing');
+        return importSiq(bytes);
+      };
+      await rooms.replacePack(hostToken, Uint8Array.of(2));
+      env.packs.importSiq = importSiq;
+      await rooms.hostAction(code, { type: 'start' });
+      await expect(rooms.replacePackFromDraft(hostToken, { id: 'p1', revision: 1 })).rejects.toSatisfy((e) => codeOf(e) === 'not_in_lobby');
+      expect(rooms.hostView(code).pack?.id).toBe('p2');
     });
 
     it('во время замены блокируются повторная загрузка и запуск игры', async () => {

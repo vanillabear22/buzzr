@@ -50,6 +50,28 @@ describe('PackService', () => {
     expect(parse).toHaveBeenCalledOnce();
   });
 
+  it('importDraft сохраняет снимок черновика без неиспользуемых медиа', async () => {
+    const { pack, media } = importSiq(siq());
+    const unused = { path: 'Images/unused.png', data: new Uint8Array(7) };
+    const { summary, report } = await service.importDraft({ pack, media: [...media, unused] });
+    expect(PackSummary.safeParse(summary).success).toBe(true);
+    expect(summary).toMatchObject({ name: 'Тест', rounds: 1, questions: 1, mediaCount: 1, warnings: 0, sourceVersion: 'draft' });
+    expect(report).toEqual({ sourceVersion: 'draft', stats: { rounds: 1, themes: 1, questions: 1, media: 1 }, warnings: [] });
+    expect((await service.get(summary.id))?.pack).toEqual(pack);
+    expect(Object.keys((await service.get(summary.id))!.media)).toEqual(['Images/pic.png']);
+  });
+
+  it('id снимка — по содержимому: тот же снимок не публикуется второй раз, правка даёт новый', async () => {
+    const { pack, media } = importSiq(siq());
+    const first = await service.importDraft({ pack, media });
+    const unused = { path: 'Images/unused.png', data: new Uint8Array(7) };
+    expect(await service.importDraft({ pack, media: [...media, unused] })).toEqual(first);
+    const renamed = await service.importDraft({ pack: { ...pack, name: 'Другое' }, media });
+    expect(renamed.summary.id).not.toBe(first.summary.id);
+    const changedImage = await service.importDraft({ pack, media: [{ ...media[0]!, data: new Uint8Array(51) }] });
+    expect(changedImage.summary.id).not.toBe(first.summary.id);
+  });
+
   it('init при старте удаляет пакеты, которые не нужны восстановленным комнатам', async () => {
     const kept = await service.importSiq(siq('Нужный'));
     const dropped = await service.importSiq(siq('Лишний'));

@@ -1,7 +1,9 @@
 import { Loader2 } from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { ImportWarning, PackInfo } from '../../../shared/protocol/index.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HOST_TOKEN_HEADER, type ImportWarning, type PackInfo } from '../../../shared/protocol/index.ts';
+import { editor } from '../../../shared/protocol/editor.ts';
 import { describeError } from '@/lib/ack';
+import { EditorFailureError, editorJson, editorMessage } from '@/lib/editor';
 import { m } from '@/i18n';
 import { formatBytes, formatDate, packStatsParts } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
@@ -14,6 +16,7 @@ import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
 import { DisclosureSummary } from './Disclosure.tsx';
 import { ImportWarningList } from './ImportWarningList.tsx';
+import { OwnPacks, type OwnPack } from './OwnPacks.tsx';
 
 interface RoomPackProps {
   hostToken: string;
@@ -32,7 +35,34 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
   const [request, setRequest] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // null — «Моих пакетов» нет: пульт открыт не через localhost этого компьютера
+  const [own, setOwn] = useState<OwnPack[] | null>(null);
+  const [ownOpen, setOwnOpen] = useState(false);
   const id = selected?.id;
+
+  const loadOwn = useCallback(() => editorJson('list').then((data) => setOwn(editor.library.parse(data))).catch(() => setOwn(null)), []);
+  useEffect(() => { void loadOwn(); }, [loadOwn]);
+
+  async function playOwn(pack: OwnPack) {
+    if (starting || !hostReady) return;
+    setUploadError(null);
+    const result = await runUpload(async () => {
+      onUploadingChange(true);
+      try {
+        await editorJson('play', { id: pack.id, revision: pack.revision }, { [HOST_TOKEN_HEADER]: hostToken });
+      } finally {
+        onUploadingChange(false);
+      }
+    });
+    if (result.ok) setOwnOpen(false);
+    else if (!result.ignored) {
+      const code = result.error instanceof EditorFailureError ? result.error.detail.code : null;
+      const changed = code === 'revision_conflict' || code === 'not_found';
+      setUploadError(changed ? m.packs_own_changed() : editorMessage(result.error));
+      if (changed) void loadOwn();
+      setOwnOpen(false);
+    }
+  }
 
   useCallEffect(
     () => (hostReady && id ? call('host:packInfo', {}) : null),
@@ -73,6 +103,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
   const selectedError = infoError?.id === id ? infoError : null;
   const canUpload = !uploading && !starting && hostReady;
   const pick = () => input.current?.click();
+  const openOwn = () => { void loadOwn(); setOwnOpen(true); };
 
   return (
     <section
@@ -104,10 +135,15 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
       <div className="flex items-center gap-3">
         <h2 id="lobby-pack-heading" className="text-[13px] font-semibold text-haze">{m.host_lobby_pack_title()}</h2>
         <span className="flex-1" />
+        {selected && own && (
+          <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={openOwn}>
+            {m.packs_own()}
+          </Button>
+        )}
         {selected && (
           <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={pick}>
             {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-            {uploading ? m.packs_uploading() : m.packs_replace()}
+            {uploading ? m.packs_uploading() : own ? m.packs_from_disk() : m.packs_replace()}
           </Button>
         )}
       </div>
@@ -129,12 +165,18 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         <div className="flex flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] bg-bar p-6 text-center">
           <p className="text-lg font-semibold">{m.packs_empty_title()}</p>
           <p className="text-sm text-haze">{m.packs_empty_hint()}</p>
-          <Button type="button" className="h-11 rounded-lg px-4 text-[15px] font-semibold" disabled={!canUpload} onClick={pick}>
-            {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-            {uploading ? m.packs_uploading() : m.packs_upload()}
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            {own && <Button type="button" variant="secondary" size="main" disabled={!canUpload} onClick={openOwn}>{m.packs_own()}</Button>}
+            <Button type="button" size="main" disabled={!canUpload} onClick={pick}>
+              {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
+              {uploading ? m.packs_uploading() : m.packs_upload()}
+            </Button>
+          </div>
         </div>
       )}
+      <Panel open={ownOpen} onOpenChange={setOwnOpen} title={m.packs_own()}>
+        {own && <OwnPacks packs={own} disabled={!canUpload} onPick={(pack) => void playOwn(pack)} />}
+      </Panel>
 
       {selectedError && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -205,7 +247,7 @@ function PackDetails({ pack }: { pack: PackInfo }) {
     [m.packs_meta_difficulty(), pack.difficulty?.toString()],
     [m.packs_meta_restriction(), pack.restriction],
     [m.packs_meta_tags(), pack.tags.join(', ')],
-    [m.packs_meta_format(), `SIQ v${pack.summary.sourceVersion}`],
+    [m.packs_meta_format(), pack.summary.sourceVersion === 'draft' ? m.packs_own() : `SIQ v${pack.summary.sourceVersion}`],
     [m.packs_meta_uploaded(), formatDate(pack.summary.importedAt)],
   ].filter(([, value]) => value);
 

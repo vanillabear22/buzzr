@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { Pack, type ContentItem, type Question } from '../pack/index.ts';
+import { Pack, packMediaPaths, type ContentItem, type Question } from '../pack/index.ts';
 import { importSiq } from './import.ts';
 import type { MediaFile } from './types.ts';
 
@@ -98,11 +98,7 @@ function normalized(input: Pack) {
 export function exportSiq(input: Pack, media: MediaFile[], maxBytes = 512 * 1024 ** 2, maxExpanded = 1024 ** 3) {
   const pack = Pack.parse(input);
   const files = new Map(media.map((file) => [file.path, file.data]));
-  const paths = new Set<string>();
-  if (pack.logo) paths.add(pack.logo);
-  for (const r of pack.rounds) for (const t of r.themes) for (const q of t.questions) {
-    for (const block of [...q.content, ...q.answerContent]) if (block.kind !== 'text') paths.add(block.src);
-  }
+  const paths = packMediaPaths(pack);
   const xml = strToU8(serializeV5(pack));
   const entries: Record<string, Uint8Array> = { 'content.xml': xml };
   let size = xml.length;

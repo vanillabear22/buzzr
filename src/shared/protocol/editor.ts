@@ -15,7 +15,8 @@ const version = z.object({ id, revision });
 /** JSON-часть HTTP API. Вложения и готовый архив передаются отдельно от документа. */
 export const editor = {
   session: z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }),
-  library: z.array(summary),
+  /** `issues` — число ошибок проверки: черновик с ошибками нельзя поставить в комнату. */
+  library: z.array(summary.extend({ issues: z.int().nonnegative() })),
   document: summary.extend({ draft: PackDraft, media: z.array(attachment) }),
   params: z.object({ id }),
   save: version.extend({ draft: PackDraft }),
@@ -25,6 +26,8 @@ export const editor = {
   previewImport: z.object({ importId: id, name: z.string(), report: ImportReport }),
   finishImport: z.object({ importId: id, confirm: z.boolean() }),
   export: version,
+  /** Поставить снимок черновика в комнату ведущего. */
+  play: version,
   failure: z.object({
     error: z.object({
       code: z.union([HttpErrorCode, z.enum(['revision_conflict', 'draft_invalid', 'export_failed', 'unsupported_media'])]),

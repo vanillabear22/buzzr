@@ -35,6 +35,7 @@ const packs: PackLibrary = {
     ),
   remove: () => Promise.resolve(false),
   importSiq: () => Promise.resolve({ summary: packSummary, report }),
+  importDraft: () => Promise.resolve({ summary: packSummary, report }),
 };
 
 beforeEach(async () => {

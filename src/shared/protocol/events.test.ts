@@ -82,6 +82,13 @@ describe('http', () => {
     expect(UploadPackResponse.parse(body)).toEqual(body);
   });
 
+  it('снимок из «Моих пакетов» — sourceVersion draft', () => {
+    const draft = { ...summary, sourceVersion: 'draft' };
+    expect(PackSummary.parse(draft)).toEqual(draft);
+    expect(UploadPackResponse.parse({ pack: draft, report: { sourceVersion: 'draft', stats: { rounds: 1, themes: 1, questions: 5, media: 0 }, warnings: [] } }).pack).toEqual(draft);
+    expect(PackSummary.safeParse({ ...summary, sourceVersion: 6 }).success).toBe(false);
+  });
+
   it('старый сохранённый отчёт с message в warnings читается, message сохраняется', () => {
     const legacy = {
       sourceVersion: 4,

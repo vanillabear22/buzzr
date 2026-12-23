@@ -128,3 +128,13 @@ export const Pack = z.object({
   rounds: z.array(Round).min(1),
 });
 export type Pack = z.infer<typeof Pack>;
+
+/** Пути медиа, на которые ссылается пакет: логотип, содержимое и показ ответа. */
+export function packMediaPaths(pack: Pack): Set<string> {
+  const paths = new Set<string>();
+  if (pack.logo) paths.add(pack.logo);
+  for (const r of pack.rounds) for (const t of r.themes) for (const q of t.questions) {
+    for (const block of [...q.content, ...q.answerContent]) if (block.kind !== 'text') paths.add(block.src);
+  }
+  return paths;
+}

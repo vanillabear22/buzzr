@@ -31,9 +31,10 @@ async function sessionToken() {
   return editor.session.parse(await session.json()).token;
 }
 
-export async function requestEditor(action: string, data: unknown = {}): Promise<Response> {
+/** `extra` — дополнительные заголовки, например токен ведущего для `play`. */
+export async function requestEditor(action: string, data: unknown = {}, extra: Record<string, string> = {}): Promise<Response> {
   token ||= await sessionToken();
-  const headers: Record<string, string> = { 'x-buzzr-editor': '1', 'x-editor-token': token };
+  const headers: Record<string, string> = { ...extra, 'x-buzzr-editor': '1', 'x-editor-token': token };
   let body: FormData | string;
   if (data instanceof File) {
     body = new FormData();
@@ -56,6 +57,6 @@ export async function requestEditor(action: string, data: unknown = {}): Promise
   return res;
 }
 
-export async function editorJson(action: string, data?: unknown): Promise<unknown> {
-  return (await requestEditor(action, data)).json();
+export async function editorJson(action: string, data?: unknown, extra?: Record<string, string>): Promise<unknown> {
+  return (await requestEditor(action, data, extra)).json();
 }

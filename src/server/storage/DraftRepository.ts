@@ -21,13 +21,14 @@ export class DraftRepository {
     return files.filter((f) => f.isDirectory() && editor.params.safeParse({ id: f.name }).success);
   }
 
+  /** Все читаемые черновики, новые первыми. */
   async list() {
-    const docs = [];
+    const docs: DraftDocument[] = [];
     for (const dir of await this.directories()) {
       const doc = await this.get(dir.name).catch(() => null);
       if (doc) docs.push(doc);
     }
-    return editor.library.parse(docs).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return docs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   async get(id: string): Promise<DraftDocument | null> {

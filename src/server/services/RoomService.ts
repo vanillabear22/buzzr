@@ -20,7 +20,7 @@ import {
 import { AppError, type RoomSummary, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
-import type { Broadcaster, GameHistory, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
+import type { Broadcaster, DraftSnapshots, GameHistory, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player';
 
@@ -71,6 +71,8 @@ export interface RoomServiceDeps {
   store?: RoomStore;
   /** История законченных партий; без неё партии не сохраняются. */
   history?: GameHistory;
+  /** Черновики редактора для «Моих пакетов»; без них пакет ставится только файлом. */
+  drafts?: DraftSnapshots;
 }
 
 interface Room {
@@ -337,6 +339,14 @@ export class RoomService implements HostPackUpload {
     const room = this.roomByHostToken(token);
     if (!room) throw new AppError('forbidden');
     return this.installPack(room, () => this.deps.packs.importSiq(bytes), token);
+  }
+
+  /** Снимок черновика как пакет комнаты (packs, «Пакет из „Моих пакетов“»). */
+  async replacePackFromDraft(token: string, version: { id: string; revision: number }): Promise<UploadPackResponse> {
+    const room = this.roomByHostToken(token);
+    const drafts = this.deps.drafts;
+    if (!room || !drafts) throw new AppError('forbidden');
+    return this.installPack(room, async () => this.deps.packs.importDraft(await drafts.snapshot(version)), token);
   }
 
   /** Время сервера для сверки часов клиента. */

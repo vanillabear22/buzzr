@@ -2,8 +2,10 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { editor, type EditorFailure } from '../../shared/protocol/editor.ts';
+import { AppError, HOST_TOKEN_HEADER } from '../../shared/protocol/index.ts';
 import { SiqImportError } from '../../shared/siq/index.ts';
 import { EditorError, type EditorService } from '../services/EditorService.ts';
+import type { HostPackUpload } from '../services/ports.ts';
 import { isLoopback } from './loopback.ts';
 
 async function file(req: FastifyRequest) {
@@ -19,7 +21,8 @@ function local(req: FastifyRequest) {
     && origin === 'http://' + host && req.headers['x-buzzr-editor'] === '1';
 }
 
-export async function registerEditor(app: FastifyInstance, service: EditorService) {
+/** `rooms` — установка снимка черновика в комнату ведущего (`/api/editor/play`). */
+export async function registerEditor(app: FastifyInstance, service: EditorService, rooms: Pick<HostPackUpload, 'replacePackFromDraft'>) {
   const token = randomBytes(32).toString('hex');
   await app.register(async (scope) => {
     const route = scope.withTypeProvider<ZodTypeProvider>();
@@ -34,6 +37,8 @@ export async function registerEditor(app: FastifyInstance, service: EditorServic
       let error: EditorFailure;
       if (err instanceof EditorError) error = { code: err.code, issues: err.issues };
       else if (err instanceof SiqImportError) error = { code: err.code };
+      else if (err instanceof AppError && err.code === 'forbidden') error = { code: 'forbidden' };
+      else if (err instanceof AppError && (err.code === 'not_in_lobby' || err.code === 'pack_importing')) error = { code: 'pack_conflict' };
       else if (status === 413) error = { code: 'too_large' };
       else if (status && status >= 400 && status < 500) error = { code: 'invalid_file' };
       else {
@@ -68,6 +73,11 @@ export async function registerEditor(app: FastifyInstance, service: EditorServic
     route.post('/api/editor/import', async (req) => service.preview(await file(req)));
     route.post('/api/editor/confirm', { schema: { body: editor.finishImport } }, async (req) =>
       (await service.confirm(req.body.importId, req.body.confirm)) ?? {});
+    route.post('/api/editor/play', { schema: { body: editor.play } }, async (req) => {
+      const hostToken = req.headers[HOST_TOKEN_HEADER];
+      if (typeof hostToken !== 'string') throw new AppError('forbidden');
+      return rooms.replacePackFromDraft(hostToken, req.body);
+    });
     route.post('/api/editor/export', { schema: { body: editor.export } }, async (req, reply) => {
       const bytes = await service.export(req.body);
       return reply.type('application/octet-stream').send(Buffer.from(bytes));

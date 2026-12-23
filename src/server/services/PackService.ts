@@ -3,9 +3,9 @@ import { getAsset, isSea } from 'node:sea';
 import { Worker } from 'node:worker_threads';
 import { mediaUrl } from '../../shared/game/index.ts';
 import { SiqExportError } from '../../shared/siq/export.ts';
-import { Pack } from '../../shared/pack/index.ts';
+import { Pack, packMediaPaths } from '../../shared/pack/index.ts';
 import { ImportReport, PackId, type PackInfo, type PackSummary } from '../../shared/protocol/index.ts';
-import { SiqImportError, type SiqImportErrorCode, type SiqImportResult } from '../../shared/siq/index.ts';
+import { SiqImportError, type MediaFile, type SiqImportErrorCode, type SiqImportResult } from '../../shared/siq/index.ts';
 import { PackRepository, type MediaNames } from '../storage/PackRepository.ts';
 import type { PackLibrary } from './ports.ts';
 
@@ -123,6 +123,33 @@ export class PackService implements PackLibrary {
     if (existing) return existing;
     const { pack, media, report } = await this.parse(bytes);
     return this.publish(id, { pack, media, report });
+  }
+
+  /**
+   * Снимок черновика из «Моих пакетов» как пакет комнаты, без сборки `.siq`. Хранятся только медиа, на которые
+   * ссылается пакет; id — sha256 содержимого снимка, поэтому тот же снимок не публикуется дважды.
+   */
+  async importDraft({ pack, media }: { pack: Pack; media: MediaFile[] }): Promise<{ summary: PackSummary; report: ImportReport }> {
+    const paths = [...packMediaPaths(pack)].sort();
+    const files = new Map(media.map((file) => [file.path, file]));
+    const used = paths.flatMap((path) => files.get(path) ?? []);
+    const hash = createHash('sha256').update(JSON.stringify(pack));
+    // длина в заголовке файла: границы путей и байтов не перепутать
+    for (const file of used) hash.update(`\0${file.path}\0${file.data.byteLength}\0`).update(file.data);
+    const id = hash.digest('hex');
+    const existing = await this.published(id);
+    if (existing) return existing;
+    const report: ImportReport = {
+      sourceVersion: 'draft',
+      stats: {
+        rounds: pack.rounds.length,
+        themes: pack.rounds.reduce((count, round) => count + round.themes.length, 0),
+        questions: pack.rounds.reduce((count, round) => count + round.themes.reduce((n, theme) => n + theme.questions.length, 0), 0),
+        media: used.length,
+      },
+      warnings: [],
+    };
+    return this.publish(id, { pack, media: used, report });
   }
 
   private async publish(id: string, { pack, media, report }: SiqImportResult) {

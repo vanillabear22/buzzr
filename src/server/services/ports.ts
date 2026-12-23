@@ -1,7 +1,7 @@
 import type { Pack } from '../../shared/pack/index.ts';
 import type { HostAddresses, MediaCommand, MediaStatus, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { GameRecord, GameSummary, HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
-import type { ImportReport } from '../../shared/siq/index.ts';
+import type { ImportReport, MediaFile } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 
 /** Сохранение комнат на диск (connection, З3). Не ждёт записи; ошибки — в лог. */
@@ -46,6 +46,14 @@ export interface PackLibrary {
   remove(id: string): Promise<boolean>;
   /** Бросает `SiqImportError` при фатальной ошибке импорта. */
   importSiq(bytes: Uint8Array): Promise<{ summary: PackSummary; report: ImportReport }>;
+  /** Снимок черновика как пакет комнаты (packs, «Пакет из „Моих пакетов“»). */
+  importDraft(snapshot: { pack: Pack; media: MediaFile[] }): Promise<{ summary: PackSummary; report: ImportReport }>;
+}
+
+/** Снимок черновика редактора: проверенный пакет и его медиа (pack-editor, «Передача в игру»). */
+export interface DraftSnapshots {
+  /** Бросает ошибку редактора: `not_found`, `revision_conflict`, `draft_invalid`. */
+  snapshot(version: { id: string; revision: number }): Promise<{ pack: Pack; media: MediaFile[] }>;
 }
 
 /** Планировщик таймеров (в тестах подменяется фейком). */
@@ -59,4 +67,5 @@ export interface HostPackUpload {
   /** `true`, если токен принадлежит ведущему какой-либо активной комнаты. */
   isHostToken(token: string): boolean;
   replacePack(token: string, bytes: Uint8Array): Promise<UploadPackResponse>;
+  replacePackFromDraft(token: string, version: { id: string; revision: number }): Promise<UploadPackResponse>;
 }

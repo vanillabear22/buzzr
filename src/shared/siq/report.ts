@@ -71,7 +71,8 @@ export const ImportWarning = z.object({
 export type ImportWarning = z.infer<typeof ImportWarning>;
 
 export const ImportReport = z.object({
-  sourceVersion: z.union([z.literal(4), z.literal(5)]),
+  /** Версия SIQ или `draft` — снимок из «Моих пакетов». */
+  sourceVersion: z.union([z.literal(4), z.literal(5), z.literal('draft')]),
   stats: z.object({
     rounds: z.number(),
     themes: z.number(),

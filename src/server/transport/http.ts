@@ -20,7 +20,7 @@ import { isLocalMachine } from './loopback.ts';
 
 export interface HttpDeps {
   packs: PackService;
-  hostPacks: HostPackUpload;
+  hostPacks: Pick<HostPackUpload, 'isHostToken' | 'replacePack'>;
   clientDir: string;
 }
 

@@ -10,7 +10,8 @@ describe('редактор', () => {
   it('проверяет сессию, список и документ', () => {
     expect(editor.session.safeParse({ token: id + id }).success).toBe(true);
     expect(editor.session.safeParse({ token: '' }).success).toBe(false);
-    expect(editor.library.parse([summary])).toEqual([summary]);
+    expect(editor.library.parse([{ ...summary, issues: 2 }])).toEqual([{ ...summary, issues: 2 }]);
+    expect(editor.library.safeParse([summary]).success).toBe(false);
     const draft = createEmptyDraft();
     expect(editor.document.parse({ ...summary, draft, media: [] }).draft).toEqual(draft);
     expect(editor.save.parse({ ...version, draft }).draft).toEqual(draft);
@@ -18,7 +19,7 @@ describe('редактор', () => {
   });
 
   it('запрещает неверные ревизии и пути', () => {
-    for (const schema of [editor.remove, editor.export]) {
+    for (const schema of [editor.remove, editor.export, editor.play]) {
       expect(schema.parse(version)).toEqual(version);
       expect(schema.safeParse({ id, revision: 0 }).success).toBe(false);
       expect(schema.safeParse({ ...version, id: '../' }).success).toBe(false);

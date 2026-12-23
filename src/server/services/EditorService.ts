@@ -94,7 +94,14 @@ export class EditorService {
     finally { if (this.locks.get(key) === tail) this.locks.delete(key); }
   }
 
-  list() { return this.repo.list(); }
+  /** Сводки черновиков; `issues` — число ошибок той же проверки, что перед экспортом. */
+  async list() {
+    const docs = await this.repo.list();
+    return editor.library.parse(docs.map((doc) => {
+      const result = preparePack(doc.draft, new Set(doc.media.map((m) => m.path)));
+      return { ...doc, issues: result.ok ? 0 : result.issues.length };
+    }));
+  }
 
   async get(key: string) {
     const doc = await this.repo.get(key);

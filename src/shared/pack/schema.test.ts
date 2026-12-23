@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentItem, MediaPath, Pack, PriceRange, isSafeMediaFileName } from './schema.ts';
+import { ContentItem, MediaPath, Pack, PriceRange, isSafeMediaFileName, packMediaPaths } from './schema.ts';
 
 const question = {
   price: 100,
@@ -113,5 +113,16 @@ describe('Pack', () => {
   it('отклоняет неизвестный тип вопроса', () => {
     const bad = { ...pack, rounds: [{ ...pack.rounds[0], themes: [{ name: 'Т', questions: [{ ...question, type: 'auction' }] }] }] };
     expect(Pack.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('packMediaPaths', () => {
+  it('собирает логотип, содержимое и показ ответа без повторов', () => {
+    const image = { kind: 'image', src: 'Images/a.jpg', placement: 'screen', waitForFinish: true } as const;
+    const media = Pack.parse({ ...pack, logo: 'Images/logo.png', rounds: [{ ...pack.rounds[0], themes: [{ name: 'Т', questions: [
+      { ...question, content: [image] },
+      { ...question, answerContent: [image, { kind: 'video', src: 'Video/v.mp4', placement: 'screen', waitForFinish: true }] },
+    ] }] }] });
+    expect([...packMediaPaths(media)].sort()).toEqual(['Images/a.jpg', 'Images/logo.png', 'Video/v.mp4']);
   });
 });
