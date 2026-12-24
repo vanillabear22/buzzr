@@ -59,13 +59,13 @@ export function Asset({ id, item }: { id: string; item: Exclude<ContentItem, { k
 
 export type Attach = (file: File, apply: (path: string) => void) => void;
 
-export function FileButton({ attach, apply, cover = false, title }: {
-  attach: Attach; apply: (path: string) => void; cover?: boolean; title: string;
+function FileButton({ attach, apply, title }: {
+  attach: Attach; apply: (path: string) => void; title: string;
 }) {
   return <label className="relative inline-flex h-[34px] cursor-pointer items-center rounded-lg bg-muted px-3 text-[13px] font-semibold hover:bg-accent focus-within:ring-2 focus-within:ring-primary">
     {title}
     <input type="file" className="absolute inset-0 w-full cursor-pointer opacity-0"
-      accept={cover ? 'image/png,image/jpeg,image/webp,image/gif,image/avif' : 'image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp4,video/mp4'}
+      accept="image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp4,video/mp4"
       onChange={(e) => {
         const file = e.target.files?.[0];
         if (file) attach(file, apply);

@@ -4,7 +4,10 @@ import { createRoom } from './room.ts';
 test('автор создаёт пакет, скачивает, открывает копию и играет скачанный .siq', async ({ page, context }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Создать пакет' }).click();
-  await page.getByPlaceholder('Название пакета').fill('Столицы');
+  const details = page.getByRole('dialog', { name: 'О пакете' });
+  await details.getByLabel('Название пакета').fill('Столицы');
+  await page.keyboard.press('Escape');
+  await expect(page.getByPlaceholder('Название пакета')).toHaveValue('Столицы');
   await page.getByRole('button', { name: 'Добавить раунд' }).click();
   await page.getByRole('button', { name: /Добавить тему/ }).click();
   await page.getByPlaceholder('Тема').fill('Европа');
@@ -18,6 +21,8 @@ test('автор создаёт пакет, скачивает, открывае
   await page.goto('/editor');
   await page.locator('input[type=file]').setInputFiles(await file.path());
   await page.getByRole('button', { name: 'Редактировать копию' }).click();
+  await expect(details.getByLabel('Название пакета')).toHaveValue('Столицы');
+  await page.keyboard.press('Escape');
   await expect(page.getByPlaceholder('Название пакета')).toHaveValue('Столицы');
   const link = await createRoom(page);
   await page.getByLabel('Файл пакета .siq').setInputFiles(await file.path());

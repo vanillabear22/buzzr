@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { m } from '@/i18n';
-import { BadgeCheck, CircleAlert, LoaderCircle, SaveCheck, Trash2 } from 'lucide-react';
+import { BadgeCheck, CircleAlert, ImagePlus, LoaderCircle, SaveCheck, Trash2 } from 'lucide-react';
 import { BarDivider, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { editorJson, editorMessage, requestEditor } from '@/lib/editor';
 import { useDraft } from '@/features/editor/use-draft';
 import { Board, type Selection } from '@/features/editor/Board';
-import { Asset, Field, FileButton, Lines, Problem, type Attach } from '@/features/editor/Question';
+import { Asset, Field, Lines, Problem, type Attach } from '@/features/editor/Question';
 import { issueMap, subtree } from '@/features/editor/names';
 import { editor, type DraftDocument } from '../../../shared/protocol/editor.ts';
 import { preparePack } from '../../../shared/pack/draft.ts';
@@ -52,7 +52,9 @@ function Workspace({ initial }: { initial: DraftDocument }) {
     setSelection(v);
     setHush((h) => !fresh ? 'none' : h === 'all' ? 'all' : 'node');
   }
-  const [details, setDetails] = useState(false);
+  const [details, setDetails] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [coverError, setCoverError] = useState('');
   const [next, setNext] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -107,6 +109,19 @@ function Workspace({ initial }: { initial: DraftDocument }) {
 
   const blocked = busy || work.uploading || !!work.error;
   const locked = busy || work.uploading;
+  function chooseCover(files: FileList | null) {
+    if (locked || !files?.length) return;
+    const file = files[0]!;
+    if (files.length !== 1 || !/\.(png|jpe?g|webp|gif|avif)$/i.test(file.name)) {
+      setCoverError(m.ed_cover_format());
+      return;
+    }
+    setCoverError('');
+    void work.upload(file).then((path) => {
+      if (path.startsWith('Images/')) change((d) => { d.logo = path; });
+      else setCoverError(m.ed_cover_format());
+    }).catch((e) => setCoverError(editorMessage(e)));
+  }
   const saveText = work.error || (work.dirty || work.uploading ? m.ed_saving() : m.ed_saved());
   return <div className="flex h-dvh min-h-[560px] flex-col text-sm">
     <TopBar title={m.ed_editor()}>
@@ -144,21 +159,35 @@ function Workspace({ initial }: { initial: DraftDocument }) {
           issues={shown} />
       </fieldset>
     </main>
-    <Panel side="right" title={m.ed_info()} open={details} onOpenChange={setDetails}>
+    <Panel side="right" title={m.ed_info()} open={details} onOpenChange={(open) => { setDetails(open); setDragging(false); }}>
       <fieldset disabled={locked} className="grid gap-4">
+        <Field title={m.ed_title()} value={draft.name} set={(v) => change((d) => { d.name = v; })} />
+        <div className="grid gap-1.5 text-[13px] text-haze" data-field="logo" tabIndex={-1}>
+          <div className="flex items-center justify-between">
+            {m.ed_cover()}
+            {draft.logo && <Button variant="ghost" size="icon-sm" className="hover:text-destructive" aria-label={m.packs_delete()} title={m.packs_delete()}
+              onClick={() => { setCoverError(''); change((d) => { delete d.logo; }); }}><Trash2 /></Button>}
+          </div>
+          <label className={cn('relative grid min-h-28 place-items-center gap-2 rounded-xl border border-dashed border-haze/60 bg-ink/40 p-3 text-center focus-within:ring-2 focus-within:ring-primary hover:border-primary hover:text-paper',
+            dragging && 'border-primary bg-primary/10 text-primary')}>
+            {draft.logo
+              ? <Asset key={draft.logo} id={initial.id} item={{ kind: 'image', src: draft.logo, placement: 'screen', waitForFinish: true }} />
+              : <ImagePlus className="size-6 self-end text-primary" aria-hidden="true" />}
+            <span className="self-start">{m.ed_cover_hint()}</span>
+            <input type="file" aria-label={m.ed_cover()} accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-wait"
+              onDragOver={(e) => { e.preventDefault(); setDragging(!locked); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); chooseCover(e.dataTransfer.files); }}
+              onChange={(e) => { chooseCover(e.target.files); e.target.value = ''; }} />
+          </label>
+          {coverError && <p role="alert" className="text-destructive">{coverError}</p>}
+          <Problem texts={packProblems.logo} />
+        </div>
         <Field title={m.ed_description()} value={draft.comment ?? ''} set={(v) => change((d) => { d.comment = v; })} />
         <Field title={m.ed_tags()} value={draft.tags.join(',')} set={(v) => change((d) => { d.tags = v ? v.split(',') : []; })} />
         <Lines title={m.ed_authors()} value={draft.authors} set={(v) => change((d) => { d.authors = v; })} />
         <Lines title={m.ed_sources()} value={draft.sources} set={(v) => change((d) => { d.sources = v; })} />
-        <div className="flex flex-wrap items-start gap-3 py-2" data-field="logo" tabIndex={-1}>
-          <FileButton title={m.ed_cover()} attach={attach} cover apply={(path) => change((d) => { d.logo = path; })} />
-          <Problem texts={packProblems.logo} />
-          {draft.logo && <>
-            <Button variant="ghost" size="icon-sm" className="text-haze hover:text-destructive" aria-label={m.packs_delete()} title={m.packs_delete()}
-              onClick={() => change((d) => { delete d.logo; })}><Trash2 /></Button>
-            <div className="basis-full"><Asset key={draft.logo} id={initial.id} item={{ kind: 'image', src: draft.logo, placement: 'screen', waitForFinish: true }} /></div>
-          </>}
-        </div>
       </fieldset>
     </Panel>
     <ConfirmDialog open={work.blocker.state === 'blocked'} onOpenChange={(open) => { if (!open) work.blocker.reset?.(); }}
