@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/vanillabear22/buzzr/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### Features
+
+* **editor:** открывать сведения о пакете и поддержать перетаскивание обложки ([ca77127](https://github.com/vanillabear22/buzzr/commit/ca77127c8e62fc67aaf6ea895197af30ada7713a))
+* **sound:** add CC0 sound clips ([3eedbd7](https://github.com/vanillabear22/buzzr/commit/3eedbd7f94c4b1a541f746443c4af44e2bf9e47b))
+
 ## [0.3.0](https://github.com/vanillabear22/buzzr/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
