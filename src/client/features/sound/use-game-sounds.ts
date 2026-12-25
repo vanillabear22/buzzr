@@ -9,6 +9,7 @@ type Note = readonly [frequency: number, offset: number, duration: number];
 
 const INTRO_SAMPLE_LIMIT = 1.1;
 const ACTION_SAMPLE_LIMIT = 0.6;
+const APPLAUSE_SAMPLE_LIMIT = 2;
 const QUEUE_LIMIT = 2.35;
 const CUE_GAP = 0.055;
 
@@ -39,10 +40,7 @@ interface SoundEngine {
 function preload(engine: SoundEngine) {
   const { audio, buffers, loading: { signal } } = engine;
   for (const cue of Object.keys(notes) as GameSound[]) {
-    const url = soundAssets[cue];
-    if (!url) continue;
-
-    void fetch(url, { signal }).then(async response => {
+    void fetch(soundAssets[cue], { signal }).then(async response => {
       if (!response.ok || signal.aborted) return;
       const source = await response.arrayBuffer();
       if (signal.aborted) return;
@@ -82,7 +80,8 @@ function scheduleCue(engine: SoundEngine, cue: GameSound, start: number) {
   const sample = buffers.get(cue);
   if (sample) {
     const intro = cue === 'game' || cue === 'round' || cue === 'final' || cue === 'results';
-    const duration = Math.min(sample.duration, intro ? INTRO_SAMPLE_LIMIT : ACTION_SAMPLE_LIMIT);
+    const slot = intro ? INTRO_SAMPLE_LIMIT : ACTION_SAMPLE_LIMIT;
+    const duration = Math.min(sample.duration, cue === 'correct' ? APPLAUSE_SAMPLE_LIMIT : slot);
     const end = start + duration;
     const source = audio.createBufferSource();
     source.buffer = sample;
@@ -92,7 +91,8 @@ function scheduleCue(engine: SoundEngine, cue: GameSound, start: number) {
     gain.setValueAtTime(0.35, end - Math.min(0.05, duration / 3));
     gain.linearRampToValueAtTime(0, end);
     source.start(start, 0, duration);
-    return end;
+    // Хвост аплодисментов звучит под следующими сигналами и не задерживает их.
+    return start + Math.min(duration, slot);
   }
 
   let end = start;

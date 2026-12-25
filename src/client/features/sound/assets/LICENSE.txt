@@ -1,0 +1,22 @@
+All sounds are licensed CC0 1.0. All by Kenney (www.kenney.nl), except correct.mp3 by BigSoundBank:
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Sources:
+https://opengameart.org/content/85-short-music-jingles
+https://opengameart.org/content/interface-sounds
+https://bigsoundbank.com/applause-from-40-people-7-s3523.html
+
+Trimmed, level-matched and converted to MP3 for Buzzr.
+
+game.mp3           jingles_STEEL02
+round.mp3          jingles_STEEL10
+question.mp3       question_003
+buttons.mp3        confirmation_001
+buzz.mp3           question_004
+correct.mp3        3523 (applause from 40 people 7)
+wrong.mp3          minimize_006
+buzzTimeout.mp3    jingles_STEEL09
+answerTimeout.mp3  error_003
+reveal.mp3         jingles_STEEL08
+final.mp3          jingles_HIT11
+results.mp3        jingles_STEEL15
