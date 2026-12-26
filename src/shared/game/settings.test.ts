@@ -3,11 +3,11 @@ import { Action } from './actions.ts';
 import { BUZZ_WINDOW_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { DEFAULT_SETTINGS, GameSettings, State, type GameSettings as Settings } from './state.ts';
-import { introOver, lobbyWith, must, question, run, samplePack, started } from './testing.ts';
+import { introOver, lobbyWith, must, question, run, samplePack, started, TEST_SETTINGS } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
-const withSettings = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...patch });
+const withSettings = (patch: Partial<Settings>): Settings => ({ ...TEST_SETTINGS, ...patch });
 
 /** Табло раунда 1 (вышло на него в момент 1) с заданными настройками. */
 function board(patch: Partial<Settings>, count = 3): State {
@@ -36,6 +36,14 @@ function judged(patch: Partial<Settings>, correct: boolean, count = 3): State {
   );
 }
 
+/** Ошиблись оба игрока: вопрос ждёт показа ответа. */
+const everyoneWrong = () => run(
+  judged({}, false, 2),
+  { type: 'buzz', at: 2100, playerId: 'p2' },
+  { type: 'timeout', at: 2200, random: 0 },
+  { type: 'judge', at: 2300, correct: false },
+);
+
 describe('GameSettings и updateSettings', () => {
   it('меняет настройки в лобби и в игре, resetToLobby их сохраняет', () => {
     const custom = withSettings({ buzzSec: 3 });
@@ -49,7 +57,7 @@ describe('GameSettings и updateSettings', () => {
 
   it('схема: границы значений, старое состояние без settings получает значения по умолчанию', () => {
     expect(GameSettings.safeParse(DEFAULT_SETTINGS).success).toBe(true);
-    for (const patch of [{ buzzSec: 0 }, { answerSec: 4 }, { roundMin: 181 }, { finalAnswerSec: 9 }, { buzzSec: 1.5 }, { revealAfterCorrect: 'x' }]) {
+    for (const patch of [{ buzzSec: 0 }, { answerSec: 4 }, { specialSec: 4 }, { roundMin: 181 }, { finalAnswerSec: 9 }, { buzzSec: 1.5 }, { answerOrder: 'x' }]) {
       expect(GameSettings.safeParse({ ...DEFAULT_SETTINGS, ...patch }).success).toBe(false);
     }
     expect(Action.safeParse({ type: 'updateSettings', at: 0, settings: { ...DEFAULT_SETTINGS, stakeSec: 1 } }).success).toBe(false);
@@ -130,64 +138,49 @@ describe('awaitReveal: переходы', () => {
     expect(run(revealed, { type: 'next', at: 4002 }).phase.kind).toBe('board');
   });
 
-  it('верно при revealAfterCorrect host → awaitReveal correct', () => {
+  it('верно → сразу показ ответа', () => {
     const state = judged({}, true);
-    expect(step(state)).toEqual({ kind: 'awaitReveal', reason: 'correct' });
+    expect(step(state)).toEqual({ kind: 'reveal' });
     expect(state.players[0]?.score).toBe(100);
     expect(state.game?.chooserId).toBe('p1');
-    expect(step(run(state, { type: 'reveal', at: 2100 }))).toEqual({ kind: 'reveal' });
-  });
-
-  it('верно при revealAfterCorrect auto → сразу reveal', () => {
-    expect(step(judged({ revealAfterCorrect: 'auto' }, true))).toEqual({ kind: 'reveal' });
   });
 
   it('неверно в обычном вопросе: кнопки снова открыты, в awaitReveal не попадаем', () => {
     expect(step(judged({}, false))?.kind).toBe('open');
   });
 
-  it('выбыли все → awaitReveal allWrong (и при auto)', () => {
-    for (const revealAfterCorrect of ['host', 'auto'] as const) {
-      const state = run(
-        judged({ revealAfterCorrect }, false, 2),
-        { type: 'buzz', at: 2100, playerId: 'p2' },
-        { type: 'timeout', at: 2200, random: 0 },
-        { type: 'judge', at: 2300, correct: false },
-      );
-      expect(step(state)).toEqual({ kind: 'awaitReveal', reason: 'allWrong' });
-    }
+  it('выбыли все → awaitReveal allWrong', () => {
+    expect(step(everyoneWrong())).toEqual({ kind: 'awaitReveal', reason: 'allWrong' });
   });
 
-  it('соло-вопрос (noRisk): неверно → awaitReveal wrong, верно при auto → reveal', () => {
+  it('соло-вопрос (noRisk): неверно → awaitReveal wrong, верно → reveal', () => {
     const pack = {
       ...samplePack(),
       rounds: [{ name: 'Р', kind: 'standard' as const, themes: [{ name: 'Т', questions: [question(200, 'Q', { type: 'noRisk' })] }] }],
     };
-    const solo = (revealAfterCorrect: Settings['revealAfterCorrect'], correct: boolean) =>
+    const solo = (correct: boolean) =>
       run(
         lobbyWith(2),
-        { type: 'updateSettings', at: 0, settings: withSettings({ revealAfterCorrect }) },
         { type: 'startGame', at: 0, pack, random: 0 },
         { type: 'next', at: 1 },
         { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 },
         { type: 'judge', at: 3, correct },
       );
-    expect(step(solo('auto', false))).toEqual({ kind: 'awaitReveal', reason: 'wrong' });
-    expect(step(solo('auto', true))).toEqual({ kind: 'reveal' });
-    expect(step(solo('host', true))).toEqual({ kind: 'awaitReveal', reason: 'correct' });
+    expect(step(solo(false))).toEqual({ kind: 'awaitReveal', reason: 'wrong' });
+    expect(step(solo(true))).toEqual({ kind: 'reveal' });
   });
 
   it('ручной reveal работает из reading, open, answering и awaitReveal', () => {
     const reading = pick(board({}));
     const open = run(reading, { type: 'openButtons', at: 1000 });
     const answering = run(open, { type: 'buzz', at: 1100, playerId: 'p1' }, { type: 'timeout', at: 1200, random: 0 });
-    for (const state of [reading, open, answering, judged({}, true)]) {
+    for (const state of [reading, open, answering, everyoneWrong()]) {
       expect(step(run(state, { type: 'reveal', at: 5000 }))).toEqual({ kind: 'reveal' });
     }
-    expect(code(run(judged({}, true), { type: 'reveal', at: 1 }, { type: 'next', at: 2 }), { type: 'reveal', at: 3 })).toBe('wrong_phase');
+    expect(code(run(judged({}, true), { type: 'next', at: 2 }), { type: 'reveal', at: 3 })).toBe('wrong_phase');
   });
 
-  it('undo из awaitReveal: после верного возвращает answering и счёт', () => {
+  it('undo после верного возвращает answering и счёт', () => {
     const state = run(judged({}, true), { type: 'undo', at: 3000 });
     expect(step(state)?.kind).toBe('answering');
     expect(state.players[0]?.score).toBe(0);
@@ -314,6 +307,22 @@ describe('фальстарт', () => {
 });
 
 describe('нестандартные таймеры', () => {
+  it('вопрос одного игрока идёт по specialSec, а не по answerSec; без поля — по умолчанию', () => {
+    const pack = {
+      ...samplePack(),
+      rounds: [{ name: 'Р', kind: 'standard' as const, themes: [{ name: 'Т', questions: [question(200, 'Q', { type: 'noRisk' })] }] }],
+    };
+    const solo = pick(run(
+      lobbyWith(2),
+      { type: 'updateSettings', at: 0, settings: withSettings({ answerSec: 7, specialSec: 45 }) },
+      { type: 'startGame', at: 0, pack, random: 0 },
+      { type: 'next', at: 1 },
+    ));
+    expect(toScreenView(solo, 0).phase).toMatchObject({ step: { kind: 'answering' }, timer: { durationMs: 45_000 } });
+    const { specialSec, ...legacy } = DEFAULT_SETTINGS;
+    expect(GameSettings.parse(legacy).specialSec).toBe(specialSec);
+  });
+
   it('nextDeadline и timer во view берут buzzSec и answerSec из настроек', () => {
     const custom = { buzzSec: 12, answerSec: 40 };
     const open = run(pick(board(custom)), { type: 'openButtons', at: 1000 });
@@ -358,7 +367,7 @@ describe('нестандартные таймеры', () => {
   });
 
   it('финал: finalStakeSec, finalAnswerSec в nextDeadline и во view', () => {
-    const settings = withSettings({ finalStakeSec: 15, finalAnswerSec: 20 });
+    const settings = withSettings({ openButtons: 'auto', finalStakeSec: 15, finalAnswerSec: 20 });
     let state = run(
       lobbyWith(2),
       { type: 'updateSettings', at: 0, settings },
@@ -438,7 +447,7 @@ describe('время раунда', () => {
 
 describe('views до показа ответа', () => {
   it.each([
-    { state: judged({}, true), kind: 'awaitReveal', button: 'closed' },
+    { state: everyoneWrong(), kind: 'awaitReveal', button: 'closed' },
     {
       state: run(pick(board({ buzzSec: 5 })), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
       kind: 'open',
@@ -453,13 +462,12 @@ describe('views до показа ответа', () => {
     expect(toHostView(state, 7000).phase).toMatchObject({ step: { kind }, answers: ['ответ Q1'] });
   });
 
-  it('результаты ответа (ScoreChanges) видны экрану на awaitReveal', () => {
+  it('результаты ответа (ScoreChanges) видны экрану', () => {
     expect(toScreenView(judged({}, true), 0).phase).toMatchObject({ results: [{ playerId: 'p1', correct: true, delta: 100 }] });
   });
 
   it('после reveal ответ открыт', () => {
-    const revealed = run(judged({}, true), { type: 'reveal', at: 3000 });
-    expect(toScreenView(revealed, 0).phase).toMatchObject({ answers: ['ответ Q1'] });
+    expect(toScreenView(judged({}, true), 0).phase).toMatchObject({ answers: ['ответ Q1'] });
   });
 
   it('настройки есть только у ведущего', () => {

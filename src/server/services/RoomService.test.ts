@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, type GameRecord, type HostView, type PlayerView, type RoomCode, type ScreenView } from '../../shared/game/index.ts';
 import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type PackSummary } from '../../shared/protocol/index.ts';
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
-import { samplePack } from '../../shared/game/testing.ts';
+import { question, samplePack, TEST_SETTINGS } from '../../shared/game/testing.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 import { ROOM_IDLE_MS, RoomService, type RoomRandom, type RoomServiceDeps } from './RoomService.ts';
 
@@ -374,6 +374,7 @@ describe('RoomService', () => {
       const { code, hostToken } = rooms.createRoom();
       await rooms.replacePack(hostToken, Uint8Array.of(1));
       const ids = Array.from({ length: players }, (_, i) => rooms.joinPlayer(code, `Игрок${i + 1}`).playerId);
+      await rooms.hostAction(code, { type: 'updateSettings', settings: TEST_SETTINGS });
       await rooms.hostAction(code, { type: 'start' });
       return { ...env, code, hostToken, ids };
     }
@@ -502,6 +503,33 @@ describe('RoomService', () => {
       expect(() => rooms.screenMediaStatus(code, status)).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
     });
 
+    it('отсчёт ждёт, пока экран покажет вопрос; закрылся последний экран — больше не ждёт', async () => {
+      const pack = samplePack();
+      const clip = { kind: 'video', src: 'v.mp4', placement: 'screen', waitForFinish: true } as const;
+      pack.rounds[0]!.themes[0]!.questions[0] = question(100, 'Q', { content: [clip] });
+      const waiting = async () => {
+        const env = setup();
+        env.packs.get = (id) => Promise.resolve({ summary: summary(id), pack, media: {} });
+        const game = await inGame(env);
+        await game.rooms.hostAction(game.code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, questionTimer: 'afterShow' } });
+        game.rooms.joinScreen(game.code);
+        game.rooms.joinScreen(game.code);
+        await openQuestion(game);
+        expect(game.rooms.screenView(game.code).phase).toMatchObject({ step: { kind: 'open' }, timer: null });
+        return game;
+      };
+      const { rooms, code, broadcaster } = await waiting();
+      expect(() => rooms.screenQuestionShown(code, 'old')).toThrowError(expect.objectContaining({ code: 'wrong_phase' }));
+      rooms.screenQuestionShown(code, rooms.screenView(code).mediaContext ?? '');
+      expect(broadcaster.screens.at(-1)?.phase).toMatchObject({ timer: { durationMs: BUZZ_MS } });
+
+      const closed = await waiting();
+      closed.rooms.disconnect({ code: closed.code, role: 'screen' });
+      expect(closed.rooms.screenView(closed.code).phase).toMatchObject({ timer: null });
+      closed.rooms.disconnect({ code: closed.code, role: 'screen' });
+      expect(closed.rooms.screenView(closed.code).phase).toMatchObject({ timer: { durationMs: BUZZ_MS } });
+    });
+
     describe('ведущий отключился', () => {
       it('пульт вернулся за 3 с (F5) — паузы нет', async () => {
         const env = await inGame();
@@ -578,7 +606,7 @@ describe('RoomService', () => {
       const { code, hostToken } = rooms.createRoom();
       await rooms.replacePack(hostToken, Uint8Array.of(1));
       rooms.joinPlayer(code, 'Аня');
-      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 2, roundMin: 1 } });
+      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...TEST_SETTINGS, buzzSec: 2, roundMin: 1 } });
       expect(rooms.hostView(code)).toMatchObject({ settings: { buzzSec: 2, roundMin: 1 } });
       await rooms.hostAction(code, { type: 'start' });
       await rooms.hostAction(code, { type: 'next' });
@@ -601,7 +629,7 @@ describe('RoomService', () => {
       const { rooms, code, clock } = env;
       await openQuestion(env);
       clock.advance(3000);
-      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, buzzSec: 10 } });
+      await rooms.hostAction(code, { type: 'updateSettings', settings: { ...TEST_SETTINGS, buzzSec: 10 } });
       clock.advance(6999);
       expect(stepOf(rooms, code)).toBe('open');
       clock.advance(1);

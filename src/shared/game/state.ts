@@ -45,13 +45,15 @@ type Buzz = z.infer<typeof Buzz>;
 
 /**
  * Настройки партии (меняются в любой фазе). Время в секундах, раунд — в минутах (0 — без ограничения).
- * Значения по умолчанию взяты из SIGame, кроме окна кнопки и времени ответа.
+ * Без `openButtons` приходят только старые вкладки и сохранения: у них кнопки открывал ведущий.
  */
 export const GameSettings = z.object({
   /** Время на нажатие кнопки после открытия. */
   buzzSec: z.int().min(1).max(60),
   /** Время на ответ (только показ). */
   answerSec: z.int().min(5).max(180),
+  /** То же для вопроса одного игрока: кот, аукцион, без риска. */
+  specialSec: z.int().min(5).max(180).default(30),
   /** Время раунда; 0 — без ограничения. */
   roundMin: z.int().min(0).max(180),
   /** Время на ставку в аукционе. */
@@ -59,8 +61,6 @@ export const GameSettings = z.object({
   finalRemoveSec: z.int().min(5).max(120),
   finalStakeSec: z.int().min(5).max(120),
   finalAnswerSec: z.int().min(10).max(300),
-  /** Кто открывает правильный ответ после верного ответа игрока. */
-  revealAfterCorrect: z.enum(['host', 'auto']),
   /** После неверного ответа: `rebuzz` — кнопки открываются заново, `queue` — отвечает следующий из нажавших. */
   answerOrder: z.enum(['rebuzz', 'queue']).default('rebuzz'),
   /** Показывать ли счёт на общем экране и телефонах игроков. */
@@ -69,9 +69,11 @@ export const GameSettings = z.object({
   showScreenParticipants: z.boolean().default(true),
   /** Показывать ли тему и цену перед вопросом (`QUESTION_INTRO_MS`); выключено — вопрос виден сразу. */
   showQuestionIntro: z.boolean().default(true),
-  /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от появления вопроса (0 — сразу). */
+  /** Кто открывает кнопки: ведущий или сами через `openDelaySec` после показа вопроса (0 — сразу). */
   openButtons: z.enum(['host', 'auto']).default('host'),
-  openDelaySec: z.int().min(0).max(60).default(3),
+  openDelaySec: z.int().min(0).max(60).default(0),
+  /** При `openButtons: 'auto'` — когда идёт время вопроса: после его полного показа (`shownAt`) или сразу с начала шага. */
+  questionTimer: z.enum(['afterShow', 'now']).default('now'),
   /** Обычные вопросы с вариантами играют все (как `forAll`), а не первый нажавший. */
   optionsForAll: z.boolean().default(false),
 });
@@ -80,23 +82,24 @@ export type GameSettings = z.infer<typeof GameSettings>;
 export const DEFAULT_SETTINGS: GameSettings = {
   buzzSec: 20,
   answerSec: 10,
-  roundMin: 60,
+  specialSec: 30,
+  roundMin: 0,
   stakeSec: 30,
   finalRemoveSec: 30,
   finalStakeSec: 30,
   finalAnswerSec: 45,
-  revealAfterCorrect: 'host',
   answerOrder: 'rebuzz',
   showPlayerScores: true,
   showScreenParticipants: true,
   showQuestionIntro: true,
-  openButtons: 'host',
-  openDelaySec: 3,
+  openButtons: 'auto',
+  openDelaySec: 0,
+  questionTimer: 'now',
   optionsForAll: false,
 };
 
 /** Шаг вопроса. */
-/** Причина ожидания показа ответа. `noBuzz` читается из сохранений прежних версий. */
+/** Причина ожидания показа ответа. `noBuzz` и `correct` читаются из сохранений прежних версий. */
 export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
 export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
 
@@ -159,6 +162,9 @@ const FinalStep = z.discriminatedUnion('kind', [
 ]);
 type FinalStep = z.infer<typeof FinalStep>;
 
+/** Когда вопрос показан полностью: текст прочитан, звук и видео доиграли; `null` — ждём, пока сообщит экран. */
+const ShownAt = z.number().nullable().default(0);
+
 /** Фаза финала: участвуют игроки со счётом > 0. */
 export const FinalPhase = z.object({
   kind: z.literal('final'),
@@ -176,6 +182,7 @@ export const FinalPhase = z.object({
   revealOrder: z.array(ParticipantId),
   /** Сколько участников из `revealOrder` уже раскрыто. */
   revealed: z.int().nonnegative(),
+  shownAt: ShownAt,
   step: FinalStep,
 });
 export type FinalPhase = z.infer<typeof FinalPhase>;
@@ -225,6 +232,7 @@ export const Phase = z.discriminatedUnion('kind', [
     results: z.array(AnswerResult).default([]),
     /** Номер кадра на экране (`frameEnds`); `all` — ведущий показал все сразу. */
     frame: z.union([z.int().nonnegative(), z.literal('all')]).default(0),
+    shownAt: ShownAt,
     step: Step,
   }),
   FinalPhase,
@@ -308,9 +316,11 @@ export const State = z.object({
   settings: GameSettings.default(DEFAULT_SETTINGS),
   /** Ведущий отключился: с этого момента игра стоит (connection, «Отключение ведущего»); `null` — идёт. */
   pausedAt: z.number().nullable().default(null),
+  /** Открыт ли хоть один общий экран: без него ждать конца звука и видео не от кого. */
+  screenConnected: z.boolean().default(false),
 });
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
-  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS, pausedAt: null };
+  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS, pausedAt: null, screenConnected: false };
 }

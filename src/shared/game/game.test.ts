@@ -23,7 +23,7 @@ describe('вопрос без риска', () => {
     expect(answering.phase).toMatchObject({ step: { kind: 'answering', playerId: 'p2' }, solo: { win: 400, lose: 0 } });
     expect(code(answering, { type: 'buzz', playerId: 'p1', at: 3 })).toBe('single_answerer');
     const judged = run(answering, { type: 'judge', at: 4, correct });
-    expect(judged.phase).toMatchObject({ step: { kind: 'awaitReveal', reason: correct ? 'correct' : 'wrong' } });
+    expect(judged.phase).toMatchObject({ step: correct ? { kind: 'reveal' } : { kind: 'awaitReveal', reason: 'wrong' } });
     expect(score(judged, 'p2')).toBe(correct ? 400 : 0);
     expect(judged.phase).toMatchObject({ results: [{ playerId: 'p2', correct, delta: correct ? 400 : 0 }] });
     if (!correct && judged.phase.kind === 'question') expect(Object.is(judged.phase.results[0]?.delta, 0)).toBe(true);
@@ -123,6 +123,7 @@ describe('next / pick', () => {
       solo: null,
       group: null,
       results: [],
+      shownAt: 0,
       step: { kind: 'reading', startedAt: 2, intro: true },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
@@ -261,12 +262,12 @@ describe('judge', () => {
   const answering = () =>
     run(opened(), { type: 'buzz', at: 1100, playerId: 'p2' }, { type: 'timeout', at: 1130, random: 0 });
 
-  it('верно: +цена, ход отвечавшему, stats, awaitReveal', () => {
+  it('верно: +цена, ход отвечавшему, stats, сразу показ ответа', () => {
     const state = run(answering(), { type: 'judge', at: 2000, correct: true });
     expect(score(state, 'p2')).toBe(100);
     expect(state.game?.chooserId).toBe('p2');
     expect(state.game?.stats.p2).toEqual({ correct: 1, wrong: 0 });
-    expect(state.phase).toMatchObject({ step: { kind: 'awaitReveal', reason: 'correct' } });
+    expect(state.phase).toMatchObject({ step: { kind: 'reveal' } });
   });
 
   it('неверно: −цена, игрок исключён, кнопки снова открыты с новым openedAt', () => {
@@ -359,7 +360,6 @@ describe('finishGame', () => {
       { type: 'buzz', at: 1100, playerId: 'p1' },
       { type: 'timeout', at: 1200, random: 0 },
       { type: 'judge', at: 1300, correct: true },
-      { type: 'reveal', at: 1400 },
       { type: 'next', at: 1500 },
     );
     const finished = run(board, finish);
@@ -536,7 +536,7 @@ describe('results вопроса', () => {
     expect(run(undone, { type: 'undo', at: 14001 }).phase).toMatchObject({ results: [] });
     const adjusted = run(second, { type: 'adjustScore', playerId: 'p3', score: 50, at: 14000 });
     expect(adjusted.phase).toMatchObject({ results: (second.phase as { results: unknown[] }).results });
-    const nextQuestion = run(second, { type: 'reveal', at: 13900 }, { type: 'next', at: 14000 }, { type: 'pick', at: 14001, themeIndex: 0, questionIndex: 1 });
+    const nextQuestion = run(second, { type: 'next', at: 14000 }, { type: 'pick', at: 14001, themeIndex: 0, questionIndex: 1 });
     expect(nextQuestion.phase).toMatchObject({ results: [] });
   });
 });

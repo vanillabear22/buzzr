@@ -2,7 +2,7 @@ import type { Pack, Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { QUESTION_INTRO_MS } from './config.ts';
 import { reduce, type ReduceResult } from './reduce.ts';
-import { createLobby, type State } from './state.ts';
+import { createLobby, DEFAULT_SETTINGS, type GameSettings, type State } from './state.ts';
 
 /** Помощники для тестов игры: пакет-фикстура и применение серии действий. */
 
@@ -76,9 +76,12 @@ export function run(state: State, ...actions: Action[]): State {
   return current;
 }
 
+/** Отсчёты без ожидания показа: сроки в тестах не зависят от длины текста. Сам показ проверяет show.test.ts. */
+export const TEST_SETTINGS: GameSettings = { ...DEFAULT_SETTINGS, openButtons: 'host' };
+
 /** Лобби с игроками p1..pN и выбранным пакетом. */
 export function lobbyWith(count: number): State {
-  let state = createLobby('ABCD');
+  let state: State = { ...createLobby('ABCD'), settings: TEST_SETTINGS };
   for (let i = 1; i <= count; i++) {
     state = run(state, { type: 'playerJoin', at: 0, playerId: `p${i}`, name: `Игрок${i}` });
   }

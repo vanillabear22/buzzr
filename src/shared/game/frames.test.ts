@@ -3,8 +3,8 @@ import type { ContentItem, Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { frameEnds } from './frames.ts';
 import { reduce } from './reduce.ts';
-import { DEFAULT_SETTINGS, Phase, type GameSettings, type State } from './state.ts';
-import { introOver, lobbyWith, question, run, samplePack } from './testing.ts';
+import { Phase, type GameSettings, type State } from './state.ts';
+import { introOver, lobbyWith, question, run, samplePack, TEST_SETTINGS } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
@@ -26,7 +26,7 @@ function board(extra: Partial<Question>, settings: Partial<GameSettings> = {}): 
     { name: 'Р', kind: 'standard' as const, themes: [{ name: 'Т', questions: [question(100, 'Q', { content: three, ...extra }), question(200, 'Q2')] }] },
   ] };
   return run(lobbyWith(2),
-    { type: 'updateSettings', at: 0, settings: { ...DEFAULT_SETTINGS, buzzSec: 6, answerSec: 30, finalAnswerSec: 60, ...settings } },
+    { type: 'updateSettings', at: 0, settings: { ...TEST_SETTINGS, buzzSec: 6, answerSec: 30, specialSec: 30, finalAnswerSec: 60, ...settings } },
     { type: 'startGame', at: 0, pack, random: 0 }, { type: 'next', at: 1 });
 }
 const reading = (extra: Partial<Question> = {}) => run(board(extra), pick, introOver);
@@ -108,7 +108,7 @@ describe('показ кадров', () => {
   });
 
   it('единственный отвечающий: кадры делят время ответа', () => {
-    let state = run(board({ type: 'noRisk' }), pick);
+    let state = run(board({ type: 'noRisk' }, { openButtons: 'auto' }), pick);
     expect(nextDeadline(state)).toEqual({ at: 10_002 });
     state = run(state, tick(10_002), tick(20_002));
     expect(shown(state)).toEqual({ start: 2, end: 3 });

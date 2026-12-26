@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BUZZ_WINDOW_MS, DEFAULT_SETTINGS, toScreenView, type State } from '../../../shared/game/index.ts';
-import { introOver, lobbyWith, opened, question, run, samplePack, started } from '../../../shared/game/testing.ts';
+import { introOver, lobbyWith, opened, question, run, samplePack, started, TEST_SETTINGS } from '../../../shared/game/testing.ts';
 import { gameSoundCues } from './game-sound-cues.ts';
 
 const cues = (before: State, after: State) => gameSoundCues(toScreenView(before, 100).phase, toScreenView(after, 200).phase);
 
-function playFirstQuestion(settings = DEFAULT_SETTINGS) {
+function playFirstQuestion(settings = TEST_SETTINGS) {
   const lobby = run(lobbyWith(3), { type: 'updateSettings', at: 0, settings });
   const intro = run(lobby, { type: 'startGame', at: 0, pack: samplePack(), random: 0 });
   const board = run(intro, { type: 'next', at: 1 });
@@ -74,8 +74,8 @@ describe('звуки общего экрана', () => {
     expect(cues(reopened, secondWindow)).toEqual(['buzz']);
   });
 
-  it('сохраняет и вердикт, и показ ответа при автоматическом раскрытии', () => {
-    const { reading } = playFirstQuestion({ ...DEFAULT_SETTINGS, revealAfterCorrect: 'auto' });
+  it('сохраняет и вердикт, и показ ответа после верного ответа', () => {
+    const { reading } = playFirstQuestion();
     const answering = run(reading, { type: 'openButtons', at: 1000 }, { type: 'buzz', at: 1010, playerId: 'p1' },
       { type: 'timeout', at: 1010 + BUZZ_WINDOW_MS, random: 0 });
     const revealed = run(answering, { type: 'judge', at: 1100, correct: true });

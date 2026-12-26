@@ -669,7 +669,7 @@ function texts(items: readonly ContentItem[]): string[] {
  */
 function publicTextSource(items: readonly ContentItem[], reading: boolean): readonly ContentItem[] {
   if (!reading) return items;
-  const firstWait = items.findIndex((item) => item.kind !== 'html' && item.waitForFinish);
+  const firstWait = items.findIndex((item) => item.kind !== 'html' && item.kind !== 'text' && item.waitForFinish);
   return firstWait === -1 ? items : items.slice(0, firstWait + 1);
 }
 

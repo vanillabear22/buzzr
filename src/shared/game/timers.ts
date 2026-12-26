@@ -2,6 +2,7 @@ import { BUZZ_WINDOW_MS, QUESTION_INTRO_MS } from './config.ts';
 import type { Game, State, Step } from './state.ts';
 import { finalTimer } from './final.ts';
 import { frameEnds } from './frames.ts';
+import { countdownStart } from './show.ts';
 
 export interface Deadline {
   /** Когда серверу прислать действие `timeout` (мс, в шкале `at`). */
@@ -16,29 +17,40 @@ export function roundEnd(state: State, game: Game): number | null {
   return game.roundStartedAt + roundMin * 60000;
 }
 
-/** Конец показа темы и цены, а в самом чтении — срок автооткрытия кнопок; `null`, если их открывает ведущий. */
+/** Начало отсчёта шага вопроса; `null` — вопрос ещё показывают. */
+function startOf({ phase, settings }: State, startedAt: number): number | null {
+  return phase.kind === 'question' ? countdownStart(settings, phase, startedAt) : startedAt;
+}
+
+/** Конец показа темы и цены, а в самом чтении — срок автооткрытия кнопок; `null`, если их открывает ведущий или вопрос ещё показывают. */
 export function readingEnd(state: State, step: Extract<Step, { kind: 'reading' }>): number | null {
   if (step.intro) return step.startedAt + QUESTION_INTRO_MS;
   const { openButtons, openDelaySec } = state.settings;
-  return openButtons === 'auto' ? step.startedAt + openDelaySec * 1000 : null;
+  const from = startOf(state, step.startedAt);
+  return openButtons === 'auto' && from !== null ? from + openDelaySec * 1000 : null;
 }
 
-/** Конец отсчёта до первого нажатия. Приём нажатий продолжается после него. */
+/** Конец отсчёта до первого нажатия. Нажатия принимаются и до его начала, и после конца. */
 export function buzzCountdownEnd(state: State, step: Extract<Step, { kind: 'open' }>): number | null {
-  return step.buzzTimedOut || step.buzzes.length > 0 ? null : step.openedAt + state.settings.buzzSec * 1000;
+  const from = startOf(state, step.openedAt);
+  return step.buzzTimedOut || step.buzzes.length > 0 || from === null ? null : from + state.settings.buzzSec * 1000;
 }
 
 /** Отсчёт шага вопроса; `null` — его нет. */
 export function questionTimer(state: State, step: Step): { startedAt: number; durationMs: number } | null {
-  const { settings } = state;
+  const { phase, settings } = state;
+  const timer = (startedAt: number | null, seconds: number) => (startedAt === null ? null : { startedAt, durationMs: seconds * 1000 });
   if (step.kind === 'open') {
-    const end = buzzCountdownEnd(state, step);
-    return end === null ? null : { startedAt: step.openedAt, durationMs: end - step.openedAt };
+    return buzzCountdownEnd(state, step) === null ? null : timer(startOf(state, step.openedAt), settings.buzzSec);
   }
-  if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: settings.answerSec * 1000 };
-  if (step.kind === 'groupStake') return { startedAt: step.startedAt, durationMs: settings.finalStakeSec * 1000 };
-  if (step.kind === 'groupAnswer') return { startedAt: step.startedAt, durationMs: settings.finalAnswerSec * 1000 };
-  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 };
+  if (step.kind === 'answering') {
+    // нажавший отвечает сразу, а вопрос одного игрока появляется вместе с этим шагом
+    const solo = phase.kind === 'question' && phase.solo;
+    return solo ? timer(startOf(state, step.startedAt), settings.specialSec) : timer(step.startedAt, settings.answerSec);
+  }
+  if (step.kind === 'groupStake') return timer(step.startedAt, settings.finalStakeSec);
+  if (step.kind === 'groupAnswer') return timer(startOf(state, step.startedAt), settings.finalAnswerSec);
+  if (step.kind === 'stake') return timer(step.turnStartedAt, settings.stakeSec);
   return null;
 }
 
@@ -60,7 +72,7 @@ export function nextFrameAt(state: State): number | null {
 /**
  * Ближайший дедлайн, после которого нужен `timeout`: смена кадра, конец окна одновременных нажатий,
  * конец отсчёта до первого нажатия, ход ставки/финала или конец времени раунда на табло.
- * Таймера ответа (`answerSec`) нет: он только для отображения.
+ * Таймера ответа (`answerSec`, `specialSec`) нет: он только для отображения.
  */
 export function nextDeadline(state: State): Deadline | null {
   const { phase, settings } = state;

@@ -42,16 +42,23 @@ describe('layoutContent', () => {
     expect(layout.visuals[0]?.index).toBe(2);
   });
 
-  it('оставляет текст и картинку, пока следом играет только звук', () => {
+  it('текст остаётся до следующего текста, картинка — до следующей картинки или видео', () => {
     const text = (value: string): ScreenContentItem => ({ kind: 'text', text: value, placement: 'screen', waitForFinish: true });
     const audio = { ...media('audio', 'background'), waitForFinish: true };
     const items = [text('Старый'), media('image'), text('Вопрос'), audio, audio];
     for (const start of [3, 4]) {
       const layout = layoutContent(items, start);
-      expect(layout.texts).toEqual(['Вопрос']);
+      expect(layout.texts).toEqual(['Старый', 'Вопрос']);
       expect(layout.visuals.map((v) => v.index)).toEqual([1]);
     }
-    expect(layoutContent([...items, text('Новый')], 5).texts).toEqual(['Новый']);
+    const next = layoutContent([...items, text('Новый')], 5);
+    expect(next.texts).toEqual(['Новый']);
+    expect(next.visuals.map((v) => v.index)).toEqual([1]);
+    expect(layoutContent([text('Как умер?'), { ...media('video'), waitForFinish: true }], 1).texts).toEqual(['Как умер?']);
+    // кадры: у второй картинки текст первой, самой первой картинки уже нет
+    const image = { ...media('image'), waitForFinish: true };
+    const frame = layoutContent([text('Кто это?'), image, image], 2);
+    expect([frame.texts, frame.visuals.map((v) => v.index)]).toEqual([['Кто это?'], [2]]);
     expect(layoutContent([{ ...media('video'), waitForFinish: true }, audio], 1).visuals).toEqual([]);
   });
 

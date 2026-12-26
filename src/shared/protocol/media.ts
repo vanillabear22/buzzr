@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
-const Context = z.string().min(1).max(256);
+export const MediaContext = z.string().min(1).max(256);
 const MediaTarget = {
-  context: Context,
+  context: MediaContext,
   index: z.int().nonnegative(),
 };
 const Position = z.number().nonnegative();
 const Volume = z.number().min(0).max(1);
 
 export const MediaCommand = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('enableSound'), context: Context }),
+  z.object({ type: z.literal('enableSound'), context: MediaContext }),
   z.object({ type: z.literal('play'), ...MediaTarget }),
   z.object({ type: z.literal('pause'), ...MediaTarget }),
   z.object({ type: z.literal('restart'), ...MediaTarget }),

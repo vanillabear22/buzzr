@@ -27,9 +27,11 @@ export function resumeTimes(state: State, at: number): State {
         return s;
     }
   };
+  // конец показа бывает и впереди: чтение, не законченное до паузы, продолжается после неё
+  const shown = (m: number | null) => (m === null ? null : m + at - pausedAt);
   const phase = (p: Phase): Phase => {
-    if (p.kind === 'question') return { ...p, step: step(p.step) };
-    if (p.kind === 'final' && 'startedAt' in p.step) return { ...p, step: { ...p.step, startedAt: shift(p.step.startedAt) } };
+    if (p.kind === 'question') return { ...p, shownAt: shown(p.shownAt), step: step(p.step) };
+    if (p.kind === 'final' && 'startedAt' in p.step) return { ...p, shownAt: shown(p.shownAt), step: { ...p.step, startedAt: shift(p.step.startedAt) } };
     return p;
   };
   const { game } = state;

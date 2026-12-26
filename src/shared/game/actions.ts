@@ -26,6 +26,10 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setConnected'), at, id: ParticipantId, connected: z.boolean() }),
   /** Шлёт сервер: закрылся последний пульт (`at` — момент закрытия) или пульт вернулся. */
   z.object({ type: z.literal('setHostConnected'), at, connected: z.boolean() }),
+  /** Шлёт сервер: открылся первый общий экран или закрылся последний. */
+  z.object({ type: z.literal('setScreenConnected'), at, connected: z.boolean() }),
+  /** Экран показал вопрос полностью: текст прочитан, звук и видео доиграли. */
+  z.object({ type: z.literal('questionShown'), at }),
   z.object({ type: z.literal('removePlayer'), at, playerId: ParticipantId }),
   z.object({ type: z.literal('selectPack'), at, pack: PackRef }),
   /** Только лобби: `pack` — полный пакет, выбранный через `selectPack`. */

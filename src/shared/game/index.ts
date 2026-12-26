@@ -4,6 +4,7 @@ export * from './state.ts';
 export * from './actions.ts';
 export { reduce } from './reduce.ts';
 export { acceptsPrice, answerText } from './rules.ts';
+export { isAwaitedClip, readingTimeMs, screenReportsShown } from './show.ts';
 export { nextDeadline } from './timers.ts';
 export * from './views.ts';
 export * from './record.ts';

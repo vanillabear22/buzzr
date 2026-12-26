@@ -3,6 +3,7 @@ import { enterFinal, playFinal } from './final.ts';
 import { nextFrame, shownFrames } from './frames.ts';
 import { firstCorrect, playGroup, startGroup } from './group.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
+import { finishShow, markShown } from './show.ts';
 import { answerText, checkAnswer, nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Question, Round } from '../pack/index.ts';
@@ -52,7 +53,7 @@ export function reduce(state: State, action: Action): ReduceResult {
   const result = apply(state, action);
   // таймер сервера не должен падать: неприменимое «время вышло» оставляет состояние как есть
   if (!result.ok) return action.type === 'timeout' ? ok(state) : result;
-  return ok(markFinished(state, result.state, action));
+  return ok(markShown(state, markFinished(state, result.state, action), action.at));
 }
 
 /** Все пути в итоги проходят здесь: время конца и отметка досрочного конца («Завершить игру»). */
@@ -67,6 +68,11 @@ function apply(state: State, action: Action): ReduceResult {
     if (action.connected) return ok(resumeTimes(state, action.at));
     return state.pausedAt === null ? ok({ ...state, pausedAt: action.at }) : ok(state);
   }
+  if (action.type === 'setScreenConnected') {
+    if (state.screenConnected === action.connected) return ok(state);
+    return ok({ ...(action.connected ? state : finishShow(state, action.at)), screenConnected: action.connected });
+  }
+  if (action.type === 'questionShown') return ok(finishShow(state, action.at));
   if (state.pausedAt !== null) {
     if (action.type === 'timeout') return ok(state);
     if (blockedOnPause(action)) return fail('host_disconnected');
@@ -379,6 +385,7 @@ function pick(state: State, action: PickAction): ReduceResult {
       group,
       results: [],
       frame: 0,
+      shownAt: 0,
       step: solo
         ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
         : group?.stakes ? { kind: 'groupStake', startedAt: action.at } : initialStep(state, question, game.chooserId ?? '', action.at),
@@ -534,8 +541,7 @@ function judge(state: State, action: JudgeAction, answer?: string): ReduceResult
   const { players, game: base, phase: { results } } = addResult({ players: state.players, game: pushHistory(state, game), phase },
     { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }) });
   if (action.correct) {
-    const step: Step = state.settings.revealAfterCorrect === 'host' ? { kind: 'awaitReveal', reason: 'correct' } : { kind: 'reveal' };
-    return ok({ ...state, players, phase: { ...phase, results, step }, game: { ...base, chooserId: who } });
+    return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
   }
   if (phase.solo) {
     const step: Step = { kind: 'awaitReveal', reason: 'wrong' };

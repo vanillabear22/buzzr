@@ -3,7 +3,7 @@ import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummar
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackInfo } from './http.ts';
-import { MediaCommand, MediaStatus } from './media.ts';
+import { MediaCommand, MediaContext, MediaStatus } from './media.ts';
 
 /** Код комнаты из ввода пользователя: регистр и пробелы нормализуются. */
 export const RoomCodeInput = z
@@ -167,6 +167,8 @@ export const clientEvents = {
   'host:action': { payload: HostIntent, ack: Empty },
   'host:mediaCommand': { payload: MediaCommand, ack: Empty },
   'screen:mediaStatus': { payload: MediaStatus, ack: Empty },
+  /** Экран показал вопрос до конца: текст прочитан, звук и видео доиграли. `context` — `mediaContext` из его view. */
+  'screen:questionShown': { payload: z.object({ context: MediaContext }), ack: Empty },
   /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
   /** Действие игрока в спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
   'player:action': { payload: PlayerIntent, ack: Empty },

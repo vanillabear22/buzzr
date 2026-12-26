@@ -3,6 +3,7 @@ import type { Action } from './actions.ts';
 import { FINAL_ANSWER_MAX_LENGTH } from './config.ts';
 import type { ReduceResult } from './result.ts';
 import { checkAnswer, turnOrder } from './rules.ts';
+import { countdownStart } from './show.ts';
 import type { Game, Group, Phase, State, Step } from './state.ts';
 
 /** Письменные ответы участников: одна механика у финала и групповых вопросов раунда. */
@@ -79,7 +80,9 @@ export function playGroup(state: State, phase: QuestionPhase, group: Group, game
   }
   if (step.kind !== 'groupStake' && step.kind !== 'groupAnswer') return wrong;
   const { finalStakeSec, finalAnswerSec } = state.settings;
-  const expired = (state.pausedAt ?? action.at) >= step.startedAt + (step.kind === 'groupStake' ? finalStakeSec : finalAnswerSec) * 1000;
+  const from = step.kind === 'groupStake' ? step.startedAt : countdownStart(state.settings, phase, step.startedAt);
+  const expired = from !== null
+    && (state.pausedAt ?? action.at) >= from + (step.kind === 'groupStake' ? finalStakeSec : finalAnswerSec) * 1000;
   if (action.type === 'timeout' ? !expired : expired) return wrong;
   if (step.kind === 'groupStake') {
     if (action.type === 'groupAnswer') return wrong;

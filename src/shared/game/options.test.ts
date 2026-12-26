@@ -3,7 +3,7 @@ import type { Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { reduce } from './reduce.ts';
 import { DEFAULT_SETTINGS, type GameSettings, type State } from './state.ts';
-import { introOver, lobbyWith, question, run, samplePack } from './testing.ts';
+import { introOver, lobbyWith, question, run, samplePack, TEST_SETTINGS } from './testing.ts';
 import { HostView, PlayerView, ScreenView, toHostView, toPlayerView, toScreenView } from './views.ts';
 
 const text = (label: string, value: string) => ({ label, item: { kind: 'text' as const, text: value, placement: 'screen' as const } });
@@ -16,7 +16,7 @@ function picked(extra: Partial<Question> = {}, settings: Partial<GameSettings> =
     { name: 'Р', kind: 'standard' as const, themes: [{ name: 'Т', questions: [question(100, 'Q', { ...choice, ...extra })] }] },
     { name: 'Ф', kind: 'final' as const, themes: [{ name: 'Финальная', questions: [question(0, 'F', choice)] }] },
   ] };
-  return run(lobbyWith(players), { type: 'updateSettings', at: 0, settings: { ...DEFAULT_SETTINGS, ...settings } },
+  return run(lobbyWith(players), { type: 'updateSettings', at: 0, settings: { ...TEST_SETTINGS, ...settings } },
     { type: 'startGame', at: 0, pack, random: 0 }, { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
 }
 const buzz = (playerId: string, at: number): Action => ({ type: 'buzz', at, playerId });
@@ -34,7 +34,7 @@ describe('ответ вариантом с телефона', () => {
   it('верный: цена, ход, статистика и текст варианта в истории', () => {
     const state = run(answering(), choose('p1', 'B'));
     expect(score(state)).toBe(100);
-    expect(state.phase).toMatchObject({ step: { kind: 'awaitReveal', reason: 'correct' }, results: [{ playerId: 'p1', correct: true, answer: 'B' }] });
+    expect(state.phase).toMatchObject({ step: { kind: 'reveal' }, results: [{ playerId: 'p1', correct: true, answer: 'B' }] });
     expect(state.game).toMatchObject({ chooserId: 'p1', stats: { p1: { correct: 1, wrong: 0 } }, answers: [{ text: 'B. Правда' }] });
   });
 
@@ -44,7 +44,7 @@ describe('ответ вариантом с телефона', () => {
     expect(state.phase).toMatchObject({ step: { kind: 'open' }, excluded: ['p1'] });
     state = run(state, buzz('p2', 4000), windowOver(4500));
     reject(state, choose('p2', 'A'), 'wrong_phase');
-    expect(run(state, choose('p2', 'B')).phase).toMatchObject({ step: { reason: 'correct' } });
+    expect(run(state, choose('p2', 'B')).phase).toMatchObject({ step: { kind: 'reveal' } });
   });
 
   it('неверный в режиме очереди: отвечает следующий из нажавших', () => {
@@ -164,7 +164,7 @@ describe('финал с вариантами', () => {
   });
 
   it('по таймеру пустой ответ неверен; ведущий меняет вердикт, в истории — текст варианта', () => {
-    const judged = run(final(), answer('p1', 'A'), { type: 'timeout', at: 5001 + DEFAULT_SETTINGS.finalAnswerSec * 1000, random: 0 });
+    const judged = run(final(), answer('p1', 'A'), { type: 'timeout', at: 6001 + DEFAULT_SETTINGS.finalAnswerSec * 1000, random: 0 });
     expect(judged.phase).toMatchObject({ step: { kind: 'judge' }, verdicts: { p1: false, p2: false }, answers: { p2: '' } });
     const at = 60000;
     const done = run(judged, { type: 'groupJudge', at, playerId: 'p1', correct: true }, { type: 'next', at }, { type: 'next', at });

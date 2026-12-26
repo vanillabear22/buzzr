@@ -13,7 +13,8 @@ export interface Countdown {
 export function remaining(timer: TimerView, offset: number, localNow: number): Countdown {
   // на паузе (ведущий отключился) время стоит с `pausedAt`
   const now = localNow + offset;
-  const elapsed = (timer.pausedAt === null ? now : Math.min(now, timer.pausedAt)) - timer.startedAt;
+  // старт бывает впереди: отсчёт ждёт, пока вопрос прочитают
+  const elapsed = Math.max(0, (timer.pausedAt === null ? now : Math.min(now, timer.pausedAt)) - timer.startedAt);
   const remainingMs = Math.max(0, timer.durationMs - elapsed);
   const fraction = timer.durationMs > 0 ? remainingMs / timer.durationMs : 0;
   return { remainingMs, fraction };

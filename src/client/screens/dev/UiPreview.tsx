@@ -12,9 +12,11 @@ import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
 import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
+import { Hint } from '@/ui/hint';
 import { Input } from '@/ui/input';
 import { Kbd } from '@/ui/kbd';
 import { HomeLogo, Logo } from '@/ui/logo';
+import { OfflineMark } from '@/ui/offline-mark';
 import { Panel } from '@/ui/panel';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { PlayerDot } from '@/ui/player-dot';
@@ -136,6 +138,7 @@ export function Component() {
               </Select>
             </label>
             <p role="alert" className="text-[13px] text-destructive">Текст ошибки</p>
+            <div className="flex items-center gap-1 text-sm">Название с пояснением Hint<Hint label="Что это значит">Короткое пояснение простыми словами.</Hint></div>
           </Section>
 
           <Section title="Диалоги">
@@ -158,7 +161,7 @@ export function Component() {
           <Section title="Игроки (8 цветов)">
             <div className="flex flex-wrap items-center gap-3">
               {PLAYER_HEX.map((_, color) => <PlayerAvatar key={color} name={`Игрок ${color + 1}`} color={color} />)}
-              <PlayerAvatar name="Не в сети" color={0} off />
+              <PlayerAvatar name="Не в сети" color={0} off /><OfflineMark className="text-haze" />
               {PLAYER_HEX.map((_, color) => <PlayerDot key={color} color={color} decorative />)}
             </div>
           </Section>

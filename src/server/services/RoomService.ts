@@ -135,7 +135,9 @@ export class RoomService implements HostPackUpload {
       const players = item.state.players.map((player) => ({ ...player, connected: false }));
       const paused = reduce({ ...item.state, players }, { type: 'setHostConnected', at: item.savedAt, connected: false });
       if (!paused.ok) continue;
-      const room = this.newRoom(paused.state, item.hostToken, item.selected);
+      const offline = reduce(paused.state, { type: 'setScreenConnected', at: item.savedAt, connected: false });
+      if (!offline.ok) continue;
+      const room = this.newRoom(offline.state, item.hostToken, item.selected);
       room.playerTokens = new Map(item.playerTokens);
       this.rooms.set(room.state.code, room);
       this.watchIdle(room);
@@ -213,6 +215,13 @@ export class RoomService implements HostPackUpload {
     const room = this.requireRoom(code);
     room.screenSockets += 1;
     this.watchIdle(room);
+    this.dispatch(room, { type: 'setScreenConnected', at: this.deps.now(), connected: true });
+  }
+
+  /** Первый из экранов показал вопрос до конца. Опоздавшее сообщение о прошлом вопросе — `wrong_phase`. */
+  screenQuestionShown(code: RoomCode, context: string): void {
+    this.requireMediaTarget(code, context);
+    this.dispatch(this.requireRoom(code), { type: 'questionShown', at: this.deps.now() });
   }
 
   hostMediaCommand(code: RoomCode, command: MediaCommand): void {
@@ -491,6 +500,7 @@ export class RoomService implements HostPackUpload {
   private closeSocket(room: Room, who: Participant): void {
     if (who.role === 'screen') {
       room.screenSockets = Math.max(0, room.screenSockets - 1);
+      if (room.screenSockets === 0) this.dispatch(room, { type: 'setScreenConnected', at: this.deps.now(), connected: false });
       return;
     }
     if (who.role === 'host') {

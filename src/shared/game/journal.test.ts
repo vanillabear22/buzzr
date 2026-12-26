@@ -31,7 +31,7 @@ function answering(players = 2): State {
 
 /** p1 ответил верно, раунд кончился, финал (участвует только p1). */
 function inFinal(): State {
-  return run(answering(), { type: 'judge', at: 600, correct: true }, { type: 'reveal', at: 601 }, { type: 'next', at: 602 });
+  return run(answering(), { type: 'judge', at: 600, correct: true }, { type: 'next', at: 602 });
 }
 
 /** Законченная партия: финал сыгран до конца. */

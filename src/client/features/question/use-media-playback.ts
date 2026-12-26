@@ -90,7 +90,12 @@ export function useScreenPlayback(context: string | null, step: string | null = 
     if (pendingContext.current === context) pendingContext.current = null;
   }, [context]);
 
-  return { context, soundOn, enableSound, register };
+  /** Вопрос показан до конца: с этого момента сервер начинает отсчёт. */
+  const reportShown = useCallback(() => {
+    if (context) void call('screen:questionShown', { context }).catch(() => undefined);
+  }, [context]);
+
+  return { context, soundOn, enableSound, register, reportShown };
 }
 
 export type ScreenPlayback = ReturnType<typeof useScreenPlayback>;

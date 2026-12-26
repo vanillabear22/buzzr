@@ -1,4 +1,5 @@
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
+import { blocksNext } from './sequence.ts';
 
 /** Элемент контента вопроса, кроме текста: изображение, аудио, видео. */
 export type MediaItem = Exclude<ScreenContentItem, { kind: 'text' }>;
@@ -23,14 +24,26 @@ export interface ContentLayout {
 const isVisual = (item: MediaItem): item is VisualItem => item.kind === 'image' || item.kind === 'video';
 const isAudio = (item: MediaItem): item is AudioItem => item.kind === 'audio';
 
+const isText = (item: ScreenContentItem) => item.kind === 'text';
+const isPicture = (item: ScreenContentItem) => item.kind === 'image' || item.kind === 'video';
+
 /**
- * С какого элемента показывать текст и картинки. Звук экран не меняет: если в группе с `start` только он,
- * остаётся предыдущая группа.
+ * Что остаётся на экране от прошлых групп: текст — до следующего текста, картинка — до следующей картинки или видео.
+ * Досмотренное видео не возвращаем, неблокирующее аудио продолжает играть.
  */
-function screenStart(items: readonly ScreenContentItem[], start: number, end = items.length): number {
-  if (start === 0 || items.slice(start, end).some((item) => item.kind !== 'audio' && item.kind !== 'html')) return start;
-  const previous = items.findLastIndex((item, index) => index < start - 1 && item.kind !== 'html' && item.waitForFinish) + 1;
-  return screenStart(items, previous, start);
+function carried(items: readonly ScreenContentItem[], start: number): Set<number> {
+  const kept = new Set<number>();
+  const past = items.slice(0, start);
+  for (const [index, item] of past.entries()) if (item.kind === 'audio' && !item.waitForFinish) kept.add(index);
+  for (const match of [isText, isPicture]) {
+    if (items.slice(start).some(match)) continue;
+    const last = past.findLastIndex(match);
+    for (let index = last; index >= 0 && (index === last || !blocksNext(items, index)); index--) {
+      const item = items[index];
+      if (item && match(item) && item.kind !== 'video') kept.add(index);
+    }
+  }
+  return kept;
 }
 
 const textKey = (text: string) => text.trim().toLowerCase();
@@ -41,14 +54,10 @@ const textKey = (text: string) => text.trim().toLowerCase();
  */
 export function layoutContent(items: readonly ScreenContentItem[], start = 0, answers: readonly string[] = []): ContentLayout {
   const shown = new Set(answers.map(textKey));
-  const screenFrom = screenStart(items, start);
+  const kept = carried(items, start);
   const layout: ContentLayout = { texts: [], replics: [], visuals: [], audios: [], backgroundAudios: [] };
   for (const [index, item] of items.entries()) {
-    if (index < start) {
-      // Неблокирующее аудио продолжает играть при смене группы, досмотренное видео не возвращаем.
-      const stays = item.kind === 'audio' ? !item.waitForFinish : item.kind !== 'video' && index >= screenFrom;
-      if (!stays) continue;
-    }
+    if (index < start && !kept.has(index)) continue;
     if (item.kind === 'text') {
       if (shown.has(textKey(item.text))) continue;
       if (item.placement === 'replic') layout.replics.push(item.text);

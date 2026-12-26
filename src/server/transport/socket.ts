@@ -165,6 +165,11 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
+    on('screen:questionShown', ({ context }) => {
+      rooms.screenQuestionShown(requireScreen(), context);
+      return {};
+    });
+
     on('player:join', ({ code, name }) => {
       // Двойной тап: сокет уже игрок этой комнаты — возвращаем его же, а не создаём второго.
       const { role, code: current, id: currentId } = socket.data;

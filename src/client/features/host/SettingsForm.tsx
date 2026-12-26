@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, type GameSettings } from '../../../shared/game/index.
 import { m } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
+import { Hint } from '@/ui/hint';
 import { Kbd } from '@/ui/kbd';
 import { Panel } from '@/ui/panel';
 import { fieldBounds, parseField, withField, type NumericSettingKey } from './settings-form.ts';
@@ -14,6 +15,7 @@ function toDrafts(settings: GameSettings): Drafts {
   return {
     buzzSec: String(settings.buzzSec),
     answerSec: String(settings.answerSec),
+    specialSec: String(settings.specialSec),
     roundMin: String(settings.roundMin),
     stakeSec: String(settings.stakeSec),
     finalRemoveSec: String(settings.finalRemoveSec),
@@ -26,6 +28,7 @@ function toDrafts(settings: GameSettings): Drafts {
 const SLIDERS: readonly { key: NumericSettingKey; label: () => string; hint?: () => string }[] = [
   { key: 'buzzSec', label: () => m.host_settings_buzz() },
   { key: 'answerSec', label: () => m.host_settings_answer() },
+  { key: 'specialSec', label: () => m.host_settings_special(), hint: () => m.host_settings_special_hint() },
   { key: 'roundMin', label: () => m.host_settings_round(), hint: () => m.host_settings_round_hint() },
   { key: 'stakeSec', label: () => m.host_settings_stake() },
 ];
@@ -45,20 +48,23 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function RowLabel({ id, label, hint }: { id?: string; label: string; hint?: string }) {
+/** Название настройки и «?» с пояснением: на самой панели текста не должно быть много. */
+function RowLabel({ id, label, hint }: { id?: string; label: string; hint?: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col gap-0.5">
+    <div className="flex flex-1 items-center gap-1">
       <span id={id} className="text-sm font-medium">{label}</span>
-      {hint && <span className="text-xs leading-snug text-haze">{hint}</span>}
+      {hint && <Hint label={m.host_settings_what({ label })}>{hint}</Hint>}
     </div>
   );
 }
 
-function Switch({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
+function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
+  const id = useId();
   return (
-    <label className="flex items-center gap-4 py-2">
-      <RowLabel label={label} hint={hint} />
+    <div className="flex items-center gap-4 py-2">
+      <label htmlFor={id} className="flex-1 text-sm font-medium">{label}</label>
       <button
+        id={id}
         type="button"
         role="switch"
         aria-checked={checked}
@@ -71,14 +77,15 @@ function Switch({ label, hint, checked, disabled, onChange }: { label: string; h
       >
         <span className={cn('absolute top-[3px] size-[18px] rounded-full transition-[left] duration-150', checked ? 'left-[21px] bg-ink' : 'left-[3px] bg-haze')} />
       </button>
-    </label>
+    </div>
   );
 }
 
 function Segmented<T extends string>({ label, value, options, disabled, onChange, after }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  /** `hint` — что означает вариант. */
+  options: readonly { value: T; label: string; hint: string }[];
   disabled: boolean;
   onChange: (next: T) => void;
   after?: React.ReactNode;
@@ -86,7 +93,9 @@ function Segmented<T extends string>({ label, value, options, disabled, onChange
   const id = useId();
   return (
     <div className="flex flex-col gap-2 py-[9px]">
-      <RowLabel id={id} label={label} />
+      <RowLabel id={id} label={label} hint={options.map((option) => (
+        <p key={option.value}><b className="font-semibold">{option.label}</b> — {option.hint}</p>
+      ))} />
       <div className="flex items-center gap-2.5">
         <div role="group" aria-labelledby={id} className="flex flex-1 gap-0.5 rounded-[9px] bg-ink p-[3px]">
           {options.map((option) => (
@@ -149,14 +158,14 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
 
   const invalidKeys = (Object.keys(drafts) as NumericSettingKey[]).filter((key) => !parseField(key, drafts[key]).ok);
 
-  const numberField = (key: NumericSettingKey, label: string, className: string, off = false) => (
+  const numberField = (key: NumericSettingKey, label: string, className: string) => (
     <input
       type="text"
       inputMode="numeric"
       autoComplete="off"
       aria-label={label}
       value={drafts[key]}
-      disabled={disabled || off}
+      disabled={disabled}
       aria-invalid={invalidKeys.includes(key)}
       className={cn(numberInput, className)}
       onChange={(event) => setDraft(key, event.target.value)}
@@ -242,62 +251,60 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           value={settings.openButtons}
           disabled={disabled}
           options={[
-            { value: 'host', label: m.host_settings_open_host() },
-            { value: 'auto', label: m.host_settings_open_auto() },
+            { value: 'host', label: m.host_settings_open_host(), hint: m.host_settings_open_host_hint() },
+            { value: 'auto', label: m.host_settings_open_auto(), hint: m.host_settings_open_auto_hint() },
           ]}
           onChange={(openButtons) => send({ ...settings, openButtons })}
-          after={
+          after={settings.openButtons === 'auto' && (
             <>
               <span className="text-[13px] text-haze">{m.host_settings_open_after()}</span>
-              {numberField('openDelaySec', m.host_settings_open_delay(), 'w-[52px]', settings.openButtons === 'host')}
+              {numberField('openDelaySec', m.host_settings_open_delay(), 'w-[52px]')}
               <span className="text-[13px] text-haze">{m.host_settings_seconds()}</span>
             </>
-          }
+          )}
         />
+        {settings.openButtons === 'auto' && (
+          <Segmented
+            label={m.host_settings_timer_label()}
+            value={settings.questionTimer}
+            disabled={disabled}
+            options={[
+              { value: 'now', label: m.host_settings_timer_now(), hint: m.host_settings_timer_now_hint() },
+              { value: 'afterShow', label: m.host_settings_timer_after_show(), hint: m.host_settings_timer_after_show_hint() },
+            ]}
+            onChange={(questionTimer) => send({ ...settings, questionTimer })}
+          />
+        )}
         <Segmented
           label={m.host_settings_answer_order_label()}
           value={settings.answerOrder}
           disabled={disabled}
           options={[
-            { value: 'rebuzz', label: m.host_settings_answer_order_rebuzz() },
-            { value: 'queue', label: m.host_settings_answer_order_queue() },
+            { value: 'rebuzz', label: m.host_settings_answer_order_rebuzz(), hint: m.host_settings_answer_order_rebuzz_hint() },
+            { value: 'queue', label: m.host_settings_answer_order_queue(), hint: m.host_settings_answer_order_queue_hint() },
           ]}
           onChange={(answerOrder) => send({ ...settings, answerOrder })}
         />
-        <Segmented
-          label={m.host_settings_reveal_label()}
-          value={settings.revealAfterCorrect}
-          disabled={disabled}
-          options={[
-            { value: 'host', label: m.host_settings_reveal_host() },
-            { value: 'auto', label: m.host_settings_reveal_auto() },
-          ]}
-          onChange={(revealAfterCorrect) => send({ ...settings, revealAfterCorrect })}
-        />
         <Switch
           label={m.host_settings_show_scores()}
-          hint={m.host_settings_show_scores_hint()}
           checked={settings.showPlayerScores}
           disabled={disabled}
           onChange={(showPlayerScores) => send({ ...settings, showPlayerScores })}
         />
         <Switch
           label={m.host_settings_show_screen_participants()}
-          hint={m.host_settings_show_screen_participants_hint()}
           checked={settings.showScreenParticipants}
           disabled={disabled}
           onChange={(showScreenParticipants) => send({ ...settings, showScreenParticipants })}
         />
         <Switch
           label={m.host_settings_show_question_intro()}
-          hint={m.host_settings_show_question_intro_hint()}
           checked={settings.showQuestionIntro}
           disabled={disabled}
           onChange={(showQuestionIntro) => send({ ...settings, showQuestionIntro })}
         />
         <Switch
           label={m.host_settings_options_for_all()}
-          hint={m.host_settings_options_for_all_hint()}
           checked={settings.optionsForAll}
           disabled={disabled}
           onChange={(optionsForAll) => send({ ...settings, optionsForAll })}

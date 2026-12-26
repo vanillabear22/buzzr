@@ -3,7 +3,7 @@ import type { Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { reduce } from './reduce.ts';
 import { DEFAULT_SETTINGS, GameSettings, State } from './state.ts';
-import { introOver, lobbyWith, question, run, samplePack } from './testing.ts';
+import { introOver, lobbyWith, question, run, samplePack, TEST_SETTINGS } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { HostView, PlayerView, ScreenView, toHostView, toPlayerView, toScreenView } from './views.ts';
 
@@ -16,7 +16,7 @@ function board(extra: Partial<Question>, settings: Partial<GameSettings> = {}, .
   const pack = { ...samplePack(), rounds: [
     { name: 'Р', kind: 'standard' as const, themes: [{ name: 'Т', questions: [question(100, 'Q', extra), question(200, 'Q2', extra)] }] },
   ] };
-  return run(lobbyWith(3), { type: 'updateSettings', at: 0, settings: { ...DEFAULT_SETTINGS, ...settings } },
+  return run(lobbyWith(3), { type: 'updateSettings', at: 0, settings: { ...TEST_SETTINGS, ...settings } },
     { type: 'startGame', at: 0, pack, random: 0 }, { type: 'next', at: 1 }, ...before);
 }
 const pick: Action = { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 };

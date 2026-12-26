@@ -126,7 +126,8 @@ describe('финал', () => {
     const deadline = nextDeadline(bidding)?.at ?? 0;
     expect(deadline).toBe(due + FINAL_REMOVE_MS + FINAL_STAKE_MS);
     reject(bidding, { type: 'groupStake', at: deadline, playerId: 'p2', amount: 50 }, 'wrong_phase');
-    const judging = run(bidding, clock(deadline), clock(deadline + FINAL_ANSWER_MS));
+    // секунда на чтение вопроса
+    const judging = run(bidding, clock(deadline), clock(deadline + 1000 + FINAL_ANSWER_MS));
     expect(judging.phase).toMatchObject({ stakes: { p2: 1, p3: 1 }, answers: { p2: '', p3: '' }, step: { kind: 'judge' } });
     expect(nextDeadline(judging)).toBeNull();
     reject(judging, { type: 'next', at: deadline + FINAL_ANSWER_MS }, 'wrong_phase');
