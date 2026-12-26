@@ -6,6 +6,7 @@ import { formatDelta, formatScore } from '@/lib/format';
 import { useCallEffect } from '@/lib/hooks/use-call-effect';
 import { call } from '@/lib/socket';
 import { PlayerName } from '@/ui/player-dot';
+import { ProcessStatus } from '@/ui/process-status';
 import { groupAnswers, pointsByPlayer } from './game-log.ts';
 
 const signed = (delta: number) => (delta === 0 ? '0' : formatDelta(delta));
@@ -27,7 +28,7 @@ export function GameLog({ game, ready }: { game: GameSummary; ready: boolean }) 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       {error && <p role="alert">{error}</p>}
-      {!error && !answers && <p role="status" className="text-haze">{m.packs_history_loading()}</p>}
+      {!error && !answers && <ProcessStatus>{m.packs_history_loading()}</ProcessStatus>}
       {answers?.length === 0 && <p className="text-haze">{m.packs_history_no_answers()}</p>}
       {answers && groupAnswers(answers).map(({ round, questions }, index) => (
         <section key={index} className="flex flex-col gap-1.5">

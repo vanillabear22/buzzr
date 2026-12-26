@@ -8,6 +8,7 @@ import { useGameStore } from '@/lib/store';
 import { tokens } from '@/lib/token-store';
 import { Button } from '@/ui/button';
 import { PlayerDot } from '@/ui/player-dot';
+import { ProcessStatus } from '@/ui/process-status';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { HomeLink, PhoneShell } from './PhoneShell';
 import { PlayerGame } from './PlayerGame';
@@ -124,16 +125,12 @@ export function PlayerRoom({ code }: { code: string }) {
   );
 }
 
-/** Phone-Connecting: дуга лаванды крутится, при reduced-motion стоит. */
+/** Phone-Connecting. */
 function Connecting({ label = m.play_connecting() }: { label?: string }) {
   return (
     <PhoneShell>
-      <main className="flex flex-1 flex-col items-center justify-center gap-[22px]" role="status">
-        <svg aria-hidden="true" width="72" height="72" viewBox="0 0 48 48" fill="none" className="animate-spin motion-reduce:animate-none">
-          <circle cx="24" cy="24" r="20" className="stroke-muted" strokeWidth="5" />
-          <path d="M24 4a20 20 0 0 1 20 20" className="stroke-primary" strokeWidth="5" strokeLinecap="round" />
-        </svg>
-        <p className="text-[22px] font-medium">{label}</p>
+      <main className="flex flex-1 flex-col">
+        <ProcessStatus size="page" className="flex-1 text-[22px]">{label}</ProcessStatus>
       </main>
     </PhoneShell>
   );

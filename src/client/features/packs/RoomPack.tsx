@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HOST_TOKEN_HEADER, type ImportWarning, type PackInfo } from '../../../shared/protocol/index.ts';
 import { editor } from '../../../shared/protocol/editor.ts';
@@ -14,6 +13,7 @@ import { UploadError, uploadErrorMessage, uploadPack } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
+import { ProcessStatus } from '@/ui/process-status';
 import { DisclosureSummary } from './Disclosure.tsx';
 import { ImportWarningList } from './ImportWarningList.tsx';
 import { OwnPacks, type OwnPack } from './OwnPacks.tsx';
@@ -142,7 +142,6 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         )}
         {selected && (
           <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={pick}>
-            {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
             {uploading ? m.packs_uploading() : own ? m.packs_from_disk() : m.packs_replace()}
           </Button>
         )}
@@ -159,7 +158,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
             </ul>
           )}
           {pack && packMeta(pack) && <p className="text-sm leading-normal text-haze wrap-anywhere">{packMeta(pack)}</p>}
-          {!pack && !selectedError && <p role="status" className="text-sm text-haze">{m.packs_info_loading()}</p>}
+          {!pack && !selectedError && <ProcessStatus>{m.packs_info_loading()}</ProcessStatus>}
         </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] bg-bar p-6 text-center">
@@ -168,7 +167,6 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
           <div className="flex flex-wrap justify-center gap-2.5">
             {own && <Button type="button" variant="secondary" size="main" disabled={!canUpload} onClick={openOwn}>{m.packs_own()}</Button>}
             <Button type="button" size="main" disabled={!canUpload} onClick={pick}>
-              {uploading && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
               {uploading ? m.packs_uploading() : m.packs_upload()}
             </Button>
           </div>
@@ -195,7 +193,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
           </Button>
         </div>
       )}
-      {uploading && <p role="status" className="text-sm text-haze">{m.packs_upload_progress()}</p>}
+      {uploading && <ProcessStatus>{m.packs_upload_progress()}</ProcessStatus>}
       {uploadError && <p role="alert" className="text-sm text-destructive">{uploadError}</p>}
 
       {pack && (

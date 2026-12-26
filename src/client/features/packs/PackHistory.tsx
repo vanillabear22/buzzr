@@ -10,6 +10,7 @@ import { sortStandings } from '@/lib/ranking';
 import { call } from '@/lib/socket';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
+import { ProcessStatus } from '@/ui/process-status';
 import { PlayerName } from '@/ui/player-dot';
 import { Section } from '@/ui/section';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
@@ -148,7 +149,7 @@ export function PackHistory({ ready }: { ready: boolean }) {
         </div>
       )}
       {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
-      {!loadError && games === null && <p role="status" className="text-sm text-haze">{m.packs_history_loading()}</p>}
+      {!loadError && games === null && <ProcessStatus>{m.packs_history_loading()}</ProcessStatus>}
       {games?.length === 0 && <p className="text-sm text-haze">{m.packs_history_empty()}</p>}
       {games && games.length > 0 && (
         <ul className="flex flex-col gap-2">

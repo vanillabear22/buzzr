@@ -11,6 +11,7 @@ import { HomeLogo, Logo } from '@/ui/logo';
 import { Panel } from '@/ui/panel';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { PlayerDot } from '@/ui/player-dot';
+import { ProcessStatus } from '@/ui/process-status';
 import { Section } from '@/ui/section';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { StarRating } from '@/ui/star-rating';
@@ -107,6 +108,15 @@ export function Component() {
               <Button variant="secondary" size="bar" onClick={() => setConfirm('default')}>ConfirmDialog</Button>
               <Button variant="secondary" size="bar" onClick={() => setConfirm('destructive')}>ConfirmDialog destructive</Button>
               <Button variant="secondary" size="bar" onClick={() => setPanel(true)}>Panel</Button>
+            </div>
+          </Section>
+
+          <Section title="Идущий процесс ProcessStatus">
+            <ProcessStatus>Загружаем историю…</ProcessStatus>
+            <ProcessStatus error action={<Button variant="secondary" size="bar">Повторить</Button>}>Нет ответа от сервера. Повторяем автоматически.</ProcessStatus>
+            <div className="grid grid-cols-2 gap-4 rounded-[10px] bg-ink p-6">
+              <ProcessStatus size="page">Создаём комнату…</ProcessStatus>
+              <ProcessStatus size="page" error action={<Button variant="secondary" size="bar">Повторить</Button>}>Нет ответа от сервера. Повторяем автоматически.</ProcessStatus>
             </div>
           </Section>
 

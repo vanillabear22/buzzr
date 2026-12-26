@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { m } from '@/i18n';
-import { BadgeCheck, CircleAlert, ImagePlus, LoaderCircle, SaveCheck, Trash2 } from 'lucide-react';
+import { BadgeCheck, CircleAlert, ImagePlus, SaveCheck, Trash2 } from 'lucide-react';
 import { BarDivider, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Input } from '@/ui/input';
 import { Panel } from '@/ui/panel';
+import { Spinner } from '@/ui/process-status';
 import { cn } from '@/lib/utils';
 import { editorJson, editorMessage, requestEditor } from '@/lib/editor';
 import { useDraft } from '@/features/editor/use-draft';
@@ -131,7 +132,7 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         onChange={(e) => change((d) => { d.name = e.target.value; })} />
       <span role="status" title={saveText} className={cn('flex min-w-0 items-center gap-1.5 text-[13px] text-haze', work.error && 'text-destructive')}>
         {work.error ? <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-          : work.dirty || work.uploading ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+          : work.dirty || work.uploading ? <Spinner />
             : <SaveCheck aria-hidden="true" className="size-4" />}
         <span className={cn('truncate', !work.error && 'sr-only')}>{saveText}</span>
       </span>

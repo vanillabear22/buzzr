@@ -6,6 +6,7 @@ import { BarDivider, BottomBar, TopBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Panel } from '@/ui/panel';
+import { Spinner } from '@/ui/process-status';
 import { Section } from '@/ui/section';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format';
@@ -18,11 +19,12 @@ export function LibraryActions({ className, children }: { className?: string; ch
   const navigate = useNavigate();
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ReturnType<typeof editor.previewImport.parse>>();
-  const [busy, setBusy] = useState(false);
+  /** Имя идущего действия. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   async function run(action: string, data?: unknown) {
     if (busy) return;
-    setBusy(true);
+    setBusy(action);
     setError('');
     try {
       const result = await editorJson(action, data);
@@ -34,7 +36,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
     } catch (err) {
       setPreview(undefined);
       setError(editorMessage(err));
-    } finally { setBusy(false); }
+    } finally { setBusy(null); }
   }
   function cancel() {
     if (preview && !busy) {
@@ -43,8 +45,8 @@ export function LibraryActions({ className, children }: { className?: string; ch
     }
   }
   return <div className={cn('flex flex-wrap items-center gap-2', className)}>
-    <Button size="main" disabled={busy} onClick={() => void run('create')}><Plus />{m.ed_create()}</Button>
-    <Button size="main" disabled={busy} variant="secondary" onClick={() => file.current?.click()}><Upload />{m.ed_import()}</Button>
+    <Button size="main" disabled={busy !== null} onClick={() => void run('create')}><Plus />{m.ed_create()}</Button>
+    <Button size="main" disabled={busy !== null} variant="secondary" onClick={() => file.current?.click()}>{busy === 'import' ? <Spinner /> : <Upload />}{m.ed_import()}</Button>
     {children}
     <input ref={file} type="file" hidden accept=".siq" onChange={(e) => {
       const selected = e.target.files?.[0];
@@ -57,7 +59,7 @@ export function LibraryActions({ className, children }: { className?: string; ch
         <p>{m.ed_loss()}</p>
         <p>{m.ed_rounds()} · {preview.report.stats.rounds} · {m.ed_questions()} · {preview.report.stats.questions}</p>
         <ImportWarningList warnings={preview.report.warnings} />
-        <Button disabled={busy} onClick={() => void run('confirm', { importId: preview.importId, confirm: true })}>{m.ed_confirm()}</Button>
+        <Button disabled={busy !== null} onClick={() => void run('confirm', { importId: preview.importId, confirm: true })}>{m.ed_confirm()}</Button>
       </>}
     </Panel>
   </div>;

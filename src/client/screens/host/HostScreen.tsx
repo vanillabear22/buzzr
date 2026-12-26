@@ -8,6 +8,7 @@ import { useHostSession } from '@/lib/hooks/use-host-session';
 import { useGameStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
+import { ProcessStatus } from '@/ui/process-status';
 import { Section } from '@/ui/section';
 import { HostLobby } from './HostLobby';
 import { ChooseRoom } from './ChooseRoom';
@@ -37,12 +38,13 @@ export function HostScreen() {
         </div>
       )}
       {session.status === 'error' && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-          <p className="text-destructive">{m.host_screen_error_retrying({ message: session.message })}</p>
-          <Button type="button" size="sm" variant="secondary" onClick={retry}>
-            {m.host_screen_retry()}
-          </Button>
-        </div>
+        <ProcessStatus
+          error
+          size={inGame ? 'inline' : 'page'}
+          action={<Button type="button" size="bar" variant="secondary" onClick={retry}>{m.host_screen_retry()}</Button>}
+        >
+          {m.host_screen_error_retrying({ message: session.message })}
+        </ProcessStatus>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -62,7 +64,7 @@ export function HostScreen() {
         {(!ready || error) && (
           <div className={cn('flex flex-col gap-4 px-6', ready ? 'pt-5' : 'flex-1 items-center justify-center py-5')}>
             {status}
-            {session.status === 'connecting' && <p className="text-sm text-haze">{m.host_screen_creating()}</p>}
+            {session.status === 'connecting' && <ProcessStatus size="page">{m.host_screen_creating()}</ProcessStatus>}
           </div>
         )}
         {ready && <HostLobby view={view} hostToken={session.session.hostToken} run={run} />}

@@ -1,7 +1,7 @@
 import { m } from '@/i18n';
-import { WifiOff } from 'lucide-react';
 import { useGameStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { Spinner } from '@/ui/process-status';
 
 const LOOK = {
   host: { place: 'top-14 h-10 text-sm', text: () => m.host_offline_banner() },
@@ -16,7 +16,7 @@ export function ConnectionBanner({ role }: { role: keyof typeof LOOK }) {
   const look = LOOK[role];
   return (
     <div role="alert" className={cn('fixed inset-x-0 z-50 flex items-center justify-center gap-2.5 bg-destructive px-4 font-semibold text-ink', look.place)}>
-      <WifiOff className="size-[18px] shrink-0" aria-hidden="true" />
+      <Spinner className="size-[18px]" />
       {look.text()}
     </div>
   );
