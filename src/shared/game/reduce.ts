@@ -143,7 +143,7 @@ function apply(state: State, action: Action): ReduceResult {
       if (frameAt !== null) return action.at < frameAt ? ok(state) : apply(state, { type: 'showFrames', at: action.at, all: false });
       if (state.phase.kind === 'question' && state.phase.step.kind === 'stake' && state.game)
         return playSpecial(state, state.phase, state.game, action);
-      if (state.phase.kind === 'question' && state.phase.step.kind === 'groupAnswer') return group(state, action);
+      if (state.phase.kind === 'question' && (state.phase.step.kind === 'groupStake' || state.phase.step.kind === 'groupAnswer')) return group(state, action);
       if (state.phase.kind === 'board' && state.game) {
         const end = roundEnd(state, state.game);
         if (end === null || action.at < end) return ok(state);
@@ -200,11 +200,11 @@ function apply(state: State, action: Action): ReduceResult {
       if (state.phase.kind === 'question' && state.game)
         return playSpecial(state, state.phase, pushHistory(state, state.game), action);
       return fail('wrong_phase');
+    case 'groupStake':
     case 'groupAnswer':
     case 'groupJudge':
       return group(state, action);
     case 'removeTheme':
-    case 'groupStake':
       return fail('wrong_phase');
     case 'resetToLobby':
       if (state.phase.kind !== 'finished') return fail('wrong_phase');
@@ -351,7 +351,7 @@ function next(state: State, at: number, random: number): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind === 'roundIntro') return ok(withHistory(state, { ...game, roundStartedAt: at }, { kind: 'board' }));
-  if (phase.kind === 'question' && phase.step.kind === 'groupJudge') return revealGroup(state, game, phase);
+  if (phase.kind === 'question' && (phase.step.kind === 'groupJudge' || phase.step.kind === 'groupReveal')) return revealGroup(state, game, phase);
   if (phase.kind !== 'question' || phase.step.kind !== 'reveal') return fail('wrong_phase');
   const played = [...game.played, cellKey(phase.themeIndex, phase.questionIndex)];
   const round = game.pack.rounds[game.roundIndex];
@@ -373,6 +373,7 @@ function pick(state: State, action: PickAction): ReduceResult {
   const solo = question.type === 'noRisk' && game.chooserId !== null
     ? { playerId: game.chooserId, win: 2 * question.price, lose: 0 }
     : null;
+  const group = startGroup(state, question);
   return ok(
     withHistory(state, game, {
       kind: 'question',
@@ -380,12 +381,12 @@ function pick(state: State, action: PickAction): ReduceResult {
       questionIndex: action.questionIndex,
       excluded: [],
       solo,
-      group: startGroup(state, question),
+      group,
       results: [],
       frame: 0,
       step: solo
         ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
-        : initialStep(state, question, game.chooserId ?? '', action.at),
+        : group?.stakes ? { kind: 'groupStake', startedAt: action.at } : initialStep(state, question, game.chooserId ?? '', action.at),
     }),
   );
 }
@@ -429,8 +430,10 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
+    case 'groupStake':
     case 'groupAnswer':
     case 'groupJudge':
+    case 'groupReveal':
       return fail('wrong_phase');
   }
 }
@@ -494,7 +497,7 @@ function addResult({ players, game, phase }: { players: Player[]; game: Game; ph
   };
 }
 
-function group(state: State, action: Extract<Action, { type: 'groupAnswer' | 'groupJudge' | 'timeout' }>): ReduceResult {
+function group(state: State, action: Extract<Action, { type: 'groupStake' | 'groupAnswer' | 'groupJudge' | 'timeout' }>): ReduceResult {
   const q = questionOf(state);
   if (!q.ok) return q.result;
   if (!q.phase.group) return fail('wrong_phase');
@@ -502,16 +505,21 @@ function group(state: State, action: Extract<Action, { type: 'groupAnswer' | 'gr
   return playGroup(state, q.phase, q.phase.group, game, currentQuestion(q.game, q.phase), action);
 }
 
-/** Раскрытие группового вопроса: ±цена всем сразу, ход — автору самого раннего верного ответа. */
+/** Раскрытие: без ставок — все сразу (±цена), со ставками — следующий (±ставка). После последнего — ответ и ход автору самого раннего верного. */
 function revealGroup(state: State, game: Game, phase: QuestionPhase): ReduceResult {
   const written = phase.group;
   if (!written || !written.participants.every((id) => written.verdicts[id] !== undefined)) return fail('wrong_phase');
   const price = currentQuestion(game, phase)?.price ?? 0;
   let scored = { players: state.players, game: pushHistory(state, game), phase };
-  for (const playerId of written.participants) {
+  const rest = written.participants.slice(phase.results.length);
+  for (const playerId of written.stakes ? rest.slice(0, 1) : rest) {
+    const amount = written.stakes?.[playerId] ?? price;
     const correct = written.verdicts[playerId] === true;
-    // `|| 0`: при цене 0 иначе вышел бы -0
-    scored = addResult(scored, { playerId, correct, delta: correct ? price : -price || 0, answer: written.answers[playerId] ?? '' });
+    // `|| 0`: при нуле иначе вышел бы -0
+    scored = addResult(scored, { playerId, correct, delta: correct ? amount : -amount || 0, answer: written.answers[playerId] ?? '' });
+  }
+  if (scored.phase.results.length < written.participants.length) {
+    return ok({ ...state, ...scored, phase: { ...scored.phase, step: { kind: 'groupReveal' } } });
   }
   return ok({ ...state, players: scored.players, phase: { ...scored.phase, step: { kind: 'reveal' } },
     game: { ...scored.game, chooserId: firstCorrect(written) ?? game.chooserId } });
@@ -636,7 +644,8 @@ function isKnownId(state: State, id: string): boolean {
 function restartTurn(phase: Phase, at: number): Phase {
   if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
   if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
-  if (phase.kind === 'question' && phase.step.kind === 'groupAnswer') return { ...phase, step: { ...phase.step, startedAt: at } };
+  if (phase.kind === 'question' && (phase.step.kind === 'groupStake' || phase.step.kind === 'groupAnswer'))
+    return { ...phase, step: { ...phase.step, startedAt: at } };
   // без `intro`: вопрос уже видели, второй раз его не прячем
   if (phase.kind === 'question' && phase.step.kind === 'reading') return { ...phase, step: { kind: 'reading', startedAt: at } };
   return phase;

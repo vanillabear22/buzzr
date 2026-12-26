@@ -36,6 +36,7 @@ export function questionTimer(state: State, step: Step): { startedAt: number; du
     return end === null ? null : { startedAt: step.openedAt, durationMs: end - step.openedAt };
   }
   if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: settings.answerSec * 1000 };
+  if (step.kind === 'groupStake') return { startedAt: step.startedAt, durationMs: settings.finalStakeSec * 1000 };
   if (step.kind === 'groupAnswer') return { startedAt: step.startedAt, durationMs: settings.finalAnswerSec * 1000 };
   if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 };
   return null;
@@ -48,7 +49,7 @@ export function questionTimer(state: State, step: Step): { startedAt: number; du
 export function nextFrameAt(state: State): number | null {
   const { phase, game } = state;
   if (phase.kind !== 'question' || !game || phase.frame === 'all') return null;
-  if (phase.step.kind === 'stake' || (phase.step.kind === 'answering' && !phase.solo)) return null;
+  if (phase.step.kind === 'stake' || phase.step.kind === 'groupStake' || (phase.step.kind === 'answering' && !phase.solo)) return null;
   const timer = questionTimer(state, phase.step);
   const question = game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.questionIndex];
   const count = frameEnds(question?.content ?? []).length;
@@ -83,8 +84,9 @@ export function nextDeadline(state: State): Deadline | null {
   if (phase.kind === 'question' && phase.step.kind === 'stake') {
     return { at: phase.step.turnStartedAt + settings.stakeSec * 1000 };
   }
-  if (phase.kind === 'question' && phase.step.kind === 'groupAnswer') {
-    return { at: phase.step.startedAt + settings.finalAnswerSec * 1000 };
+  if (phase.kind === 'question' && (phase.step.kind === 'groupStake' || phase.step.kind === 'groupAnswer')) {
+    const timer = questionTimer(state, phase.step);
+    return timer && { at: timer.startedAt + timer.durationMs };
   }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
   const { step } = phase;

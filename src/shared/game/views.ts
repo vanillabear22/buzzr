@@ -22,7 +22,7 @@ type ViewPlayer = z.infer<typeof ViewPlayer>;
 export const PlayerPublic = ViewPlayer.extend({ score: z.number().nullable() });
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
-const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake', 'groupAnswer', 'groupJudge']);
+const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake', 'groupStake', 'groupAnswer', 'groupJudge', 'groupReveal']);
 export type StepKind = z.infer<typeof StepKind>;
 
 const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
@@ -118,6 +118,8 @@ const PlayerControls = z.discriminatedUnion('kind', [
     canAllIn: z.boolean(),
   }),
   z.object({ kind: z.literal('chooseOption'), options: z.array(PhoneOption) }),
+  /** Тайная ставка в вопросе `stakeAll`. */
+  z.object({ kind: z.literal('groupStake'), min: z.int().nonnegative(), max: z.number().nonnegative() }),
   /** Письменный ответ в групповом вопросе; `options` пусто — текстом. */
   z.object({ kind: z.literal('groupAnswer'), options: z.array(PhoneOption) }),
 ]);
@@ -155,7 +157,12 @@ const FinalBase = {
 };
 
 /** Групповой вопрос для всех ролей: кто играет и кто сдал ответ, без самих ответов. */
-const GroupView = z.object({ participants: z.array(ParticipantId), submitted: z.array(ParticipantId) });
+const GroupView = z.object({
+  participants: z.array(ParticipantId),
+  submitted: z.array(ParticipantId),
+  /** Кто поставил, без сумм; `null` — играют без ставок. */
+  staked: z.array(ParticipantId).nullable(),
+});
 
 const GameBase = { round: RoundView, board: BoardView, chooserId: ParticipantId.nullable() };
 
@@ -212,8 +219,8 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     answerContent: z.array(ScreenContentItem),
     comment: z.string().optional(),
     sources: z.array(z.string()),
-    /** Ответы и вердикты группового вопроса; в остальных пусто. */
-    entries: z.array(FinalEntry.omit({ stake: true })),
+    /** Ставки (`null` — нет), ответы и вердикты группового вопроса; в остальных пусто. */
+    entries: z.array(FinalEntry),
   }),
   z.object({
     ...FinalBase,
@@ -288,8 +295,8 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     secret: SecretView.nullable(),
     auction: AuctionView.nullable(),
     group: GroupView.nullable(),
-    /** Свой ответ в групповом вопросе (`answerText` — для показа); `null` — не участвует. */
-    me: z.object({ answer: z.string().nullable(), answerText: z.string().nullable() }).nullable(),
+    /** Своя ставка (`null` — её нет) и ответ в групповом вопросе (`answerText` — для показа); `null` — не участвует. */
+    me: z.object({ stake: z.int().nonnegative().nullable(), answer: z.string().nullable(), answerText: z.string().nullable() }).nullable(),
     /** Что этот игрок может сделать сейчас (передать, выбрать цену, ставка). */
     controls: PlayerControls,
     /** Только текст вопроса, без медиа. */
@@ -479,6 +486,8 @@ function controlsFor(state: State, phase: QuestionPhase, question: Question, id?
   // только самому отвечающему: ведущий за него не выбирает, а выносит вердикт
   if (step.kind === 'answering' && question.options && id === step.playerId)
     return { kind: 'chooseOption', options: phoneOptions(question) };
+  if (step.kind === 'groupStake' && id !== undefined && phase.group?.participants.includes(id))
+    return { kind: 'groupStake', min: question.price, max: phase.group.stakeLimits[id] ?? question.price };
   if (step.kind === 'groupAnswer' && id !== undefined && phase.group?.participants.includes(id))
     return { kind: 'groupAnswer', options: phoneOptions(question) };
   return { kind: 'none' };
@@ -556,7 +565,8 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     questionType: host ? question.type : publicType(phase, question),
     secret,
     auction,
-    group: phase.group && { participants: [...phase.group.participants], submitted: Object.keys(phase.group.answers) },
+    group: phase.group && { participants: [...phase.group.participants], submitted: Object.keys(phase.group.answers),
+      staked: phase.group.stakes && Object.keys(phase.group.stakes) },
   };
 }
 
@@ -612,7 +622,7 @@ function hostPhase(state: State): HostPhaseView {
         answerContent: withUrls(state, question.answerContent),
         ...(question.comment !== undefined ? { comment: question.comment } : {}),
         sources: [...question.sources],
-        entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId,
+        entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId, stake: phase.group?.stakes?.[playerId] ?? null,
           answer: writtenAnswer(phase.group, question, playerId), verdict: phase.group?.verdicts[playerId] ?? null })),
       };
     }
@@ -753,8 +763,10 @@ function playerButton(phase: QuestionPhase, playerId: string): ButtonState {
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
+    case 'groupStake':
     case 'groupAnswer':
     case 'groupJudge':
+    case 'groupReveal':
       return 'closed';
   }
 }
@@ -802,7 +814,7 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
         auction: base.auction,
         group: base.group,
         me: phase.group?.participants.includes(playerId)
-          ? { answer: phase.group.answers[playerId] ?? null, answerText: writtenAnswer(phase.group, question, playerId) } : null,
+          ? { stake: phase.group.stakes?.[playerId] ?? null, answer: phase.group.answers[playerId] ?? null, answerText: writtenAnswer(phase.group, question, playerId) } : null,
         controls: controlsFor(state, phase, question, playerId),
         texts: contentHidden(phase, question) ? [] : texts(publicTextSource(question.content, phase.step.kind === 'reading')),
         button: playerButton(phase, playerId),

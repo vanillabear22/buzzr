@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const IMPORT_WARNING_CODES = [
   /** params: type. */
   'unknown_question_type',
-  /** Тип известен формату, но v1 его не поддерживает. params: type. */
+  /** Legacy: только в старых отчётах в data/, новые его не пишут. params: type. */
   'unsupported_question_type',
   /** params: type, round. */
   'unknown_round_type',
@@ -30,6 +30,8 @@ export const IMPORT_WARNING_CODES = [
   'unsafe_media_path',
   /** location: round (финальный). Раунды после финала не сыграются. */
   'final_not_last',
+  /** Свой `<script>` вопроса не выполняется. */
+  'custom_script',
 ] as const;
 export const ImportWarningCode = z.enum(IMPORT_WARNING_CODES);
 export type ImportWarningCode = z.infer<typeof ImportWarningCode>;

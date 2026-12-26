@@ -792,7 +792,7 @@ exports[`parseV5: снапшоты > спецвопросы 1`] = `
                 ],
                 "price": 700,
                 "sources": [],
-                "type": "simple",
+                "type": "stakeAll",
                 "wrongAnswers": [],
               },
               {
@@ -831,17 +831,6 @@ exports[`parseV5: снапшоты > спецвопросы 1`] = `
       "themes": 1,
     },
     "warnings": [
-      {
-        "code": "unsupported_question_type",
-        "location": {
-          "question": 700,
-          "round": "Спец",
-          "theme": "Особые",
-        },
-        "params": {
-          "type": "stakeAll",
-        },
-      },
       {
         "code": "unknown_question_type",
         "location": {

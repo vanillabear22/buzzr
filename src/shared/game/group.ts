@@ -2,7 +2,7 @@ import type { Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { FINAL_ANSWER_MAX_LENGTH } from './config.ts';
 import type { ReduceResult } from './result.ts';
-import { checkAnswer } from './rules.ts';
+import { checkAnswer, turnOrder } from './rules.ts';
 import type { Game, Group, Phase, State, Step } from './state.ts';
 
 /** Письменные ответы участников: одна механика у финала и групповых вопросов раунда. */
@@ -30,12 +30,30 @@ export function takeAnswer(question: Question | undefined, written: Written, sen
   return { answers, verdicts, done };
 }
 
+/**
+ * Принимает ставку участника, а без неё (время вышло) ставит за остальных минимум. `null` — ставка вне пределов.
+ */
+export function takeStake(participants: readonly string[], before: Record<string, number>, min: number,
+  sent: { playerId: string; amount: number; max: number } | null) {
+  const stakes = { ...before };
+  if (sent) {
+    if (!Number.isInteger(sent.amount) || sent.amount < min || sent.amount > sent.max) return null;
+    stakes[sent.playerId] = sent.amount;
+  } else for (const id of participants) stakes[id] ??= min;
+  return { stakes, done: participants.every((id) => stakes[id] !== undefined) };
+}
+
 /** Группа выбранного вопроса; `null` — его играют по обычным правилам. Дальше решает группа, а не тип и не настройка. */
 export function startGroup({ players, settings }: State, question: Question): Group | null {
-  if (question.type !== 'forAll' && !(settings.optionsForAll && question.type === 'simple' && question.options)) return null;
+  const { type, price } = question;
+  if (type !== 'forAll' && type !== 'stakeAll' && !(settings.optionsForAll && type === 'simple' && question.options)) return null;
   const connected = players.filter((player) => player.connected);
-  const participants = (connected.length > 0 ? connected : players).map((player) => player.id);
-  return { participants, answers: {}, answeredAt: {}, verdicts: {} };
+  const present = connected.length > 0 ? connected : players;
+  const empty = { answers: {}, answeredAt: {}, verdicts: {} };
+  const able = type === 'stakeAll' ? present.filter((player) => player.score >= price) : [];
+  // поставить не может никто — играют как `forAll`, иначе ячейка пропала бы
+  if (able.length === 0) return { ...empty, participants: present.map((player) => player.id), stakes: null, stakeLimits: {} };
+  return { ...empty, participants: turnOrder(able, null), stakes: {}, stakeLimits: Object.fromEntries(able.map(({ id, score }) => [id, score])) };
 }
 
 /** Чей верный ответ пришёл раньше других; `null` — верных нет. */
@@ -45,9 +63,9 @@ export function firstCorrect({ participants, answeredAt, verdicts }: Group): str
 }
 
 type QuestionPhase = Extract<Phase, { kind: 'question' }>;
-type GroupAction = Extract<Action, { type: 'groupAnswer' | 'groupJudge' | 'timeout' }>;
+type GroupAction = Extract<Action, { type: 'groupStake' | 'groupAnswer' | 'groupJudge' | 'timeout' }>;
 
-/** Ответы и проверка группового вопроса; раскрытие — общий `next`. */
+/** Ставки, ответы и проверка группового вопроса; раскрытие — общий `next`. */
 export function playGroup(state: State, phase: QuestionPhase, group: Group, game: Game, question: Question | undefined, action: GroupAction): ReduceResult {
   const wrong: ReduceResult = { ok: false, error: { code: 'wrong_phase' } };
   const { step } = phase;
@@ -59,9 +77,19 @@ export function playGroup(state: State, phase: QuestionPhase, group: Group, game
   if (action.type === 'groupJudge') {
     return step.kind === 'groupJudge' ? change({ verdicts: { ...group.verdicts, [action.playerId]: action.correct } }) : wrong;
   }
-  if (step.kind !== 'groupAnswer') return wrong;
-  const expired = (state.pausedAt ?? action.at) >= step.startedAt + state.settings.finalAnswerSec * 1000;
+  if (step.kind !== 'groupStake' && step.kind !== 'groupAnswer') return wrong;
+  const { finalStakeSec, finalAnswerSec } = state.settings;
+  const expired = (state.pausedAt ?? action.at) >= step.startedAt + (step.kind === 'groupStake' ? finalStakeSec : finalAnswerSec) * 1000;
   if (action.type === 'timeout' ? !expired : expired) return wrong;
+  if (step.kind === 'groupStake') {
+    if (action.type === 'groupAnswer') return wrong;
+    const taken = takeStake(group.participants, group.stakes ?? {}, question?.price ?? 0,
+      action.type === 'timeout' ? null : { ...action, max: group.stakeLimits[action.playerId] ?? 0 });
+    if (!taken) return { ok: false, error: { code: 'invalid_stake' } };
+    // без `intro`: тему и цену видели, пока ставили
+    return change({ stakes: taken.stakes }, taken.done ? { kind: 'reading', startedAt: action.at } : step);
+  }
+  if (action.type === 'groupStake') return wrong;
   const taken = takeAnswer(question, group, action.type === 'timeout' ? null : action);
   if (!taken) return wrong;
   const { answers, verdicts, done } = taken;

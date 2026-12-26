@@ -27,6 +27,7 @@ const WARNING_TEXTS: Record<ImportWarningCode, (params: WarningParams) => string
   empty_round_removed: () => m.import_empty_round_removed(),
   unsafe_media_path: (p) => m.import_unsafe_media_path({ file: p.file }),
   final_not_last: () => m.import_final_not_last(),
+  custom_script: () => m.import_custom_script(),
 };
 
 /** Текст предупреждения импорта по его коду и параметрам. */

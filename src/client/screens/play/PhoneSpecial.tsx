@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
+import { AmountForm, SecretStake, StakeForm } from '@/features/bids/StakeForm';
 import { TimerBar } from '@/features/buzzer/TimerBar';
 import { AnswerForm } from '@/features/question/AnswerForm';
 import { OptionForm } from '@/features/question/OptionForm';
@@ -20,7 +20,6 @@ type Send = (intent: PlayerIntent) => void;
 
 const title = 'font-title font-bold leading-[1.1] wrap-anywhere';
 const center = 'flex flex-1 flex-col items-center justify-center gap-[18px] text-center';
-const chip = 'h-14 flex-1 rounded-[28px] bg-ink/12 text-xl font-semibold disabled:text-ink/45';
 
 function typeLabel(type: Question['questionType']): string {
   if (type === 'stake') return m.play_type_stake();
@@ -82,8 +81,6 @@ function ChoosePrice({ phase, range, color, busy, send }: {
   phase: Question; range: { min: number; max: number; step: number }; color: number; busy: boolean; send: Send;
 }) {
   const prices = priceOptions(range);
-  const [text, setText] = useState(String(range.min));
-  const amount = Number(text);
   return (
     <>
       <div className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
@@ -103,32 +100,9 @@ function ChoosePrice({ phase, range, color, busy, send }: {
         </div>
       ) : (
         <AmountForm label={m.game_price_range({ min: range.min, max: range.max, step: range.step })} min={range.min} max={range.max}
-          text={text} setText={setText} color={color} busy={busy} button={m.game_choose()}
-          submit={() => send({ type: 'choosePrice', price: amount })} />
+          color={color} busy={busy} button={m.game_choose()} onSubmit={(price) => send({ type: 'choosePrice', price })} />
       )}
     </>
-  );
-}
-
-function AmountForm({ label, min, max, text, setText, color, busy, button, submit, children }: {
-  label: React.ReactNode; min: number; max: number; text: string; setText: (text: string) => void; color: number;
-  busy: boolean; button: string; submit: () => void; children?: React.ReactNode;
-}) {
-  const amount = Number(text);
-  const valid = text !== '' && Number.isInteger(amount) && amount >= min && amount <= max;
-  return (
-    <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); if (valid) submit(); }}>
-      <label className="flex flex-col gap-2">
-        <span className="text-sm font-semibold">{label}</span>
-        <input type="number" inputMode="numeric" min={min} max={max} step={1} required value={text} onChange={(event) => setText(event.target.value)}
-          className="h-20 rounded-[26px] bg-ink/10 text-center font-title text-[40px] font-bold outline-none focus-visible:ring-4 focus-visible:ring-ink" />
-      </label>
-      {children}
-      <button type="submit" disabled={busy || !valid}
-        className={cn('h-[88px] w-full shrink-0 rounded-full bg-ink text-[22px] font-semibold disabled:opacity-60', playerText(color))}>
-        {button}
-      </button>
-    </form>
   );
 }
 
@@ -137,20 +111,6 @@ function Stake({ phase, view, controls, busy, send }: {
 }) {
   const bid = phase.auction?.bid;
   const bidder = view.players.find((p) => p.id === bid?.playerId);
-  const [text, setText] = useState(String(controls.minRaise));
-  const canRaise = controls.minRaise <= controls.max;
-  const extra = (
-    <div className="flex gap-2.5">
-      <button type="button" className={chip} disabled={busy || !controls.canPass} onClick={() => send({ type: 'stake', bid: { kind: 'pass' } })}>
-        {m.game_pass()}
-      </button>
-      {controls.canAllIn && (
-        <button type="button" className={chip} disabled={busy} onClick={() => send({ type: 'stake', bid: { kind: 'allIn' } })}>
-          {m.game_all_in()} · {formatScore(view.me.score)}
-        </button>
-      )}
-    </div>
-  );
   return (
     <>
       <div className="flex flex-col gap-2.5 px-1.5 pt-1">
@@ -167,21 +127,16 @@ function Stake({ phase, view, controls, busy, send }: {
         <Countdown phase={phase} />
       </div>
       <div className="flex-1" />
-      {canRaise ? (
-        <AmountForm
-          label={<>{m.game_stake_label()} <span className="font-normal">· {m.play_auction_range({ min: formatScore(controls.minRaise), max: formatScore(controls.max) })}</span></>}
-          min={controls.minRaise} max={controls.max} text={text} setText={setText} color={view.me.color} busy={busy}
-          button={m.game_stake_place()} submit={() => send({ type: 'stake', bid: { kind: 'raise', amount: Number(text) } })}
-        >
-          {extra}
-        </AmountForm>
-      ) : extra}
+      <StakeForm min={controls.minRaise} max={controls.max} color={view.me.color} busy={busy}
+        onStake={(amount) => send({ type: 'stake', bid: { kind: 'raise', amount } })}
+        pass={{ disabled: !controls.canPass, onClick: () => send({ type: 'stake', bid: { kind: 'pass' } }) }}
+        allIn={controls.canAllIn ? { amount: view.me.score, onClick: () => send({ type: 'stake', bid: { kind: 'allIn' } }) } : null} />
     </>
   );
 }
 
 /**
- * Особые шаги на телефоне (Sp-Phone-*): выбор варианта, ответ в групповом вопросе, кот в мешке, торги, ответ одного игрока, кот без вопроса.
+ * Особые шаги на телефоне (Sp-Phone-*): выбор варианта, ставка и ответ в групповом вопросе, кот в мешке, торги, ответ одного игрока, кот без вопроса.
  * `null` — обычный экран вопроса.
  */
 export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerView }) {
@@ -202,9 +157,17 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         <Countdown phase={phase} />
       </OptionForm>
     );
+  } else if (controls.kind === 'groupStake') {
+    body = (
+      <SecretStake kicker={m.play_stake_all_price({ price: formatScore(phase.price) })} themeName={phase.themeName} stake={phase.me?.stake ?? null}
+        min={controls.min} max={controls.max} color={me.color} busy={busy} countdown={<Countdown phase={phase} />}
+        onStake={(amount) => send({ type: 'groupStake', amount })} />
+    );
   } else if (controls.kind === 'groupAnswer') {
     body = (
-      <AnswerForm heading={m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })} texts={phase.texts}
+      <AnswerForm texts={phase.texts} heading={phase.me?.stake == null
+        ? m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })
+        : `${phase.themeName} · ${m.play_final_stake({ stake: formatScore(phase.me.stake) })}`}
         options={controls.options} answer={phase.me?.answer ?? null} answerText={phase.me?.answerText ?? null} color={me.color} busy={busy}
         countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
     );

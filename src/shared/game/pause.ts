@@ -14,6 +14,7 @@ export function resumeTimes(state: State, at: number): State {
   const step = (s: Step): Step => {
     switch (s.kind) {
       case 'reading':
+      case 'groupStake':
       case 'groupAnswer':
         return { ...s, startedAt: shift(s.startedAt) };
       case 'open':
@@ -40,7 +41,7 @@ export function resumeTimes(state: State, at: number): State {
   };
 }
 
-/** Действия игроков, которые ждут ведущего: на паузе отклоняются. Ставка финала и письменные ответы проходят. */
+/** Действия игроков, которые ждут ведущего: на паузе отклоняются. Тайные ставки и письменные ответы проходят. */
 export function blockedOnPause(action: Action): boolean {
   switch (action.type) {
     case 'buzz':

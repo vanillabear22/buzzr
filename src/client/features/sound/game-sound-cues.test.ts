@@ -36,6 +36,23 @@ describe('звуки общего экрана', () => {
     expect(cues(judged, run(judged, { type: 'next', at: 2300 }))).toEqual(['reveal']);
   });
 
+  it('ставка всех: вопрос звучит после ставок, вердикт — на каждое раскрытие, показ ответа — на последнее', () => {
+    const pack = samplePack();
+    pack.rounds[0]!.themes[0]!.questions[0] = question(0, 'Q', { type: 'stakeAll' });
+    const ids = ['p1', 'p2'];
+    const board = run(lobbyWith(2), { type: 'startGame', at: 0, pack, random: 0 }, { type: 'next', at: 1 });
+    const staking = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+    const reading = run(staking, ...ids.map((playerId) => ({ type: 'groupStake' as const, at: 3, playerId, amount: 0 })));
+    const judged = run(reading, { type: 'openButtons', at: 2000 },
+      ...ids.map((playerId) => ({ type: 'groupAnswer' as const, at: 2100, playerId, text: 'а' })),
+      ...ids.map((playerId) => ({ type: 'groupJudge' as const, at: 2200, playerId, correct: playerId === 'p1' })));
+    const first = run(judged, { type: 'next', at: 2300 });
+    expect(cues(board, staking)).toEqual([]);
+    expect(cues(staking, reading)).toEqual(['question']);
+    expect(cues(judged, first)).toEqual(['correct']);
+    expect(cues(first, run(first, { type: 'next', at: 2400 }))).toEqual(['wrong', 'reveal']);
+  });
+
   it('не озвучивает фальстарт; озвучивает открытие кнопок и первое нажатие в каждом окне', () => {
     const { board, title, reading } = playFirstQuestion();
     const falseStart = run(reading, { type: 'buzz', at: 10, playerId: 'p1' });

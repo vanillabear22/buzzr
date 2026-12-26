@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
-import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
+import type { FinalStepKind, HostView, PlayerPublic, StepKind } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
 import { formatScore } from '@/lib/format';
@@ -104,14 +104,16 @@ function RemovePanel({ view, phase, busy, run }: { view: HostView; phase: FinalP
 }
 
 /** Строка участника: что ведущий видит на шаге ставок, ответов, проверки и раскрытия. */
-function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
-  phase: FinalPhase; entry: Entry; player: PlayerPublic | undefined; judgeId: string | null; index: number; busy: boolean; run: Run;
+function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
+  step: FinalStepKind;
+  /** Сколько участников уже раскрыто. */
+  shown: number;
+  entry: Entry; player: PlayerPublic | undefined; judgeId: string | null; index: number; busy: boolean; run: Run;
 }) {
-  const step = phase.step.kind;
   const stake = entry.stake === null ? '—' : formatScore(entry.stake);
   const answer = entry.answer || m.host_stage_no_answer();
-  const revealed = index < phase.revealed.length;
-  const next = step === 'reveal' && index === phase.revealed.length;
+  const revealed = index < shown;
+  const next = step === 'reveal' && index === shown;
   const judging = step === 'judge' && entry.playerId === judgeId;
   const waiting = <span className="text-[13px] text-haze">{m.host_final_waiting()}</span>;
   let body: React.ReactNode;
@@ -133,7 +135,7 @@ function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
       <>
         {entry.answer !== null && <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>}
         <span className="flex-1" />
-        {entry.answer === null ? waiting : (
+        {entry.answer === null ? waiting : entry.stake !== null && (
           <>
             <span className="text-[13px] text-haze">{m.host_final_stake_word()}</span>
             <span className="ml-2 font-mono text-sm">{stake}</span>
@@ -157,12 +159,12 @@ function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
     body = (
       <>
         <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>
-        <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.host_final_stake({ stake })}</span>
+        {entry.stake !== null && <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.host_final_stake({ stake })}</span>}
         <span className="flex-1" />
         {step === 'judge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} /> : (
           <>
             <Verdict correct={entry.verdict === true} />
-            <span className="ml-3.5 font-mono text-sm">{formatScore(score - delta)} → {formatScore(score)}</span>
+            {entry.stake !== null && <span className="ml-3.5 font-mono text-sm">{formatScore(score - delta)} → {formatScore(score)}</span>}
           </>
         )}
       </>
@@ -218,7 +220,7 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
         </header>
         <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
           {phase.entries.map((entry, index) => (
-            <EntryRow key={entry.playerId} phase={phase} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
+            <EntryRow key={entry.playerId} step={step} shown={phase.revealed.length} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
               index={index} busy={busy} run={run} />
           ))}
         </ul>
@@ -230,29 +232,22 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
   );
 }
 
-/** Ответы группового вопроса: кто что сдал, вердикты на проверке. Главное действие — в панели шага. */
-function GroupPanel({ view, phase, busy, run }: { view: HostView; phase: Extract<HostView['phase'], { kind: 'question' }>; busy: boolean; run: Run }) {
-  const step = phase.step.kind;
-  const judgeId = step === 'groupJudge' ? firstUnjudged(phase.entries) : null;
+/** Какому шагу финала соответствует шаг группового вопроса: строки участников у них общие. */
+const GROUP_STEPS: Partial<Record<StepKind, FinalStepKind>> = {
+  groupStake: 'stake', groupAnswer: 'answer', groupJudge: 'judge', groupReveal: 'reveal', reveal: 'reveal',
+};
+
+/** Участники группового вопроса: ставки, ответы, вердикты на проверке, раскрытие. Главное действие — в панели шага. */
+function GroupPanel({ view, phase, step, busy, run }: {
+  view: HostView; phase: Extract<HostView['phase'], { kind: 'question' }>; step: FinalStepKind; busy: boolean; run: Run;
+}) {
   return (
     <section className="shrink-0 rounded-xl bg-stage px-6 py-5">
       <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
-        {phase.entries.map((entry) => {
-          const player = view.players.find((p) => p.id === entry.playerId);
-          const judging = entry.playerId === judgeId;
-          return (
-            <li key={entry.playerId} className={cn(row, judging && current)}>
-              {player && <PlayerAvatar name={player.name} color={player.color} className="size-7 text-xs" />}
-              <span className="w-[60px] shrink-0 truncate font-semibold">{player?.name ?? m.common_player_fallback()}</span>
-              {entry.answer === null
-                ? <span className="text-[13px] text-haze">{m.host_final_waiting()}</span>
-                : <span className="min-w-0 text-[15px] wrap-anywhere">{entry.answer || m.host_stage_no_answer()}</span>}
-              <span className="flex-1" />
-              {step === 'groupJudge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} />
-                : entry.verdict !== null && <Verdict correct={entry.verdict} />}
-            </li>
-          );
-        })}
+        {phase.entries.map((entry, index) => (
+          <EntryRow key={entry.playerId} step={step} shown={phase.results.length} entry={entry} player={view.players.find((p) => p.id === entry.playerId)}
+            judgeId={step === 'judge' ? firstUnjudged(phase.entries) : null} index={index} busy={busy} run={run} />
+        ))}
       </ul>
     </section>
   );
@@ -262,8 +257,10 @@ function GroupPanel({ view, phase, busy, run }: { view: HostView; phase: Extract
 export function StageControls({ view, run, busy }: { view: HostView; run: Run; busy: boolean }) {
   const { phase } = view;
   if (phase.kind === 'question') {
-    const shown = phase.step.kind === 'groupAnswer' || phase.step.kind === 'groupJudge' || (phase.step.kind === 'reveal' && phase.results.length > 0);
-    return phase.group && shown ? <GroupPanel view={view} phase={phase} busy={busy} run={run} /> : null;
+    const step = GROUP_STEPS[phase.step.kind];
+    // без итогов ответ показан, не дожидаясь ответов игроков
+    const empty = phase.step.kind === 'reveal' && phase.results.length === 0;
+    return phase.group && step && !empty ? <GroupPanel view={view} phase={phase} step={step} busy={busy} run={run} /> : null;
   }
   if (phase.kind !== 'final') return null;
   return phase.step.kind === 'remove'

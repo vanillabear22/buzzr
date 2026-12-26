@@ -23,8 +23,8 @@ function questionSounds(previous: ScreenPhaseView, current: QuestionPhase, sound
 
   if (current.step.kind !== 'reveal' && questionStarted(current) && !questionStarted(before)) sounds.push('question');
 
-  // групповой вопрос раскрывается весь сразу: хватает сигнала показа ответа
-  if (before && !current.group) {
+  // «для всех» раскрывается весь сразу: хватает сигнала показа ответа; ставка всех — по одному
+  if (before && (!current.group || current.group.staked)) {
     for (const result of current.results.slice(before.results.length)) sounds.push(result.correct ? 'correct' : 'wrong');
   }
 

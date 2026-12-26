@@ -3,7 +3,7 @@ import type { Action } from './actions.ts';
 import type { FinalPhase, Game, GameSettings, Phase, Player, State } from './state.ts';
 import type { ReduceResult } from './result.ts';
 import { answerText, turnOrder } from './rules.ts';
-import { takeAnswer } from './group.ts';
+import { takeAnswer, takeStake } from './group.ts';
 
 export function finalTimer(phase: FinalPhase, settings: GameSettings) {
   const step = phase.step;
@@ -66,14 +66,10 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
     }
     case 'stake': {
       if (action.type !== 'timeout' && action.type !== 'groupStake') return wrong;
-      const stakes = { ...phase.stakes };
-      if (action.type === 'groupStake') {
-        const score = phase.stakeLimits[action.playerId] ?? state.players.find(p => p.id === action.playerId)?.score ?? 0;
-        if (!Number.isInteger(action.amount) || action.amount < 1 || action.amount > score)
-          return { ok: false, error: { code: 'invalid_stake' } };
-        stakes[action.playerId] = action.amount;
-      } else for (const id of participants) stakes[id] ??= 1;
-      return change({ stakes, step: participants.every(id => stakes[id] !== undefined) ? { kind: 'answer', startedAt: action.at } : step });
+      const taken = takeStake(participants, phase.stakes, 1, action.type === 'timeout' ? null : { ...action,
+        max: phase.stakeLimits[action.playerId] ?? state.players.find(p => p.id === action.playerId)?.score ?? 0 });
+      if (!taken) return { ok: false, error: { code: 'invalid_stake' } };
+      return change({ stakes: taken.stakes, step: taken.done ? { kind: 'answer', startedAt: action.at } : step });
     }
     case 'answer': {
       if (action.type !== 'timeout' && action.type !== 'groupAnswer') return wrong;

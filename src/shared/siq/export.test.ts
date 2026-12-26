@@ -45,7 +45,7 @@ it('не выпускает неполные, повреждённые или с
   expect(() => exportSiq({ ...sample(), tags: [''] }, media)).toThrow(SiqExportError);
 });
 
-it.each(['simple', 'forAll'] as const)('%s: варианты ответа переживают экспорт и импорт без предупреждений', (type) => {
+it.each(['simple', 'forAll', 'stakeAll'] as const)('%s: варианты ответа переживают экспорт и импорт без предупреждений', (type) => {
   const pack = sample();
   const index = QuestionType.options.indexOf(type);
   const question = pack.rounds[0]!.themes[0]!.questions[index]!;

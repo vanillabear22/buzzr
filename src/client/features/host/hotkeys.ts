@@ -88,8 +88,9 @@ export function finalHotkeyState(phase: FinalHostPhase): FinalHotkeyState {
   return { step: phase.step.kind, judgeId: firstUnjudged(phase.entries), canNext: finalNextState(phase).enabled };
 }
 
-/** То же для проверки группового вопроса; `undefined` — на остальных шагах. */
-export function groupHotkeyState(phase: Pick<Extract<HostPhaseView, { kind: 'question' }>, 'step' | 'entries'>): FinalHotkeyState | undefined {
+/** То же для проверки и раскрытия группового вопроса; `undefined` — на остальных шагах. */
+export function groupHotkeyState(phase: Pick<Extract<HostPhaseView, { kind: 'question' }>, 'step'> & { entries: Parameters<typeof firstUnjudged>[0] }): FinalHotkeyState | undefined {
+  if (phase.step.kind === 'groupReveal') return { step: 'reveal', judgeId: null, canNext: true };
   if (phase.step.kind !== 'groupJudge') return undefined;
   const judgeId = firstUnjudged(phase.entries);
   return { step: 'judge', judgeId, canNext: judgeId === null };

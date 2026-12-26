@@ -1,4 +1,4 @@
-import type { Question } from '../pack/index.ts';
+import type { ContentItem, Question } from '../pack/index.ts';
 import type { GameSettings, Phase, Player, Step } from './state.ts';
 
 /**
@@ -45,7 +45,7 @@ export function checkAnswer(question: Question, answer: string): boolean | null 
 }
 
 /** Ответ строкой для людей: «метка. текст», у изображения — метка; без вариантов ответ как есть. */
-export function answerText(question: Question | undefined, answer: string): string {
+export function answerText(question: { options?: readonly { label: string; item: ContentItem }[] | undefined } | undefined, answer: string): string {
   const option = question?.options?.find(({ label }) => label === answer);
   return option?.item.kind === 'text' ? `${option.label}. ${option.item.text}` : answer;
 }
@@ -103,5 +103,5 @@ export function turnOrder(players: readonly Player[], firstId: string | null): s
 /** Контент вопроса не показывают: пока видны только тема и цена, идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
 export function contentHidden(phase: Extract<Phase, { kind: 'question' }>, question: Question): boolean {
   if (phase.step.kind === 'reading' && phase.step.intro) return true;
-  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
+  return ['secretGive', 'secretPrice', 'stake', 'groupStake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
 }

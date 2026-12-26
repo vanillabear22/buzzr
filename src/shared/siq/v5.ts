@@ -14,8 +14,9 @@ import { attr, child, children, parseBool, parseDuration, parseInteger, text, ty
  * Что делает парсер сам:
  * - вопросы с `price="-1"` пропускает с `empty_question_removed`; нецелая/невалидная цена → `invalid_price`
  *   (вопрос пропускается);
- * - неизвестный тип вопроса играется как `simple` + `unknown_question_type`; `stakeAll` → `simple`
- *   + `unsupported_question_type` (тип пока не поддерживается); неизвестный тип раунда → `standard` + `unknown_round_type`;
+ * - неизвестный тип вопроса играется как `simple` + `unknown_question_type`; неизвестный тип раунда → `standard`
+ *   + `unknown_round_type`;
+ * - свой сценарий вопроса (`<script>`) не выполняется: вопрос играется по своему типу + `custom_script`;
  * - допуск числового ответа сохраняет в комментарии ведущему, если автор не указал его в тексте;
  * - выбор из вариантов (`answerType=select`) с непригодными вариантами играется с текстовым ответом;
  * - неподдерживаемые параметры → `unsupported_param`; неизвестный `item type` → `unknown_content_type`;
@@ -137,6 +138,7 @@ const DIRECT_TYPES = new Map<string, QuestionType>([
   ['secretPublicPrice', 'secretPublicPrice'],
   ['secretNoQuestion', 'secretNoQuestion'],
   ['forAll', 'forAll'],
+  ['stakeAll', 'stakeAll'],
   ['forYourself', 'noRisk'],
   // устаревшие имена v4
   ['auction', 'stake'],
@@ -144,7 +146,6 @@ const DIRECT_TYPES = new Map<string, QuestionType>([
   ['cat', 'secret'],
   ['bagcat', 'secret'],
 ]);
-const UNSUPPORTED_QUESTION_TYPES = new Set(['stakeAll']);
 const UNSUPPORTED_PARAMS = new Set(['answerDuration', 'completionMode']);
 
 function parseQuestion(
@@ -174,12 +175,6 @@ function parseQuestion(
   const direct = DIRECT_TYPES.get(rawType);
   if (direct) {
     type = direct;
-  } else if (UNSUPPORTED_QUESTION_TYPES.has(rawType)) {
-    ctx.warn(
-      'unsupported_question_type',
-      { type: rawType },
-      location,
-    );
   } else if (!SIMPLE_TYPES.has(rawType)) {
     ctx.warn('unknown_question_type', { type: rawType }, location);
   }
@@ -247,6 +242,7 @@ function parseQuestion(
     );
     return undefined;
   }
+  if (child(node, 'script')) ctx.warn('custom_script', undefined, location);
 
   const question: Question = {
     price,

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { OptionView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { ImportWarning } from '../../../shared/protocol/index.ts';
+import { Reveal } from '@/features/bids/FinalScreen';
 import { GroupAnswers, Submitted } from '@/features/bids/GroupTiles';
+import { SecretStake, StakeForm } from '@/features/bids/StakeForm';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { OptionForm } from '@/features/question/OptionForm';
 import { Content } from '@/features/question/QuestionStage';
@@ -174,7 +176,7 @@ export function Component() {
             <ImportWarningList className="text-sm" warnings={[
               { code: 'final_not_last', location: { round: 'Финал' } },
               ...[100, 200, 600].flatMap((question): ImportWarning[] => [
-                { code: 'unsupported_question_type', params: { type: 'stakeAll' }, location: { round: '3', theme: 'Кино', question } },
+                { code: 'custom_script', location: { round: '3', theme: 'Кино', question } },
                 { code: 'unsupported_param', params: { name: 'answerType', reason: 'unsupported' }, location: { round: '3', theme: 'Кино', question } },
               ]),
             ]} />
@@ -210,12 +212,37 @@ export function Component() {
                 </div>
               </div>
             </figure>
+            {[3, 8].map((count) => (
+              <figure key={count} className="flex min-w-0 flex-col gap-1.5">
+                <figcaption className="text-xs text-haze">Ставка всех и финал: раскрытие, игроков — {count}</figcaption>
+                <div className="[container-type:inline-size]">
+                  <div className="flex aspect-[2/1] w-full flex-col gap-6 rounded-xl bg-stage p-12 [--spacing:calc(var(--u)*4)] [--u:calc(100cqw/1920)]">
+                    <Reveal participants={players.slice(0, count).map(({ id }) => id)} players={players} answers={count === 8 ? ['Берлин'] : null}
+                      revealed={groupResults.slice(0, count === 8 ? 8 : 2).map((r) => ({ ...r, stake: 300 }))} />
+                  </div>
+                </div>
+              </figure>
+            ))}
             <div className={`flex h-[560px] w-[340px] rounded-2xl p-5 text-ink ${playerBg(1)}`}>
               <OptionForm color={1} busy={false} button="Ответить" unavailable={['A']} onSubmit={() => undefined}
                 options={[{ label: 'A', text: 'Париж' }, { label: 'B', text: LONG }, { label: 'C', text: null }]}>
                 <p className="text-[21px] font-medium">Столица Германии?</p>
               </OptionForm>
             </div>
+          </div>
+        </Section>
+        <Section title="Ставка на телефоне: аукцион, ставка всех, финал">
+          <div className="flex flex-wrap gap-4">
+            <div className={`flex h-[480px] w-[340px] flex-col justify-end rounded-2xl p-5 text-ink ${playerBg(3)}`}>
+              <StakeForm min={600} max={2400} color={3} busy={false} onStake={() => undefined}
+                pass={{ disabled: false, onClick: () => undefined }} allIn={{ amount: 2400, onClick: () => undefined }} />
+            </div>
+            {[null, 1200].map((stake) => (
+              <div key={stake} className={`flex h-[480px] w-[340px] flex-col gap-4 rounded-2xl p-5 text-ink ${playerBg(1)}`}>
+                <SecretStake kicker="Ставка всех · цена 300" themeName="Столицы" stake={stake} min={300} max={2400} color={1} busy={false}
+                  countdown={null} onStake={() => undefined} />
+              </div>
+            ))}
           </div>
         </Section>
       </main>

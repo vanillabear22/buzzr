@@ -26,8 +26,14 @@ describe('проверка группового вопроса', () => {
     expect(intentForKey(press('KeyN'), ctx([true, false]), 'free')).toBeNull();
   });
 
-  it('пока отвечают, пробел молчит', () => {
-    expect(intentForKey(press('Space'), question('groupAnswer'), 'free')).toBeNull();
+  it('ставка всех: пробел раскрывает следующего', () => {
+    const final = groupHotkeyState({ step: { kind: 'groupReveal', reason: null }, entries: [{ playerId: 'p1', verdict: true }] });
+    expect(intentForKey(press('Space'), { ...question('groupReveal'), final }, 'free')).toEqual({ type: 'next' });
+    expect(intentForKey(press('KeyY'), { ...question('groupReveal'), final }, 'free')).toBeNull();
+  });
+
+  it('пока ставят и отвечают, пробел молчит', () => {
+    for (const step of ['groupStake', 'groupAnswer'] as const) expect(intentForKey(press('Space'), question(step), 'free')).toBeNull();
   });
 });
 

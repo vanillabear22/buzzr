@@ -59,7 +59,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), at, by, bid: Bid }),
   /** Вычеркнуть тему финала. */
   z.object({ type: z.literal('removeTheme'), at, by, themeIndex: index }),
-  /** Ставка — только финал; ответ и вердикт — финал или групповой вопрос раунда. */
+  /** Финал или групповой вопрос раунда; ставка в раунде — только `stakeAll`. */
   z.object({ type: z.literal('groupStake'), at, playerId: ParticipantId, amount: z.int() }),
   z.object({ type: z.literal('groupAnswer'), at, playerId: ParticipantId, text: z.string() }),
   z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean() }),

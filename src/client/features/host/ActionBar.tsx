@@ -135,18 +135,28 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
           </IntentButton>
         </>
       );
-    } else if (step === 'groupAnswer' || step === 'groupJudge') {
+    } else if (step === 'groupReveal') {
+      content = (
+        <>
+          <Status title={m.host_final_revealed_count({ done: phase.results.length, total: phase.entries.length })} />
+          <span className="flex-1" />
+          <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_final_reveal_next()}</IntentButton>
+        </>
+      );
+    } else if (step === 'groupStake' || step === 'groupAnswer' || step === 'groupJudge') {
       const judging = step === 'groupJudge';
-      const left = phase.entries.filter((entry) => (judging ? entry.verdict : entry.answer) === null);
+      const left = phase.entries.filter((entry) => (judging ? entry.verdict : step === 'groupStake' ? entry.stake : entry.answer) === null);
       const names = left.map((entry) => byId(entry.playerId)?.name ?? m.common_player_fallback()).join(', ');
       content = (
         <>
-          <Status title={!judging ? m.host_final_wait_answers({ names }) : left.length > 0 ? m.host_final_no_verdicts({ names }) : m.host_final_judged()} />
+          <Status title={step === 'groupStake' ? m.host_final_wait_stakes({ names }) : !judging ? m.host_final_wait_answers({ names }) : left.length > 0 ? m.host_final_no_verdicts({ names }) : m.host_final_judged()} />
           {phase.timer && <div className="min-w-24"><StepTimer timer={phase.timer} label={m.host_final_timer()} /></div>}
           <span className="flex-1" />
           {frameButtons(judging ? 'quiet' : 'main')}
           {judging && (
-            <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || left.length > 0}>{m.host_action_reveal_answers()}</IntentButton>
+            <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || left.length > 0}>
+              {phase.group?.staked ? m.host_final_reveal_next() : m.host_action_reveal_answers()}
+            </IntentButton>
           )}
         </>
       );

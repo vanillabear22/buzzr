@@ -3,7 +3,7 @@ import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import type { PlayerPublic, ScreenPhaseView } from '../../../shared/game/index.ts';
 import { formatClock } from '@/lib/clock';
-import { formatScore } from '@/lib/format';
+import { formatDelta, formatScore } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerBg, playerHex } from '@/lib/player-colors';
 import { gridColumns } from '@/lib/ranking';
@@ -51,17 +51,22 @@ function Strike({ phase, players }: { phase: Phase; players: readonly PlayerPubl
   );
 }
 
-/** Раскрытие (Screen-Final-Reveal, Screen-Final-Reveal-All): раскрытые — карточки в цвете игрока, остальные скрыты. */
-function Reveal({ phase, players, answerContent }: { phase: Phase; players: readonly PlayerPublic[]; answerContent?: React.ReactNode }) {
+/** Раскрытие в финале и в ставке всех (Screen-Final-Reveal, Screen-Final-Reveal-All): раскрытые — карточки в цвете игрока, остальные скрыты. */
+export function Reveal({ participants, revealed, answers, players, answerContent }: {
+  participants: readonly string[]; revealed: Phase['revealed'];
+  /** Правильные ответы — после последнего участника, до этого `null`. */
+  answers: readonly string[] | null;
+  players: readonly PlayerPublic[]; answerContent?: React.ReactNode;
+}) {
   const reduced = useReducedMotion();
   // два ряда низких карточек
-  const crowded = phase.participants.length > 5;
+  const crowded = participants.length > 5;
   return (
     <>
-      <ul aria-label={m.game_answers_aria()} style={columns(phase.participants.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-4">
-        {phase.participants.map((id) => {
+      <ul aria-label={m.game_answers_aria()} style={columns(participants.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-4">
+        {participants.map((id) => {
           const player = players.find((p) => p.id === id);
-          const r = phase.revealed.find((item) => item.playerId === id);
+          const r = revealed.find((item) => item.playerId === id);
           if (!r) {
             return (
               <li key={id} className={cn('flex min-w-0 flex-col items-center justify-center rounded-3xl bg-muted text-center', crowded ? 'gap-1.5 p-3' : 'gap-3.5 p-6')}>
@@ -76,7 +81,8 @@ function Reveal({ phase, players, answerContent }: { phase: Phase; players: read
               </li>
             );
           }
-          const score = player?.score ?? 0;
+          // `null` — счёт на экране скрыт
+          const score = player?.score ?? null;
           const delta = r.correct ? r.stake : -r.stake;
           const Icon = r.correct ? Check : X;
           return (
@@ -102,16 +108,16 @@ function Reveal({ phase, players, answerContent }: { phase: Phase; players: read
                 <span className={cn('flex items-baseline gap-2 font-semibold', crowded ? 'text-[length:min(calc(var(--u)*18),4.5cqw)]' : 'text-[length:min(calc(var(--u)*22),9cqw)]')}>
                   {m.game_final_stake()} <span className={cn('font-mono', crowded ? 'text-[1em]' : 'text-[length:min(calc(var(--u)*30),11cqw)]')}>{formatScore(r.stake)}</span>
                 </span>
-                <span className={cn('font-mono font-semibold whitespace-nowrap', crowded ? 'text-[length:min(calc(var(--u)*20),5cqw)]' : 'text-[length:min(calc(var(--u)*44),9cqw)]')}>{formatScore(score - delta)} → {formatScore(score)}</span>
+                <span className={cn('font-mono font-semibold whitespace-nowrap', crowded ? 'text-[length:min(calc(var(--u)*20),5cqw)]' : 'text-[length:min(calc(var(--u)*44),9cqw)]')}>{score === null ? formatDelta(delta) : `${formatScore(score - delta)} → ${formatScore(score)}`}</span>
               </div>
             </motion.li>
           );
         })}
       </ul>
-      {phase.answers && (
+      {answers && (
         <div className="flex h-32 shrink-0 items-center gap-5 has-[img,video,p,[role=img]]:h-[calc(var(--u)*240)] rounded-[calc(var(--u)*20)] bg-muted py-3 pr-4 pl-7">
           <span className="text-haze text-[length:calc(var(--u)*24)]">{m.game_correct_answer()}</span>
-          <FitBox maxHeight={0.45} maxWidth={0.08} className="h-full flex-1 font-title leading-[1.1] font-bold">{phase.answers.join(', ')}</FitBox>
+          <FitBox maxHeight={0.45} maxWidth={0.08} className="h-full flex-1 font-title leading-[1.1] font-bold">{answers.join(', ')}</FitBox>
           {answerContent && <div className="hidden h-full w-[45%] shrink-0 has-[img,video,p,[role=img]]:flex">{answerContent}</div>}
         </div>
       )}
@@ -155,7 +161,7 @@ export function FinalScreen({ phase, players, question, answerContent }: {
               : <p role="status" className="shrink-0 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>}
           </>
         )}
-        {step === 'reveal' && <Reveal phase={phase} players={players} answerContent={answerContent} />}
+        {step === 'reveal' && <Reveal participants={phase.participants} revealed={phase.revealed} answers={phase.answers} players={players} answerContent={answerContent} />}
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import { Check, Clock, X } from 'lucide-react';
-import { useState } from 'react';
 import type { PlayerPhaseView, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
+import { SecretStake } from '@/features/bids/StakeForm';
 import { TimerBar } from '@/features/buzzer/TimerBar';
 import { AnswerForm } from '@/features/question/AnswerForm';
 import { m } from '@/i18n';
@@ -19,9 +19,6 @@ type Final = Extract<PlayerPhaseView, { kind: 'final' }>;
 type Send = (intent: PlayerIntent) => void;
 
 const title = 'font-title font-bold leading-[1.1] wrap-anywhere';
-const main = 'h-[88px] w-full shrink-0 rounded-[44px] bg-ink text-[22px] font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ink/40 disabled:opacity-60';
-const field = 'rounded-[26px] bg-ink/10 text-ink outline-none focus-visible:ring-4 focus-visible:ring-ink/40';
-const secondary = 'h-16 w-full shrink-0 rounded-[28px] bg-ink/12 text-xl font-semibold';
 
 function Countdown({ phase }: { phase: Final }) {
   const countdown = useCountdown(phase.timer);
@@ -110,59 +107,20 @@ function Strike({ phase, view, color, busy, send }: { phase: Final; view: Player
   );
 }
 
-/** Ставка (Fin-Phone-Bet, Fin-Phone-Bet-Done): сданную можно изменить, пока сдали не все. */
-function Stake({ phase, color, busy, send }: { phase: Final; color: number; busy: boolean; send: Send }) {
-  const limit = Math.max(1, phase.me.maxStake);
-  const [editing, setEditing] = useState(phase.me.stake === null);
-  const [text, setText] = useState(String(phase.me.stake ?? 1));
-  const amount = Number(text);
-  const valid = text !== '' && Number.isInteger(amount) && amount >= 1 && amount <= limit;
-  if (!editing && phase.me.stake !== null) {
-    return (
-      <>
-        <div role="status" className="flex flex-1 flex-col justify-center gap-3 px-1.5">
-          <p className="text-lg font-medium">{m.game_stake_label()}</p>
-          <p className="font-title text-[88px] leading-none font-bold">{formatScore(phase.me.stake)}</p>
-          <p className="text-lg leading-[1.4]">{m.play_can_change_stake()}</p>
-          <Countdown phase={phase} />
-        </div>
-        <button type="button" className={secondary} onClick={() => setEditing(true)}>{m.play_change_stake()}</button>
-      </>
-    );
-  }
-  return (
-    <form className="flex flex-1 flex-col gap-4" onSubmit={(event) => {
-      event.preventDefault();
-      if (!valid) return;
-      send({ type: 'groupStake', amount });
-      setEditing(false);
-    }}>
-      <div className="flex flex-col gap-2.5 px-1.5 pt-1">
-        <p className="text-[15px] font-semibold">{m.play_final_theme()}</p>
-        <p className={cn(title, 'text-[40px]')}>{phase.themeName}</p>
-        <Countdown phase={phase} />
-      </div>
-      <span className="flex-1" />
-      <label className="flex flex-col gap-2">
-        <span className="text-sm font-semibold">{m.game_stake_label()} <span className="font-normal">· {m.game_stake_hint({ limit: formatScore(limit) })}</span></span>
-        <input type="number" inputMode="numeric" min={1} max={limit} step={1} required value={text}
-          onChange={(event) => setText(event.target.value)}
-          className={cn(field, 'h-20 text-center font-title text-[40px] font-bold')} />
-      </label>
-      <button disabled={busy || !valid} className={cn(main, playerText(color))}>{m.game_stake_place()}</button>
-    </form>
-  );
-}
-
-/** Проверка и раскрытие (Fin-Phone-Check, Fin-Phone-Reveal): свой итог после своего раскрытия. */
-function Result({ phase, view }: { phase: Final; view: PlayerView }) {
-  const { me } = view;
-  const mine = phase.revealed.find((r) => r.playerId === me.id);
+/** Проверка и раскрытие в финале и в ставке всех (Fin-Phone-Check, Fin-Phone-Reveal): свой итог после своего раскрытия. */
+export function StakeResult({ stake, answer, correct, answers, me }: {
+  stake: number; answer: string | null;
+  /** `null` — ещё не раскрыт. */
+  correct: boolean | null;
+  /** Правильные ответы; `null` — ещё не показаны. */
+  answers: readonly string[] | null;
+  me: PlayerView['me'];
+}) {
   const rows: [string, string][] = [
-    [m.play_info_stake(), formatScore(phase.me.stake ?? 0)],
-    [m.play_info_answer(), phase.me.answerText || m.play_no_answer()],
+    [m.play_info_stake(), formatScore(stake)],
+    [m.play_info_answer(), answer || m.play_no_answer()],
   ];
-  if (!mine) {
+  if (correct === null) {
     return (
       <>
         <div role="status" className="flex flex-1 flex-col justify-center gap-3.5 px-1.5">
@@ -176,9 +134,9 @@ function Result({ phase, view }: { phase: Final; view: PlayerView }) {
       </>
     );
   }
-  const delta = mine.correct ? mine.stake : -mine.stake;
-  const Icon = mine.correct ? Check : X;
-  const verdict = mine.correct ? m.game_correct_sr() : m.game_wrong_sr();
+  const delta = correct ? stake : -stake;
+  const Icon = correct ? Check : X;
+  const verdict = correct ? m.game_correct_sr() : m.game_wrong_sr();
   return (
     <>
       <div role="status" aria-label={`${verdict}, ${formatDelta(delta)}`} className="flex flex-1 flex-col items-center justify-center gap-3">
@@ -188,7 +146,7 @@ function Result({ phase, view }: { phase: Final; view: PlayerView }) {
         <p aria-hidden="true" className="font-title text-[clamp(3.5rem,24vw,6rem)] leading-none font-bold">{formatDelta(delta)}</p>
         <p aria-hidden="true" className="font-mono text-[22px] font-semibold">{formatScore(me.score - delta)} → {formatScore(me.score)}</p>
       </div>
-      <Info rows={[...rows, [m.play_info_correct(), phase.answers?.join(', ') ?? m.play_correct_later()]]} />
+      <Info rows={[...rows, [m.play_info_correct(), answers?.join(', ') ?? m.play_correct_later()]]} />
     </>
   );
 }
@@ -216,13 +174,15 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
           <Strike phase={phase} view={view} color={view.me.color} busy={busy || !view.hostConnected} send={send} />
         </>
       ) : step === 'stake' ? (
-        <Stake phase={phase} color={view.me.color} busy={busy} send={send} />
+        <SecretStake kicker={m.play_final_theme()} themeName={phase.themeName ?? ''} stake={phase.me.stake} min={1} max={Math.max(1, phase.me.maxStake)}
+          color={view.me.color} busy={busy} countdown={<Countdown phase={phase} />} onStake={(amount) => send({ type: 'groupStake', amount })} />
       ) : step === 'answer' ? (
         <AnswerForm heading={`${phase.themeName} · ${m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}`} texts={phase.texts}
           options={phase.options} answer={phase.me.answer} answerText={phase.me.answerText} color={view.me.color} busy={busy}
           countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
       ) : (
-        <Result phase={phase} view={view} />
+        <StakeResult stake={phase.me.stake ?? 0} answer={phase.me.answerText} answers={phase.answers} me={view.me}
+          correct={phase.revealed.find((r) => r.playerId === view.me.id)?.correct ?? null} />
       )}
     </>
   );

@@ -1,12 +1,12 @@
 import { m } from '@/i18n';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
+import { answerText, screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { Content, QuestionStage } from '@/features/question/QuestionStage';
 import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
-import { FinalScreen } from '@/features/bids/FinalScreen';
+import { FinalScreen, Reveal } from '@/features/bids/FinalScreen';
 import { GroupAnswers, Submitted } from '@/features/bids/GroupTiles';
 import { SpecialStage } from '@/features/bids/SpecialStage';
 import { activePlayer } from '@/features/scoreboard/active-player';
@@ -35,6 +35,16 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const special = question && (auction || cat || (question.questionType === 'secretNoQuestion' && question.solo))
     ? <SpecialStage phase={question} players={view.players} />
     : null;
+  // Ставка всех раскрывается по одному, как финал. Без итогов ведущий показал ответ, не дожидаясь ответов игроков.
+  const reveal = question?.group?.staked && question.results.length > 0 ? (
+    <Reveal
+      participants={question.group.participants}
+      revealed={question.results.map((r) => ({ playerId: r.playerId, correct: r.correct, stake: Math.abs(r.delta), answer: answerText(question, r.answer ?? '') }))}
+      answers={question.answers}
+      players={view.players}
+      answerContent={question.answerContent?.length ? <Content items={items} media={media} answers={question.answers} /> : undefined}
+    />
+  ) : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -94,7 +104,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   price={auction || cat ? null : question.price}
                   badge={auction
                     ? <>{m.game_auction_badge()} <span className="font-mono">{question.price}</span></>
-                    : cat ? m.game_cat_badge() : question.group ? m.game_for_all() : null}
+                    : cat ? m.game_cat_badge() : question.group ? (question.group.staked ? m.game_stake_all() : m.game_for_all()) : null}
                   lock={question.step.kind === 'reading' && !question.group}
                   timer={question.timer}
                   answerer={answering}
@@ -116,15 +126,18 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   media={media}
                   timer={auction ? null : question.timer}
                   answererColor={answererColor}
-                  cover={special}
+                  cover={special ?? reveal}
                 >
+                  {question.group?.staked && step === 'groupStake' && (
+                    <Submitted participants={question.group.participants} players={view.players} done={question.group.staked} />
+                  )}
                   {question.group && step === 'groupAnswer' && (
                     <Submitted participants={question.group.participants} players={view.players} done={question.group.submitted} />
                   )}
                   {step === 'groupJudge' && (
                     <p role="status" className="shrink-0 pt-4 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>
                   )}
-                  {question.group && step === 'reveal' && question.options.length === 0 && question.results.length > 0 && (
+                  {question.group && !reveal && step === 'reveal' && question.options.length === 0 && question.results.length > 0 && (
                     <GroupAnswers results={question.results} players={view.players} />
                   )}
                   {question.solo && question.step.kind === 'answering' && (

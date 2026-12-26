@@ -86,10 +86,14 @@ function phaseLabel(phase: HostView['phase']): string {
           return m.host_phase_await();
         case 'reveal':
           return m.host_phase_reveal();
+        case 'groupStake':
+          return m.host_phase_group_stake();
         case 'groupAnswer':
           return m.host_phase_group_answer();
         case 'groupJudge':
           return m.host_phase_group_judge();
+        case 'groupReveal':
+          return m.host_phase_group_reveal();
         case 'stake':
           return m.host_status_stake();
         case 'secretGive':

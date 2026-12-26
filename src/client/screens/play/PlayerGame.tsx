@@ -17,7 +17,7 @@ import { StarRating } from '@/ui/star-rating';
 import { awaitRevealText } from '@/features/question/await-reveal';
 import { HostGoneNote } from '@/features/lobby/HostGone';
 import { PhoneSpecial } from './PhoneSpecial.tsx';
-import { StageActions } from './StageActions.tsx';
+import { StageActions, StakeResult } from './StageActions.tsx';
 
 type Phase<K extends PlayerPhaseView['kind']> = Extract<PlayerPhaseView, { kind: K }>;
 
@@ -162,23 +162,32 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const step = phase.step.kind;
   const revealed = step === 'reveal';
   // в групповом вопросе вердикт приходит вместе с показом ответа: плашка остаётся
-  const mine = phase.group && phase.results.find((result) => result.playerId === me.id);
+  const mine = phase.group ? phase.results.find((result) => result.playerId === me.id) : undefined;
   const scoreResult = mine ? describeScoreResult(mine) : flash;
-  const answering = phase.controls.kind === 'groupAnswer';
+  const writing = phase.controls.kind === 'groupStake' || phase.controls.kind === 'groupAnswer';
   const special = step === 'secretGive' || step === 'secretPrice' || step === 'stake';
   const answerer = phase.answeringId && phase.answeringId !== me.id ? players.find((p) => p.id === phase.answeringId) : undefined;
   const score = <GameScore view={view} />;
 
   const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
-  if (special || soloScreen || phase.controls.kind === 'chooseOption' || answering) {
+  if (special || soloScreen || phase.controls.kind === 'chooseOption' || writing) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {score}
-        {!view.hostConnected && !answering && <HostGoneNote />}
-        {/* без ведущего ход кота и аукциона и выбор варианта ждут его: fieldset гасит все кнопки разом; письменный ответ принимается */}
-        <fieldset disabled={!view.hostConnected && !answering} className="contents">
+        {!view.hostConnected && !writing && <HostGoneNote />}
+        {/* без ведущего ход кота и аукциона и выбор варианта ждут его: fieldset гасит все кнопки разом; тайная ставка и письменный ответ принимаются */}
+        <fieldset disabled={!view.hostConnected && !writing} className="contents">
           <PhoneSpecial phase={phase} view={view} />
         </fieldset>
+      </div>
+    );
+  }
+
+  if ((step === 'groupJudge' || step === 'groupReveal') && phase.me && phase.me.stake !== null) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {score}
+        <StakeResult stake={phase.me.stake} answer={phase.me.answerText} correct={mine?.correct ?? null} answers={phase.answers} me={me} />
       </div>
     );
   }

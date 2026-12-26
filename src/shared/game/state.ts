@@ -137,10 +137,14 @@ export const Step = z.discriminatedUnion('kind', [
     bid: z.object({ playerId: ParticipantId, amount: z.int().nonnegative(), allIn: z.boolean() }).nullable(),
     passed: z.array(ParticipantId),
   }),
+  /** Ставка всех: участники тайно ставят, вопрос ещё скрыт. */
+  z.object({ kind: z.literal('groupStake'), startedAt: z.number() }),
   /** Групповой вопрос: участники отвечают с телефонов. */
   z.object({ kind: z.literal('groupAnswer'), startedAt: z.number() }),
   /** Групповой вопрос: ведущий проверяет ответы. */
   z.object({ kind: z.literal('groupJudge') }),
+  /** Ставка всех: ответы раскрываются по одному, раскрытые — в `results`; последний сразу открывает `reveal`. */
+  z.object({ kind: z.literal('groupReveal') }),
 ]);
 export type Step = z.infer<typeof Step>;
 
@@ -183,6 +187,10 @@ const Group = z.object({
   /** Когда отправлен ответ: ход получает автор самого раннего верного. */
   answeredAt: z.record(ParticipantId, z.number()),
   verdicts: z.record(ParticipantId, z.boolean()),
+  /** Ставки `stakeAll`, `participants` тогда идут в порядке раскрытия; `null` — играют на цену вопроса. */
+  stakes: z.record(ParticipantId, z.int().nonnegative()).nullable().default(null),
+  /** Счёт при выборе вопроса — предел ставки. */
+  stakeLimits: z.record(ParticipantId, z.number()).default({}),
 });
 export type Group = z.infer<typeof Group>;
 

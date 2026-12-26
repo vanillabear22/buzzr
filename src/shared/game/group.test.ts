@@ -119,6 +119,132 @@ describe('проверка и раскрытие', () => {
   });
 });
 
+describe('ставка всех', () => {
+  const STAKE_MS = DEFAULT_SETTINGS.finalStakeSec * 1000;
+  const score = (playerId: string, value: number): Action => ({ type: 'adjustScore', at: 1, playerId, score: value });
+  const stake = (playerId: string, amount: number, at = 100): Action => ({ type: 'groupStake', at, playerId, amount });
+  /** Шаг ставок с момента 2, цена 100. Счёт p1, p2, p3 — 500, 300, 99: p3 не играет. */
+  const staking = (extra: Partial<Question> = {}, ...before: Action[]) =>
+    run(board({ type: 'stakeAll', ...extra }, {}, score('p1', 500), score('p2', 300), score('p3', 99), ...before), pick);
+  const judged = () => run(staking(), stake('p1', 500), stake('p2', 150), { type: 'openButtons', at: 2000 },
+    answer('p1', 'а', 3000), answer('p2', 'б', 2900), verdict('p1', true), verdict('p2', false));
+
+  it('играют те, у кого счёт не меньше цены; остальным — not_participant', () => {
+    const state = staking({}, score('p3', 100), gone('p1'));
+    expect(state.phase).toMatchObject({ step: { kind: 'groupStake', startedAt: 2 }, group: { participants: ['p3', 'p2'], stakes: {} } });
+    reject(staking(), stake('p3', 99), 'not_participant');
+    reject(staking(), { type: 'buzz', at: 100, playerId: 'p1' }, 'wrong_phase');
+  });
+
+  it('поставить не может никто — играется как forAll', () => {
+    const before = ['p1', 'p2', 'p3'].map((id) => score(id, 99));
+    const reading = run(staking({}, ...before), introOver);
+    expect(reading.phase).toMatchObject({ step: { kind: 'reading' }, group: { participants: ['p1', 'p2', 'p3'], stakes: null } });
+    reject(reading, stake('p1', 99, 2000), 'wrong_phase');
+    const done = run(reading, { type: 'openButtons', at: 2000 }, answer('p1', 'а'), answer('p2', 'б'), answer('p3', 'в'),
+      verdict('p1', true), verdict('p2', false), verdict('p3', false), next);
+    expect(done.phase).toMatchObject({ step: { kind: 'reveal' } });
+    expect(scores(done)).toEqual([199, -1, -1]);
+  });
+
+  it('от цены до счёта при выборе; ставку можно менять, пока не поставили все', () => {
+    for (const amount of [99, 501, 150.5]) reject(staking(), stake('p1', amount), 'invalid_stake');
+    // правка счёта во время ставок предел не меняет
+    const state = run(staking(), score('p1', 50), stake('p1', 100), stake('p1', 500));
+    expect(state.phase).toMatchObject({ step: { kind: 'groupStake' }, group: { stakes: { p1: 500 } } });
+    reject(state, answer('p1', 'x', 100), 'wrong_phase');
+    const reading = run(state, stake('p2', 100, 200));
+    expect(reading.phase).toMatchObject({ step: { kind: 'reading', startedAt: 200 }, group: { stakes: { p1: 500, p2: 100 } } });
+    expect(reading.phase).not.toHaveProperty('step.intro');
+    reject(reading, stake('p2', 200, 300), 'wrong_phase');
+  });
+
+  it('время вышло: недостающие ставки — цена; поздняя ставка не принимается', () => {
+    const state = run(staking(), stake('p1', 400));
+    const at = 2 + STAKE_MS;
+    expect(nextDeadline(state)).toEqual({ at });
+    reject(state, stake('p2', 200, at), 'wrong_phase');
+    expect(run(state, { type: 'timeout', at: at - 1, random: 0 })).toBe(state);
+    expect(run(state, { type: 'timeout', at, random: 0 }).phase).toMatchObject({ step: { kind: 'reading' }, group: { stakes: { p1: 400, p2: 100 } } });
+  });
+
+  it('кадры вопроса во время ставок не сменяются', () => {
+    const image = (src: string) => ({ kind: 'image' as const, src, placement: 'screen' as const, waitForFinish: true });
+    expect(nextDeadline(staking({ content: [image('Images/1.png'), image('Images/2.png')] }))).toEqual({ at: 2 + STAKE_MS });
+  });
+
+  it('без ведущего ставки принимаются, отсчёт стоит; отмена начинает его заново', () => {
+    const paused = run(staking(), { type: 'setHostConnected', at: 1002, connected: false }, stake('p1', 200, 900_000));
+    const back = run(paused, { type: 'setHostConnected', at: 1_000_000, connected: true });
+    expect(back.phase).toMatchObject({ step: { kind: 'groupStake', startedAt: 999_000 }, group: { stakes: { p1: 200 } } });
+    expect(run(staking(), score('p3', 0), { type: 'undo', at: 5000 }).phase).toMatchObject({ step: { kind: 'groupStake', startedAt: 5000 } });
+    expect(run(staking(), { type: 'undo', at: 5000 }).phase).toMatchObject({ kind: 'board' });
+  });
+
+  it('раскрытие по одному по возрастанию счёта: ±ставка; ответ и ход — после последнего', () => {
+    const first = run(judged(), next);
+    expect(scores(first)).toEqual([500, 150, 99]);
+    expect(first.phase).toMatchObject({ step: { kind: 'groupReveal' }, results: [{ playerId: 'p2', correct: false, delta: -150, answer: 'б' }] });
+    reject(first, verdict('p1', false), 'wrong_phase');
+    const last = run(first, next);
+    expect(scores(last)).toEqual([1000, 150, 99]);
+    expect(last.phase).toMatchObject({ step: { kind: 'reveal' }, results: [{ playerId: 'p2' }, { playerId: 'p1', delta: 500 }] });
+    expect(last.game).toMatchObject({ chooserId: 'p1', stats: { p1: { correct: 1 }, p2: { wrong: 1 }, p3: { correct: 0, wrong: 0 } },
+      answers: [{ playerId: 'p2', delta: -150, price: 100 }, { playerId: 'p1', delta: 500 }] });
+    expect(run(last, next).phase).toMatchObject({ kind: 'board' });
+  });
+
+  it('ход — у самого раннего верного, а не у раскрытого последним', () => {
+    expect(run(judged(), verdict('p2', true), next, next).game).toMatchObject({ chooserId: 'p2' });
+  });
+
+  it('отмена возвращает раскрытие на шаг, пропуск раунда нераскрытых не считает', () => {
+    const undone = run(judged(), next, next, { type: 'undo', at: 7000 });
+    expect(scores(undone)).toEqual([500, 150, 99]);
+    expect(undone.phase).toMatchObject({ step: { kind: 'groupReveal' }, results: [{ playerId: 'p2' }] });
+    expect(undone.game?.answers).toHaveLength(1);
+    expect(scores(run(judged(), next, { type: 'skipRound', at: 7000 }))).toEqual([500, 150, 99]);
+  });
+
+  it('до конца ставок вопроса нет ни у кого, кроме ведущего; нераскрытых ответов — тоже', () => {
+    const state = run(staking(), stake('p1', 444));
+    expect(toPlayerView(state, 'p1', 0)?.phase).toMatchObject({ me: { stake: 444 }, controls: { kind: 'groupStake', min: 100, max: 500 } });
+    expect(toPlayerView(state, 'p2', 0)?.phase).toMatchObject({ me: { stake: null }, controls: { kind: 'groupStake', min: 100, max: 300 } });
+    expect(toPlayerView(state, 'p3', 0)?.phase).toMatchObject({ me: null, controls: { kind: 'none' } });
+    const mine = toPlayerView(state, 'p1', 0);
+    expect(PlayerView.parse(mine)).toEqual(mine);
+    for (const view of [toScreenView(state, 0), mine, toPlayerView(state, 'p2', 0), toPlayerView(state, 'p3', 0)]) {
+      expect(view?.phase).toMatchObject({ themeName: 'Т', price: 100, timer: { startedAt: 2, durationMs: STAKE_MS } });
+      expect(JSON.stringify(view)).not.toMatch(/"Q"|ответ Q/);
+      expect(view?.phase).toMatchObject({ group: { staked: ['p1'], submitted: [] } });
+      if (view !== mine) expect(JSON.stringify(view)).not.toContain('444');
+    }
+    const host = toHostView(state, 0);
+    expect(HostView.parse(host)).toEqual(host);
+    expect(host.phase).toMatchObject({ content: [{ text: 'Q' }], entries: [{ playerId: 'p2', stake: null }, { playerId: 'p1', stake: 444 }] });
+    // ставки не видны и после них: ни на чтении, ни на ответах, ни на проверке
+    const reading = run(state, stake('p2', 233));
+    const answers = run(reading, { type: 'openButtons', at: 2000 });
+    const judging = run(answers, answer('p1', 'а'), answer('p2', 'б'));
+    for (const later of [reading, answers, judging]) {
+      for (const view of [toScreenView(later, 0), toPlayerView(later, 'p3', 0)]) expect(JSON.stringify(view)).not.toMatch(/444|233/);
+      expect(JSON.stringify(toPlayerView(later, 'p1', 0))).not.toContain('233');
+    }
+    const first = run(judged(), next);
+    for (const view of [toScreenView(first, 0), toPlayerView(first, 'p2', 0)]) {
+      expect(view?.phase).toMatchObject({ step: { kind: 'groupReveal' }, results: [{ playerId: 'p2' }], answers: null });
+      expect(JSON.stringify(view)).not.toContain('"а"');
+    }
+  });
+
+  it('сохранение читается; группа прежней версии — без ставок', () => {
+    const state = run(staking(), stake('p1', 200));
+    expect(State.parse(JSON.parse(JSON.stringify(state)))).toEqual(state);
+    const saved = JSON.parse(JSON.stringify(answering()), (key, value: unknown) => (key.startsWith('stakes') || key === 'stakeLimits' ? undefined : value)) as unknown;
+    expect(State.parse(saved).phase).toMatchObject({ group: { stakes: null, stakeLimits: {} } });
+  });
+});
+
 describe('optionsForAll', () => {
   const group = (extra: Partial<Question>, optionsForAll: boolean) => {
     const { phase } = run(board(extra, { optionsForAll }), pick);

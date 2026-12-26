@@ -325,16 +325,18 @@ describe('parseV5: правила', () => {
     expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5', 'missing']);
   });
 
-  it('forAll — свой тип, с вариантами и текстом, без предупреждений', () => {
-    const { pack, report } = single('<item>?</item>', ' type="forAll"');
-    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('forAll');
+  it.each(['forAll', 'stakeAll'])('%s — свой тип, без предупреждений', (type) => {
+    const { pack, report } = single('<item>?</item>', ` type="${type}"`);
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe(type);
     expect(report.warnings).toEqual([]);
   });
 
-  it('stakeAll даёт simple и unsupported_question_type', () => {
-    const { pack, report } = single('<item>?</item>', ' type="stakeAll"');
-    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('simple');
-    expect(report.warnings.map((w) => w.code)).toEqual(['unsupported_question_type']);
+  it('свой <script> не выполняется: тип прежний, предупреждение custom_script', () => {
+    const script = '<script><step type="showContent"/></script><right><answer>a</answer></right>';
+    const { pack, report } = run(pkg(`<round name="Р"><themes><theme name="Т"><questions>${
+      q(100, '<item>?</item>', ' type="stake"', script)}</questions></theme></themes></round>`));
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('stake');
+    expect(report.warnings).toEqual([{ code: 'custom_script', location: { round: 'Р', theme: 'Т', question: 100 } }]);
   });
 
   it('logo без @ не указывается', () => {
