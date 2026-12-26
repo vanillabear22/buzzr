@@ -205,7 +205,7 @@ export function QuestionStage(props: QuestionStageProps) {
       )}
       {countdown && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-2.5 bg-muted">
-          <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
+          <div className="timer-fill h-full bg-primary" style={{ transform: `scaleX(${countdown.fraction})`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
         </div>
       )}
       <div className={cn('flex min-h-0 flex-1 flex-col', !bleed && 'px-20 py-16')}>

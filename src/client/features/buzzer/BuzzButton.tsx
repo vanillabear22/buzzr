@@ -89,7 +89,7 @@ export function BuzzButton({ state: serverState, color, answerer, countdown, hos
     >
       {countdown && (
         <span aria-hidden="true" className={cn('absolute inset-x-0 top-0 z-10 h-2.5', dark ? 'bg-paper/15' : 'bg-ink/14')}>
-          <span className={cn('block h-full', dark ? 'bg-current' : 'bg-ink')} style={{ width: `${countdown.fraction * 100}%` }} />
+          <span className={cn('timer-fill block h-full', dark ? 'bg-current' : 'bg-ink')} style={{ transform: `scaleX(${countdown.fraction})` }} />
         </span>
       )}
       {hostConnected ? <Face state={state} answerer={other} hex={hex} penaltyRunning={falseStart.running} /> : (

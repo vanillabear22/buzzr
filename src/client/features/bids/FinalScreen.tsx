@@ -132,7 +132,7 @@ export function FinalScreen({ phase, players, question, answerContent }: {
     <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--u)*32)] bg-stage">
       {countdown && (
         <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-2.5 bg-muted">
-          <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%` }} />
+          <div className="timer-fill h-full bg-primary" style={{ transform: `scaleX(${countdown.fraction})` }} />
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-6 p-12">

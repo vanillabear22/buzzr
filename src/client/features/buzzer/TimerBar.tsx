@@ -6,7 +6,7 @@ export function TimerBar({ countdown }: { countdown: Countdown | null }) {
   return (
     <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-ink/20">
       <div
-        className="h-full origin-left rounded-full bg-ink transition-transform duration-100 ease-linear motion-reduce:transition-none"
+        className="timer-fill h-full rounded-full bg-ink"
         style={{ transform: `scaleX(${countdown.fraction})` }}
       />
     </div>

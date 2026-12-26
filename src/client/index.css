@@ -88,6 +88,12 @@
   font-size: max(calc(--value(integer) * 0.01em), min(1em, calc(var(--u, 1px) * 24)));
 }
 
+/* Полоса отсчёта: ширина — `scaleX`. Переход длиннее шага `useCountdown` (100 мс), иначе полоса замирает между шагами */
+@utility timer-fill {
+  transform-origin: left;
+  transition: transform 150ms linear;
+}
+
 /* Столбики эквалайзера на общем экране: темп и сдвиг у каждого свои */
 .equalizer-bar {
   animation: equalizer 1s ease-in-out infinite alternate;
