@@ -139,6 +139,8 @@ export const clientEvents = {
     payload: z.object({ code: RoomCodeInput, token: Token }),
     ack: z.object({ playerId: Id }),
   },
+  /** Игрок сам выходит из лобби, чтобы войти с другим именем. В игре → `player_connected`. */
+  'player:leave': { payload: Empty, ack: Empty },
   /** Отключённые игроки, на чьё место можно вернуться без токена (форма имени). */
   'player:claimable': {
     payload: z.object({ code: RoomCodeInput }),
@@ -204,7 +206,7 @@ export const serverEvents = {
   'host:addresses': HostAddresses,
   'screen:mediaCommand': MediaCommand,
   'host:mediaStatus': MediaStatus,
-  /** Хост удалил игрока: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
+  /** Игрока удалил ведущий или он вышел сам: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
   'player:removed': Empty,
   /** Комнату взял другой пульт: этот больше не ведущий, его действия получают `forbidden`. */
   'host:replaced': Empty,

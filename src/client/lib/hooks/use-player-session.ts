@@ -28,6 +28,8 @@ export interface PlayerSessionControls {
   state: PlayerSessionState;
   submitting: boolean;
   join: (name: string) => Promise<void>;
+  /** Выйти из лобби к форме имени. */
+  leave: () => Promise<void>;
   /** Отключённые игроки, на чьё место можно вернуться («Это я»). */
   claimable: AckData<'player:claimable'>['players'];
   claim: (playerId: string) => Promise<void>;
@@ -128,9 +130,20 @@ export function usePlayerSession(code: string): PlayerSessionControls {
     [code, run],
   );
 
+  // Ошибку не показываем: либо игра уже началась и телефон сам перейдёт к ней, либо нет связи — это видно по баннеру.
+  const leave = useCallback(async () => {
+    await run(async () => {
+      await call('player:leave', {});
+      tokens.clearPlayer(code);
+      useGameStore.getState().clearRemoved();
+      setState({ status: 'form', notice: null });
+    });
+  }, [code, run]);
+
+  // player:removed приходит раньше ack на player:leave: пока ждём его, «Ведущий удалил вас» не показываем
   const effective: PlayerSessionState = removed
-    ? { status: 'form', notice: m.play_notice_removed() }
+    ? { status: 'form', notice: submitting ? null : m.play_notice_removed() }
     : state;
 
-  return { state: effective, submitting, join, claimable, claim };
+  return { state: effective, submitting, join, leave, claimable, claim };
 }

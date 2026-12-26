@@ -20,6 +20,7 @@
   "play_name_hint": "Имя увидят на ТВ. Цвет выдадим сами.",
   "play_connecting": "Подключаемся…",
   "play_waiting_start": "Ждём начала — смотрите на экран",
+  "play_leave": "Выйти из комнаты",
   "play_in_room": "В комнате · {count}",
   "play_you": "(вы)",
   "play_disconnected": "нет связи",

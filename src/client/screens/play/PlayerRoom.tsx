@@ -16,7 +16,7 @@ import { PlayerWaiting } from './PlayerWaiting';
 
 /** Телефон: форма имени → ожидание в цвете игрока. Всю игровую логику ведёт сервер. */
 export function PlayerRoom({ code }: { code: string }) {
-  const { state, submitting, join, claimable, claim } = usePlayerSession(code);
+  const { state, submitting, join, leave, claimable, claim } = usePlayerSession(code);
   const navigate = useNavigate();
   const location = useLocation();
   const player = useGameStore((s) => (s.player?.code === code ? s.player : null));
@@ -30,7 +30,9 @@ export function PlayerRoom({ code }: { code: string }) {
 
   if (state.status === 'player') {
     if (!player) return <Connecting />;
-    return player.phase.kind === 'lobby' ? <PlayerWaiting me={player.me} players={player.players} /> : <PlayerGame view={player} />;
+    return player.phase.kind === 'lobby'
+      ? <PlayerWaiting me={player.me} players={player.players} busy={submitting} onLeave={() => void leave()} />
+      : <PlayerGame view={player} />;
   }
   if (state.status === 'connecting') return <Connecting />;
   if (state.status === 'claiming') return <Connecting label={m.play_claim_waiting()} />;

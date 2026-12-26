@@ -346,6 +346,25 @@ describe('socket transport', () => {
     });
   });
 
+  it('player:leave: в лобби игрок выходит и входит с другим именем, в игре — player_connected', async () => {
+    const host = await client();
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = String(created.data['code']);
+    expect(await call(host, 'player:leave', {})).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    const phone = await client();
+    const joined = await call(phone, 'player:join', { code, name: 'Оян' });
+    if (!joined.ok) throw new Error('join failed');
+    expect(await call(phone, 'player:leave', {})).toEqual({ ok: true, data: {} });
+    expect(await call(phone, 'player:resume', { code, token: joined.data['token'] })).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect(await call(phone, 'player:join', { code, name: 'Аня' })).toMatchObject({ ok: true });
+    expect(rooms.hostView(code).players.map((player) => player.name)).toEqual(['Аня']);
+
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
+    expect(await call(host, 'host:action', { type: 'start' })).toMatchObject({ ok: true });
+    expect(await call(phone, 'player:leave', {})).toMatchObject({ ok: false, error: { code: 'player_connected' } });
+  });
+
   it('host:resume возвращает ведущего с неверным токеном → not_found', async () => {
     const host = await client();
     const created = await call(host, 'room:create', {});

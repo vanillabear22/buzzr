@@ -20,7 +20,7 @@ export interface Broadcaster {
   sendToScreens(code: RoomCode, view: ScreenView): void;
   sendToPlayer(code: RoomCode, playerId: string, view: PlayerView): void;
   sendAddressesToHost(code: RoomCode, addresses: HostAddresses): void;
-  /** Уведомить игрока, что его удалили (`player:removed`). */
+  /** Уведомить игрока, что его больше нет в комнате (`player:removed`). */
   notifyPlayerRemoved(code: RoomCode, playerId: string): void;
   /** Решение по запросу «Это я»: новый токен игрока или `null` — запрос снят. */
   sendClaimResult(code: RoomCode, claimId: string, result: { playerId: string; token: string } | null): void;

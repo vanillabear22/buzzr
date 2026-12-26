@@ -222,6 +222,12 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
+    on('player:leave', () => {
+      const { code, playerId } = requirePlayer();
+      rooms.removePlayer(code, playerId);
+      return {};
+    });
+
     on('host:removePlayer', ({ playerId }) => {
       rooms.removePlayer(requireHost(), playerId);
       return {};
