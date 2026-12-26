@@ -235,6 +235,10 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       requireHost();
       return { games: await rooms.listHistory() };
     });
+    on('host:historyGame', async ({ id }) => {
+      requireHost();
+      return { answers: await rooms.historyAnswers(id) };
+    });
     on('host:deleteHistoryGame', async ({ id }) => {
       requireHost();
       await rooms.deleteHistoryGame(id);

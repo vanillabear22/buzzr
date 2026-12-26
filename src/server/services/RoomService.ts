@@ -353,6 +353,11 @@ export class RoomService implements HostPackUpload {
   now(): number { return this.deps.now(); }
 
   listHistory() { return this.deps.history?.list() ?? Promise.resolve([]); }
+  async historyAnswers(id: string) {
+    const record = await this.deps.history?.get(id);
+    if (!record) throw new AppError('not_found');
+    return record.answers;
+  }
   async deleteHistoryGame(id: string) { await this.deps.history?.remove(id); }
   async clearHistory() { await this.deps.history?.clear(); }
 

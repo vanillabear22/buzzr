@@ -314,6 +314,7 @@ describe('socket transport', () => {
       ['screen:packPreview', {}],
       ['host:removePlayer', { playerId: 'x' }],
       ['host:history', {}],
+      ['host:historyGame', { id: 'g1' }],
       ['host:deleteHistoryGame', { id: 'g1' }],
       ['host:clearHistory', {}],
     ] as const) {
@@ -321,6 +322,7 @@ describe('socket transport', () => {
     }
     expect(await call(host, 'host:packInfo', {})).toEqual({ ok: true, data: { pack: null } });
     expect(await call(host, 'host:history', {})).toEqual({ ok: true, data: { games: [] } });
+    expect(await call(host, 'host:historyGame', { id: 'g1' })).toMatchObject({ ok: false, error: { code: 'not_found' } });
     expect(await call(host, 'host:deleteHistoryGame', { id: '../x' })).toMatchObject({ ok: false, error: { code: 'invalid_payload' } });
     await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
     expect(await call(host, 'host:packInfo', {})).toMatchObject({ ok: true, data: { pack: { summary: packSummary } } });

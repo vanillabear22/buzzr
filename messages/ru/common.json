@@ -240,5 +240,11 @@
   "packs_history_today": "Сегодня",
   "packs_history_yesterday": "Вчера",
   "packs_history_winner": "Победитель",
+  "packs_history_no_answers": "Ответов в этой игре не было.",
+  "packs_history_player": "Игрок",
+  "packs_history_score": "Счёт",
+  "packs_history_before_final": "До финала",
+  "packs_history_total": "Итог",
+  "packs_history_open": "Открыть игру",
   "packs_history_rating": "Средняя оценка {average}, оценок: {count}"
 }

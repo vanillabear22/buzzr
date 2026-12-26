@@ -1,4 +1,4 @@
-import { Star, Trash2, Trophy } from 'lucide-react';
+import { ChevronRight, Star, Trash2, Trophy } from 'lucide-react';
 import { m } from '@/i18n';
 import { useState } from 'react';
 import type { GameSummary } from '../../../shared/game/index.ts';
@@ -13,6 +13,8 @@ import { Panel } from '@/ui/panel';
 import { PlayerName } from '@/ui/player-dot';
 import { Section } from '@/ui/section';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
+import { cn } from '@/lib/utils';
+import { GameLog } from './GameLog.tsx';
 
 const PLAYED_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
 const PLAYED_TIME: Intl.DateTimeFormatOptions = { timeStyle: 'short' };
@@ -43,9 +45,13 @@ function Rating({ ratings, withCount = false }: { ratings: readonly number[]; wi
   );
 }
 
-/** Победители партии: все с наибольшим счётом. */
+/** Места по счёту до финала: в финале часто ставят всё, и итоговый счёт мало говорит об игре. */
+const standings = (game: GameSummary) =>
+  sortStandings(game.players.map((player) => ({ ...player, score: player.scoreBeforeFinal, finalScore: player.score })));
+
+/** Победители партии: все с наибольшим счётом до финала. */
 function Winners({ game }: { game: GameSummary }) {
-  const winners = sortStandings(game.players).filter(({ rank }) => rank === 1).map(({ player }) => player);
+  const winners = standings(game).filter(({ rank }) => rank === 1).map(({ player }) => player);
   if (!winners.length) return null;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-sm">
@@ -57,6 +63,45 @@ function Winners({ game }: { game: GameSummary }) {
   );
 }
 
+/** Участники партии таблицей; колонка «Итог» — только если финал изменил чей-то счёт. */
+function Standings({ game }: { game: GameSummary }) {
+  const rows = standings(game);
+  const withFinal = rows.some(({ player }) => player.finalScore !== player.score);
+  const head = 'pb-0.5 pl-5 text-right text-xs font-normal text-haze';
+  const cell = 'py-0.5 pl-5 text-right font-mono text-xs';
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr>
+          <th scope="col" className="w-full"><span className="sr-only">{m.packs_history_player()}</span></th>
+          <th scope="col" className={head}>{m.game_correct_sr()}</th>
+          <th scope="col" className={head}>{m.game_wrong_sr()}</th>
+          <th scope="col" className={cn(head, 'whitespace-nowrap')}>{withFinal ? m.packs_history_before_final() : m.packs_history_score()}</th>
+          {withFinal && <th scope="col" className={head}>{m.packs_history_total()}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ player, rank }) => (
+          <tr key={player.id}>
+            <th scope="row" className="py-0.5 text-left font-normal">
+              <span className="flex items-center gap-1.5">
+                <span className="w-3.5 shrink-0">
+                  {rank === 1 && <Trophy aria-label={m.packs_history_winner()} className="size-3.5 text-haze" />}
+                </span>
+                <PlayerName player={player} className="wrap-anywhere" />
+              </span>
+            </th>
+            <td className={cn(cell, 'text-haze')}>{player.correct}</td>
+            <td className={cn(cell, 'text-haze')}>{player.wrong}</td>
+            <td className={cn(cell, 'text-[13px] font-semibold whitespace-nowrap')}>{formatScore(player.score)}</td>
+            {withFinal && <td className={cn(cell, 'whitespace-nowrap text-haze')}>{formatScore(player.finalScore)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** История игр (HostLobbyHistory): последние пакеты в лобби, лента законченных партий с удалением — в панели «Все». */
 export function PackHistory({ ready }: { ready: boolean }) {
   const [games, setGames] = useState<GameSummary[] | null>(null);
@@ -64,7 +109,10 @@ export function PackHistory({ ready }: { ready: boolean }) {
   const { run, busy, error: actionError } = useAsyncAction();
   const [refresh, setRefresh] = useState(0);
   const [allOpen, setAllOpen] = useState(false);
+  /** Партия, открытая из ленты в своём окне. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const [deletion, setDeletion] = useState<GameSummary | 'all' | null>(null);
+  const openGame = games?.find((game) => game.id === openId);
   // «вчера» считается от момента загрузки списка, а не от каждой перерисовки
   const [now, setNow] = useState(() => Date.now());
 
@@ -130,24 +178,23 @@ export function PackHistory({ ready }: { ready: boolean }) {
               <h3 className="text-xs font-semibold text-haze">{day.label}</h3>
               <ul className="flex flex-col gap-2">
                 {day.items.map((game) => (
-                  <li key={game.id} className="flex items-start gap-3 rounded-lg bg-bar px-3 py-2.5">
+                  <li key={game.id} className="relative flex items-start gap-3 rounded-lg bg-bar px-3 py-2.5 hover:bg-accent">
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-baseline gap-2">
                         <time dateTime={game.startedAt} className="font-mono text-xs text-haze">{formatDate(game.startedAt, PLAYED_TIME)}</time>
-                        <h4 className="min-w-0 font-medium wrap-anywhere">{game.packName}</h4>
+                        <h4 className="min-w-0 font-medium wrap-anywhere">
+                          {/* кнопка растянута на всю карточку */}
+                          <button type="button" title={m.packs_history_open()} onClick={() => setOpenId(game.id)}
+                            className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">
+                            {game.packName}
+                            <ChevronRight aria-hidden className="ml-1 inline size-4 text-haze" />
+                          </button>
+                        </h4>
                         <Rating ratings={game.ratings} withCount />
                       </div>
-                      <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        {sortStandings(game.players).map(({ player, rank }) => (
-                          <li key={player.id} className="inline-flex items-center gap-1.5">
-                            {rank === 1 && <Trophy aria-label={m.packs_history_winner()} className="size-3.5 text-haze" />}
-                            <PlayerName player={player} />
-                            <span className="font-mono text-xs">{formatScore(player.score)}</span>
-                          </li>
-                        ))}
-                      </ol>
+                      <Standings game={game} />
                     </div>
-                    <Button size="icon-sm" variant="ghost" className="text-haze" disabled={!ready || busy}
+                    <Button size="icon-sm" variant="ghost" className="relative text-haze" disabled={!ready || busy}
                       aria-label={m.packs_delete()} title={m.packs_delete()} onClick={() => setDeletion(game)}>
                       <Trash2 />
                     </Button>
@@ -157,6 +204,19 @@ export function PackHistory({ ready }: { ready: boolean }) {
             </section>
           ))}
         </div>
+      </Panel>
+
+      <Panel open={openGame !== undefined} onOpenChange={(open) => { if (!open) setOpenId(null); }} title={openGame?.packName ?? ''}>
+        {openGame && (
+          <>
+            <p className="flex flex-wrap items-center gap-x-3 text-xs text-haze">
+              {formatDate(openGame.startedAt, PLAYED_DATE)}–{formatDate(openGame.finishedAt, PLAYED_TIME)} · {packStatsLine(openGame)}
+              <Rating ratings={openGame.ratings} withCount />
+            </p>
+            <Standings game={openGame} />
+            <GameLog key={openGame.id} game={openGame} ready={ready} />
+          </>
+        )}
       </Panel>
 
       <ConfirmDialog

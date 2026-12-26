@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, GameRecord } from '../game/index.ts';
+import { DEFAULT_SETTINGS, GameRecord, gameSummary } from '../game/index.ts';
 import { ackSchema, clientEvents, HostIntent, RoomCodeInput, serverEvents } from './events.ts';
 import { ERROR_CODES } from './errors.ts';
 import { ImportReport } from '../siq/report.ts';
@@ -140,9 +140,9 @@ describe('http', () => {
       ratings: [4, 5],
     };
     expect(GameRecord.parse(record)).toEqual(record);
-    const summary: Partial<typeof record> = { ...record };
-    delete summary.answers;
-    expect(clientEvents['host:history'].ack.parse({ games: [record] })).toEqual({ games: [summary] });
+    const summary = gameSummary(GameRecord.parse(record));
+    expect(summary).not.toHaveProperty('answers');
+    expect(clientEvents['host:history'].ack.parse({ games: [{ ...summary, answers: record.answers }] })).toEqual({ games: [summary] });
     expect(clientEvents['host:deleteHistoryGame'].payload.safeParse({ id: '../x' }).success).toBe(false);
   });
 

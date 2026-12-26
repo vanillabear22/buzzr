@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Pack } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { reduce } from './reduce.ts';
-import { gameResult } from './record.ts';
+import { gameResult, gameSummary, type GameRecord } from './record.ts';
 import { State } from './state.ts';
 import { lobbyWith, must, question, run } from './testing.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
@@ -159,6 +159,39 @@ describe('gameResult', () => {
   it('комната старой версии без id партии в историю не пишется', () => {
     const state = finished();
     expect(gameResult({ ...state, game: { ...state.game!, id: '' } })).toBeNull();
+  });
+});
+
+describe('gameSummary', () => {
+  const player = (id: string, score: number, correct: number, wrong: number) =>
+    ({ id, name: id, enteredName: id, color: 0, score, correct, wrong });
+  const answer = (playerId: string, correct: boolean, delta: number) => ({ playerId, round: 0, theme: 'Т', price: 100, correct, delta });
+  const record: GameRecord = {
+    formatVersion: 1, id: 'g1', packId: 'pk', packName: 'Пакет', rounds: 2, questions: 3,
+    startedAt: new Date(5).toISOString(), finishedAt: new Date(607).toISOString(),
+    // у p1 счёт до финала поправлен вручную: 100 → 500, в логе этого нет
+    players: [player('p1', 0, 1, 1), player('p2', 400, 1, 1), player('p3', -100, 0, 1)],
+    answers: [
+      answer('p1', true, 100), answer('p2', false, -100), answer('p3', false, -100),
+      { ...answer('p1', false, -500), final: true }, { ...answer('p2', true, 500), final: true },
+    ],
+    ratings: [4],
+  };
+
+  it('счёт и ответы до финала; лога в сводке нет', () => {
+    const summary = gameSummary(record);
+    expect(summary).not.toHaveProperty('answers');
+    expect(summary.players).toEqual([
+      { ...player('p1', 0, 1, 0), scoreBeforeFinal: 500 },
+      { ...player('p2', 400, 0, 1), scoreBeforeFinal: -100 },
+      { ...player('p3', -100, 0, 1), scoreBeforeFinal: -100 },
+    ]);
+  });
+
+  it('без финала счёт до финала равен итоговому', () => {
+    const summary = gameSummary({ ...record, answers: record.answers.filter((entry) => !entry.final) });
+    expect(summary.players.map((entry) => entry.scoreBeforeFinal)).toEqual([0, 400, -100]);
+    expect(summary.players.map(({ correct, wrong }) => [correct, wrong])).toEqual([[1, 1], [1, 1], [0, 1]]);
   });
 });
 

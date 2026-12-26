@@ -30,9 +30,28 @@ export const GameRecord = z.object({
 });
 export type GameRecord = z.infer<typeof GameRecord>;
 
-/** Партия в списке истории: без лога ответов. */
-export const GameSummary = GameRecord.omit({ answers: true });
+/** Партия в списке истории: без лога ответов; `correct` и `wrong` — без ответов финала. */
+export const GameSummary = GameRecord.omit({ answers: true }).extend({
+  players: z.array(GameRecordPlayer.extend({ scoreBeforeFinal: z.number() })),
+});
 export type GameSummary = z.infer<typeof GameSummary>;
+
+/** Сводка для списка: вклад финала вычитается по логу, поэтому работает и для уже записанных партий. */
+export function gameSummary({ answers, ...record }: GameRecord): GameSummary {
+  return {
+    ...record,
+    players: record.players.map((player) => {
+      const final = answers.filter((answer) => answer.final && answer.playerId === player.id);
+      const correct = final.filter((answer) => answer.correct).length;
+      return {
+        ...player,
+        scoreBeforeFinal: final.reduce((score, answer) => score - answer.delta, player.score),
+        correct: Math.max(0, player.correct - correct),
+        wrong: Math.max(0, player.wrong - (final.length - correct)),
+      };
+    }),
+  };
+}
 
 /** Итоги законченной партии; `null`, пока игра не в итогах, после досрочного конца и в комнате старой версии. */
 export function gameResult(state: State): GameRecord | null {

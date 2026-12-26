@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
+import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackInfo } from './http.ts';
@@ -154,6 +154,8 @@ export const clientEvents = {
   'host:packInfo': { payload: Empty, ack: z.object({ pack: PackInfo.nullable() }) },
   /** Законченные партии, новые первыми; без лога ответов. */
   'host:history': { payload: Empty, ack: z.object({ games: z.array(GameSummary) }) },
+  /** Лог ответов партии; файла нет или он битый — `not_found`. */
+  'host:historyGame': { payload: z.object({ id: GameId }), ack: z.object({ answers: z.array(AnswerRecord) }) },
   'host:deleteHistoryGame': { payload: z.object({ id: GameId }), ack: Empty },
   'host:clearHistory': { payload: Empty, ack: Empty },
   /** `address` должен быть из списка `host:addresses`, иначе `address_not_found`; сервер шлёт обновлённый `host:addresses`. */

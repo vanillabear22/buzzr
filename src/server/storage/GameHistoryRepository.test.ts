@@ -35,6 +35,17 @@ describe('GameHistoryRepository', () => {
     expect(list.map((game) => game.id)).toEqual(['b', 'a']);
     expect(list[1]).toMatchObject({ ratings: [5] });
     expect(list[0]).not.toHaveProperty('answers');
+    expect(list[0]?.players[0]).toMatchObject({ score: 100, scoreBeforeFinal: 100 });
+  });
+
+  it('отдаёт партию с логом ответов; нет файла или он битый — null', async () => {
+    const repo = new GameHistoryRepository(games);
+    await repo.save(record('a', 1));
+    await writeFile(join(games, 'bad.json'), '{oops');
+    expect(await repo.get('a')).toEqual(record('a', 1));
+    expect(await repo.get('bad')).toBeNull();
+    expect(await repo.get('none')).toBeNull();
+    await expect(repo.get('../x')).rejects.toThrow();
   });
 
   it('хранит последние партии в пределах лимита', async () => {

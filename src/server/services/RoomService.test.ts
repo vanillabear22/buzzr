@@ -100,6 +100,7 @@ function fakeHistory() {
     saved,
     save: vi.fn((record: GameRecord) => { saved.push(record); return Promise.resolve(); }),
     list: () => Promise.resolve([]),
+    get: (id: string) => Promise.resolve(saved.findLast((record) => record.id === id) ?? null),
     remove: vi.fn(() => Promise.resolve()),
     clear: () => Promise.resolve(),
   };
@@ -427,6 +428,9 @@ describe('RoomService', () => {
       expect(history.saved.map((record) => record.ratings)).toEqual([[], [4], [4, 5], [4, 5]]);
       expect(history.saved.at(-1)?.players[1]?.score).toBe(700);
       expect(new Set(history.saved.map((record) => record.id)).size).toBe(1);
+      const last = history.saved.at(-1)!;
+      expect(await rooms.historyAnswers(last.id)).toEqual(last.answers);
+      await expect(rooms.historyAnswers('none')).rejects.toThrow('not_found');
     });
 
     it('ошибка записи истории только в лог: итоги на месте', async () => {

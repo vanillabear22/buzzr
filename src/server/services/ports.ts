@@ -34,6 +34,7 @@ export interface Broadcaster {
 export interface GameHistory {
   save(record: GameRecord): Promise<void>;
   list(): Promise<GameSummary[]>;
+  get(id: string): Promise<GameRecord | null>;
   remove(id: string): Promise<void>;
   clear(): Promise<void>;
 }

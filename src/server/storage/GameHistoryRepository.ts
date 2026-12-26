@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { GameId, GameRecord, GameSummary } from '../../shared/game/index.ts';
+import { GameId, GameRecord, gameSummary, type GameSummary } from '../../shared/game/index.ts';
 
 /** Сколько законченных партий хранит история (packs, «История партий»). */
 const HISTORY_LIMIT = 200;
@@ -40,8 +40,12 @@ export class GameHistoryRepository {
 
   /** Партии без лога ответов, новые первыми. */
   list(): Promise<GameSummary[]> {
-    // схема сводки отбрасывает лог ответов
-    return this.ordered(async () => (await this.records()).map((record) => GameSummary.parse(record)));
+    return this.ordered(async () => (await this.records()).map(gameSummary));
+  }
+
+  /** Партия с логом ответов; `null` — файла нет или он битый. */
+  get(id: string): Promise<GameRecord | null> {
+    return this.ordered(() => this.read(id));
   }
 
   remove(id: string): Promise<void> {
@@ -57,14 +61,20 @@ export class GameHistoryRepository {
   private async records(): Promise<GameRecord[]> {
     const records: GameRecord[] = [];
     for (const id of await this.ids()) {
-      const record = await readFile(this.path(id), 'utf8')
-        .then((text) => GameRecord.safeParse(JSON.parse(text)))
-        .catch(() => null);
+      const record = await this.read(id);
       // битый файл не прячет остальные
-      if (record?.success && record.data.id === id) records.push(record.data);
+      if (record) records.push(record);
       else this.logger.warn({ id }, 'game history entry skipped');
     }
     return records.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }
+
+  private async read(id: string): Promise<GameRecord | null> {
+    const path = this.path(id);
+    const record = await readFile(path, 'utf8')
+      .then((text) => GameRecord.safeParse(JSON.parse(text)))
+      .catch(() => null);
+    return record?.success && record.data.id === id ? record.data : null;
   }
 
   private async ids(): Promise<string[]> {
