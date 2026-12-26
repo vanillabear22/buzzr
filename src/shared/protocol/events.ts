@@ -53,6 +53,8 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('pick'), themeIndex: Index, questionIndex: Index }),
   z.object({ type: z.literal('openButtons') }),
+  /** Вопрос из нескольких изображений: следующее или все сразу. */
+  z.object({ type: z.literal('showFrames'), all: z.boolean() }),
   z.object({ type: z.literal('judge'), correct: z.boolean() }),
   z.object({ type: z.literal('reveal') }),
   z.object({ type: z.literal('next') }),

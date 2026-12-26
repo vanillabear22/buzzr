@@ -5,7 +5,7 @@ import { activePlayer } from './active-player.ts';
 type Question = Extract<ScreenPhaseView, { kind: 'question' }>;
 
 const question = (kind: Question['step']['kind']): Question => ({
-  kind: 'question', round: { index: 0, name: '1' }, board: { themes: [] }, chooserId: 'chooser',
+  kind: 'question', frames: null, round: { index: 0, name: '1' }, board: { themes: [] }, chooserId: 'chooser',
   themeIndex: 0, questionIndex: 0, themeName: 'Тема', price: 100, step: { kind, reason: null }, excluded: [], timer: null,
   buzzes: [], answeringId: kind === 'answering' ? 'answerer' : null, nextId: null, solo: null, results: [], questionType: 'simple',
   secret: { targetId: 'receiver', theme: null, price: null, range: null },

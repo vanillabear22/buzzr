@@ -1,5 +1,6 @@
 import { FileCode2, Film, ImageIcon, Volume2 } from 'lucide-react';
 import { m } from '@/i18n';
+import { cn } from '@/lib/utils';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 
 const MEDIA = {
@@ -9,21 +10,21 @@ const MEDIA = {
   html: { label: () => m.host_media_html(), Icon: FileCode2 },
 } as const;
 
-/** Контент вопроса для ведущего: текст и превью медиа (без звука). */
-export function ContentList({ items }: { items: readonly ScreenContentItem[] }) {
+/** Контент вопроса для ведущего: текст и превью медиа (без звука). `frames` — какие кадры сейчас на экране: они обведены. */
+export function ContentList({ items, frames = null }: { items: readonly ScreenContentItem[]; frames?: { start: number; end: number } | null }) {
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{m.host_content_empty()}</p>;
   return (
     <div className="grid gap-2">
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-wrap gap-2">
         {items.map((item, index) => (
-          <li key={index}>
+          <li key={index} className={cn('max-w-full', item.kind !== 'image' && 'basis-full')}>
             {item.kind === 'text' ? (
               <>
                 {item.placement === 'replic' && <p className="text-xs text-muted-foreground">{m.host_content_replic()}</p>}
                 <p className={item.placement === 'replic' ? 'text-base italic' : 'text-[28px] leading-[1.4] font-medium'}>{item.text}</p>
               </>
             ) : item.url && item.kind !== 'html' ? (
-              <MediaPreview kind={item.kind} placement={item.placement} url={item.url} />
+              <MediaPreview kind={item.kind} placement={item.placement} url={item.url} onScreen={frames !== null && index >= frames.start && index < frames.end} />
             ) : (
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 {(() => {
@@ -46,13 +47,13 @@ export function ContentList({ items }: { items: readonly ScreenContentItem[] }) 
   );
 }
 
-function MediaPreview({ kind, placement, url }: { kind: 'image' | 'audio' | 'video'; placement: 'screen' | 'background'; url: string }) {
+function MediaPreview({ kind, placement, url, onScreen }: { kind: 'image' | 'audio' | 'video'; placement: 'screen' | 'background'; url: string; onScreen: boolean }) {
   const { label, Icon } = MEDIA[kind];
   return (
     <figure className="flex flex-col gap-1.5">
       {kind === 'image' && (
         <a href={url} target="_blank" rel="noreferrer" aria-label={m.host_content_open_image()} className="w-fit rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <img src={url} alt={m.host_content_image_alt()} loading="lazy" className="max-h-48 max-w-full rounded-md border border-border bg-muted object-contain" />
+          <img src={url} alt={m.host_content_image_alt()} loading="lazy" className={cn('max-h-48 max-w-full rounded-md border bg-muted object-contain', onScreen ? 'border-primary ring-1 ring-primary' : 'border-border')} />
         </a>
       )}
       {kind === 'video' && (
@@ -62,6 +63,7 @@ function MediaPreview({ kind, placement, url }: { kind: 'image' | 'audio' | 'vid
       <figcaption className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Icon aria-hidden="true" className="size-3.5" />
         <span>{label()}</span>
+        {onScreen && kind === 'image' && <span className="sr-only">{m.host_media_on_screen()}</span>}
         {placement === 'background' && <span>{m.host_content_background()}</span>}
       </figcaption>
     </figure>

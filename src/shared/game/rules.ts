@@ -1,5 +1,5 @@
 import type { Question } from '../pack/index.ts';
-import type { GameSettings, Player, Step } from './state.ts';
+import type { GameSettings, Phase, Player, Step } from './state.ts';
 
 /**
  * Общие правила спецвопросов: ими пользуются и reducer (валидация), и views (подсказки игроку).
@@ -98,4 +98,10 @@ export function turnOrder(players: readonly Player[], firstId: string | null): s
     .sort((a, b) => a.player.score - b.player.score || a.index - b.index)
     .map(({ player }) => player.id);
   return firstId !== null && players.some((player) => player.id === firstId) ? [firstId, ...rest] : rest;
+}
+
+/** Контент вопроса не показывают: пока видны только тема и цена, идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
+export function contentHidden(phase: Extract<Phase, { kind: 'question' }>, question: Question): boolean {
+  if (phase.step.kind === 'reading' && phase.step.intro) return true;
+  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
 }

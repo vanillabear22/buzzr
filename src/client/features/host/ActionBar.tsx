@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { PlayerAvatar } from '@/ui/player-avatar';
-import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
+import { HOTKEY_ARIA, HOTKEY_LABELS, hasFrameKey } from './hotkeys.ts';
 import { StepTimer } from './StepTimer.tsx';
 
 type Run = (intent: HostIntent) => Promise<boolean>;
@@ -104,6 +104,21 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
         {m.host_action_reveal()}
       </IntentButton>
     );
+    const { frames, content: items } = phase;
+    const hasNextFrame = frames !== null && frames.end < items.length;
+    const allFrames = frames !== null && frames.start === 0 && !hasNextFrame;
+    // Пока есть непоказанные кадры, главное действие шага — следующий кадр.
+    const stepLook = hasNextFrame ? 'quiet' : 'main';
+    const frameButtons = (look: 'main' | 'quiet') => (
+      <>
+        {frames && !allFrames && <IntentButton intent={{ type: 'showFrames', all: true }} look="quiet" {...shared}>{m.host_action_all_frames()}</IntentButton>}
+        {hasNextFrame && (
+          <IntentButton intent={{ type: 'showFrames', all: false }} hotkey={hasFrameKey(step) ? 'nextFrame' : undefined} look={look} {...shared}>
+            {m.host_action_next_frame()}
+          </IntentButton>
+        )}
+      </>
+    );
     if (step === 'reading') {
       const auto = view.settings.openButtons === 'auto';
       content = (
@@ -114,7 +129,8 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
               : auto ? m.host_panel_auto_title() : m.host_panel_reading_title()}
           />
           <span className="flex-1" />
-          <IntentButton intent={{ type: 'openButtons' }} hotkey="openButtons" {...shared}>
+          {frameButtons('main')}
+          <IntentButton intent={{ type: 'openButtons' }} hotkey={hasNextFrame ? undefined : 'openButtons'} look={stepLook} {...shared}>
             {phase.group ? m.host_action_start_answers() : auto ? m.host_action_open_now() : m.host_action_open_buttons()}
           </IntentButton>
         </>
@@ -128,6 +144,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
           <Status title={!judging ? m.host_final_wait_answers({ names }) : left.length > 0 ? m.host_final_no_verdicts({ names }) : m.host_final_judged()} />
           {phase.timer && <div className="min-w-24"><StepTimer timer={phase.timer} label={m.host_final_timer()} /></div>}
           <span className="flex-1" />
+          {frameButtons(judging ? 'quiet' : 'main')}
           {judging && (
             <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || left.length > 0}>{m.host_action_reveal_answers()}</IntentButton>
           )}
@@ -139,7 +156,8 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
           <Status title={m.host_phase_open()} />
           {phase.timer && <div className="min-w-24"><StepTimer timer={phase.timer} label={m.host_timer_buzz()} /></div>}
           <span className="flex-1" />
-          {reveal('main')}
+          {frameButtons('main')}
+          {reveal(stepLook)}
         </>
       );
     } else if (step === 'answering') {
@@ -161,6 +179,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
             </div>
           )}
           <span className="flex-1" />
+          {frameButtons('quiet')}
           {reveal('quiet')}
           <IntentButton intent={{ type: 'judge', correct: true }} hotkey="correct" {...shared}>{m.host_action_correct()}</IntentButton>
           <IntentButton intent={{ type: 'judge', correct: false }} hotkey="wrong" look="wrong" {...shared}>{m.host_action_wrong()}</IntentButton>
@@ -189,6 +208,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
             }
           />
           <span className="flex-1" />
+          {frameButtons('quiet')}
           {reveal('main')}
         </>
       );

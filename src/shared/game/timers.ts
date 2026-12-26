@@ -1,6 +1,7 @@
 import { BUZZ_WINDOW_MS, QUESTION_INTRO_MS } from './config.ts';
 import type { Game, State, Step } from './state.ts';
 import { finalTimer } from './final.ts';
+import { frameEnds } from './frames.ts';
 
 export interface Deadline {
   /** Когда серверу прислать действие `timeout` (мс, в шкале `at`). */
@@ -27,8 +28,36 @@ export function buzzCountdownEnd(state: State, step: Extract<Step, { kind: 'open
   return step.buzzTimedOut || step.buzzes.length > 0 ? null : step.openedAt + state.settings.buzzSec * 1000;
 }
 
+/** Отсчёт шага вопроса; `null` — его нет. */
+export function questionTimer(state: State, step: Step): { startedAt: number; durationMs: number } | null {
+  const { settings } = state;
+  if (step.kind === 'open') {
+    const end = buzzCountdownEnd(state, step);
+    return end === null ? null : { startedAt: step.openedAt, durationMs: end - step.openedAt };
+  }
+  if (step.kind === 'answering') return { startedAt: step.startedAt, durationMs: settings.answerSec * 1000 };
+  if (step.kind === 'groupAnswer') return { startedAt: step.startedAt, durationMs: settings.finalAnswerSec * 1000 };
+  if (step.kind === 'stake') return { startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 };
+  return null;
+}
+
 /**
- * Ближайший дедлайн, после которого нужен `timeout`: конец окна одновременных нажатий,
+ * Когда сменить кадр: кадры делят отсчёт шага поровну. `null` — отсчёта нет или кадр последний.
+ * Пока отвечает нажавший, кадры стоят; у вопроса с одним отвечающим другого отсчёта не будет.
+ */
+export function nextFrameAt(state: State): number | null {
+  const { phase, game } = state;
+  if (phase.kind !== 'question' || !game || phase.frame === 'all') return null;
+  if (phase.step.kind === 'stake' || (phase.step.kind === 'answering' && !phase.solo)) return null;
+  const timer = questionTimer(state, phase.step);
+  const question = game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.questionIndex];
+  const count = frameEnds(question?.content ?? []).length;
+  const next = phase.frame + 1;
+  return timer && next < count ? timer.startedAt + (timer.durationMs * next) / count : null;
+}
+
+/**
+ * Ближайший дедлайн, после которого нужен `timeout`: смена кадра, конец окна одновременных нажатий,
  * конец отсчёта до первого нажатия, ход ставки/финала или конец времени раунда на табло.
  * Таймера ответа (`answerSec`) нет: он только для отображения.
  */
@@ -36,6 +65,9 @@ export function nextDeadline(state: State): Deadline | null {
   const { phase, settings } = state;
   // на паузе (ведущий отключился) время стоит: сроков нет
   if (state.pausedAt !== null) return null;
+  // кадры сменяются до конца отсчёта, поэтому их срок всегда ближе остальных
+  const frameAt = nextFrameAt(state);
+  if (frameAt !== null) return { at: frameAt };
   if (phase.kind === 'final') {
     const timer = finalTimer(phase, settings);
     return timer && { at: timer.startedAt + timer.durationMs };

@@ -30,7 +30,7 @@ export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
         {!final && <span className="text-xs text-haze">{m.host_card_counter(counter(phase.board))}</span>}
       </header>
       <section aria-label={m.host_question_section()} className="flex-1">
-        <ContentList items={phase.content} />
+        <ContentList items={phase.content} frames={final ? null : phase.frames} />
         {phase.options.length > 0 && (
           <ul aria-label={m.game_options()} className="mt-5 grid grid-cols-2 gap-2">
             {phase.options.map(({ label, item, correct }) => (

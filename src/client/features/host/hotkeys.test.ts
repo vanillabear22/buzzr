@@ -39,6 +39,21 @@ describe('intentForKey', () => {
     }
   });
 
+  it('пробел листает кадры, пока есть следующий; после вопроса показывает ответ', () => {
+    const next = (step: HotkeyContext['step']): HotkeyContext => ({ ...question(step), frame: 'next' });
+    for (const step of ['reading', 'open', 'answering', 'groupAnswer'] as const) {
+      expect(intentForKey(press('Space'), next(step), 'free')).toEqual({ type: 'showFrames', all: false });
+    }
+    expect(intentForKey(press('Space'), next('awaitReveal'), 'free')).toEqual({ type: 'reveal' });
+    expect(intentForKey(press('Enter'), next('reading'), 'free')).toEqual({ type: 'openButtons' });
+  });
+
+  it('последний кадр только что появился — пробел не выдаёт ответ, но кнопки открывает', () => {
+    const fresh = (step: HotkeyContext['step']): HotkeyContext => ({ ...question(step), frame: 'fresh' });
+    expect(intentForKey(press('Space'), fresh('open'), 'free')).toBeNull();
+    expect(intentForKey(press('Space'), fresh('reading'), 'free')).toEqual({ type: 'openButtons' });
+  });
+
   it('пробел на awaitReveal показывает ответ, а не идёт дальше; Y и N молчат', () => {
     expect(intentForKey(press('Space'), question('awaitReveal'), 'free')).toEqual({ type: 'reveal' });
     expect(intentForKey(press('Space'), question('awaitReveal'), 'control')).toBeNull();

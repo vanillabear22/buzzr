@@ -23,6 +23,8 @@ type ContentProps = {
   players?: readonly PlayerPublic[] | undefined;
   /** Варианты видны сразу, а не по одному после вопроса. */
   optionsNow?: boolean;
+  /** Кадры ведёт сервер: какие элементы видны сейчас. Без них порядок ведёт сам экран. */
+  frames?: { start: number; end: number } | null;
   /** Правильный ответ над контентом: тексты контента становятся мелким пояснением. */
   children?: React.ReactNode;
 };
@@ -32,11 +34,11 @@ export function Content(props: ContentProps) {
   return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, media, answers, options = [], results = [], players, optionsNow = false, children }: ContentProps) {
-  const [start, setStart] = useState(0);
+function ContentPlayback({ items, media, answers, options = [], results = [], players, optionsNow = false, frames = null, children }: ContentProps) {
+  const [ownStart, setStart] = useState(0);
   const [aspects, setAspects] = useState<Readonly<Record<number, number>>>({});
-  const { end, waitingIndex } = contentSequence(items, start);
-  const shown = optionsShown(items, start, optionsNow);
+  const { start, end, waitingIndex } = frames ? { ...frames, waitingIndex: -1 } : { start: ownStart, ...contentSequence(items, ownStart) };
+  const shown = optionsShown(end === items.length, optionsNow);
   const optionsBlock = options.length > 0 && shown !== 'hidden'
     ? <Options options={options} results={results} players={players} stagger={shown === 'stagger'} />
     : null;
@@ -143,6 +145,7 @@ export interface QuestionStageProps {
   answers: readonly string[] | null;
   options: readonly OptionView[];
   optionsNow: boolean;
+  frames: { start: number; end: number } | null;
   results: readonly Pick<AnswerResultView, 'playerId' | 'correct' | 'answer'>[];
   /** Групповой вопрос: показать у вариантов, кто их выбрал. */
   players?: readonly PlayerPublic[] | undefined;
@@ -231,7 +234,7 @@ export function QuestionStage(props: QuestionStageProps) {
             <p className="font-title leading-none font-bold text-haze tabular-nums">{props.price}</p>
           </FitBox>
         ) : (
-          <Content key={props.layoutId} items={items} media={media} options={options} results={results} optionsNow={optionsNow} />
+          <Content key={props.layoutId} items={items} media={media} options={options} results={results} optionsNow={optionsNow} frames={props.frames} />
         )}
         {props.children}
       </div>

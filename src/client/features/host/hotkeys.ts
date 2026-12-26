@@ -5,6 +5,7 @@ import type { HostIntent } from '../../../shared/protocol/index.ts';
 /** Подсказки для kbd: единый источник, чтобы кнопки и обработчик не расходились. */
 export const HOTKEY_LABELS = {
   openButtons: () => m.host_hotkey_space(),
+  nextFrame: () => m.host_hotkey_space(),
   reveal: () => m.host_hotkey_space(),
   next: () => m.host_hotkey_space(),
   playAgain: () => 'Enter',
@@ -16,6 +17,7 @@ export const HOTKEY_LABELS = {
 /** Значения `aria-keyshortcuts` для тех же клавиш. */
 export const HOTKEY_ARIA = {
   openButtons: 'Space',
+  nextFrame: 'Space',
   reveal: 'Space',
   next: 'Space',
   playAgain: 'Enter',
@@ -39,6 +41,8 @@ export interface HotkeyContext {
   /** Шаг вопроса, `null` вне вопроса. */
   step: StepKind | null;
   canUndo: boolean;
+  /** Вопрос из кадров: `next` — есть следующий, `fresh` — последний только что появился. */
+  frame?: 'next' | 'fresh' | undefined;
   /** Нет связи с сервером: действия не уходят, клавиши молчат. */
   online: boolean;
   /** Письменные ответы (финал, проверка группового вопроса); без них клавиши проверки молчат. */
@@ -119,6 +123,11 @@ export function classifyTarget(target: TargetLike | null): HotkeyTarget {
   return 'free';
 }
 
+/** Шаги, где пробел листает кадры. После вопроса (`awaitReveal`) он показывает ответ. */
+export function hasFrameKey(step: StepKind | null): boolean {
+  return step === 'reading' || step === 'open' || step === 'answering' || step === 'groupAnswer';
+}
+
 /** Клавиша и состояние игры → намерение ведущего или `null`. Чистая функция. */
 export function intentForKey(press: KeyPress, context: HotkeyContext, target: HotkeyTarget): HostIntent | null {
   if (press.repeat || press.altKey || target === 'blocked' || !context.online) return null;
@@ -144,11 +153,15 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
 
   // Пробел — главное действие шага: в чтении открыть кнопки, дальше — показать ответ
   if (press.code === 'Space') {
+    if (phase === 'question' && context.frame === 'next' && hasFrameKey(step)) return { type: 'showFrames', all: false };
     if (phase === 'roundIntro') return { type: 'next' };
     if (phase === 'question' && step === 'reading') return { type: 'openButtons' };
     if (phase === 'question' && step === 'reveal') return { type: 'next' };
     if (final && (final.step === 'judge' || final.step === 'reveal') && final.canNext) return { type: 'next' };
-    if (phase === 'question' && (step === 'open' || step === 'answering' || step === 'awaitReveal')) return { type: 'reveal' };
+    if (phase === 'question' && (step === 'open' || step === 'answering' || step === 'awaitReveal')) {
+      // ведущий жал «следующий кадр», а последний в этот миг появился сам: ответ не выдаём
+      return context.frame === 'fresh' ? null : { type: 'reveal' };
+    }
     return null;
   }
   if (press.code === 'Enter' || press.code === 'NumpadEnter') {

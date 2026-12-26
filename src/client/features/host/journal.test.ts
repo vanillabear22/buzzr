@@ -12,7 +12,7 @@ const players: PlayerPublic[] = [
 
 function phase(extra: Partial<QuestionPhase>): QuestionPhase {
   return {
-    kind: 'question', round: { index: 0, name: 'Разминка' }, board: { themes: [] }, chooserId: 'a',
+    kind: 'question', frames: null, round: { index: 0, name: 'Разминка' }, board: { themes: [] }, chooserId: 'a',
     themeIndex: 0, questionIndex: 0, themeName: 'Города', price: 400,
     step: { kind: 'reading', reason: null }, excluded: [], timer: null, buzzes: [], answeringId: null,
     solo: null, results: [], questionType: 'simple', secret: null, auction: null, group: null, entries: [],

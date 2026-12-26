@@ -68,17 +68,14 @@ describe('contentSequence', () => {
 });
 
 describe('optionsShown', () => {
-  const items = [media('video', true), text('Вопрос')];
-
   it('ждёт последний элемент контента, затем показывает варианты по одному', () => {
-    expect(optionsShown(items, 0, false)).toBe('hidden');
-    expect(optionsShown(items, 1, false)).toBe('stagger');
-    expect(optionsShown([text('Вопрос')], 0, false)).toBe('stagger');
+    expect(optionsShown(false, false)).toBe('hidden');
+    expect(optionsShown(true, false)).toBe('stagger');
   });
 
   it('кнопки открыты раньше — варианты видны сразу', () => {
-    expect(optionsShown(items, 0, true)).toBe('now');
-    expect(optionsShown(items, 1, true)).toBe('now');
+    expect(optionsShown(false, true)).toBe('now');
+    expect(optionsShown(true, true)).toBe('now');
   });
 });
 

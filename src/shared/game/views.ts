@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { finalTimer } from './final.ts';
-import { answerText, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
+import { shownFrames } from './frames.ts';
+import { answerText, contentHidden, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase, Group } from './state.ts';
-import { buzzCountdownEnd, roundEnd } from './timers.ts';
+import { questionTimer, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
 import { AnswerResult, AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
 
@@ -180,6 +181,9 @@ const QuestionBase = {
   group: GroupView.nullable(),
 };
 
+/** Элементы `content` с `start` до `end` сейчас на экране; `null` — кадров нет, порядок ведёт сам экран. */
+const Frames = z.object({ start: z.int().nonnegative(), end: z.int().nonnegative() }).nullable();
+
 const LobbyPhase = z.object({ kind: z.literal('lobby') });
 const RoundIntroPhase = z.object({ kind: z.literal('roundIntro'), ...GameBase });
 const BoardPhase = z.object({ kind: z.literal('board'), ...GameBase });
@@ -201,6 +205,7 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     controls: PlayerControls,
     type: z.string(),
     content: z.array(ScreenContentItem),
+    frames: Frames,
     options: z.array(OptionView),
     answers: z.array(z.string()),
     wrongAnswers: z.array(z.string()),
@@ -235,6 +240,7 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
     /** Кто ответит, если текущий ошибётся; `null` — не режим очереди или больше никто не нажал. */
     nextId: ParticipantId.nullable(),
     content: z.array(ScreenContentItem),
+    frames: Frames,
     /** Варианты ответа — вместе с контентом; пусто — их нет или они ещё скрыты. */
     options: z.array(OptionView),
     /** Только на шаге reveal, иначе `null`. */
@@ -444,19 +450,6 @@ function timerView(timer: { startedAt: number; durationMs: number } | null, stat
   return timer && { ...timer, pausedAt: state.pausedAt };
 }
 
-function questionTimer(phase: QuestionPhase, state: State): TimerView | null {
-  const { step } = phase;
-  const { settings } = state;
-  if (step.kind === 'open') {
-    const end = buzzCountdownEnd(state, step);
-    return end === null ? null : timerView({ startedAt: step.openedAt, durationMs: end - step.openedAt }, state);
-  }
-  if (step.kind === 'answering') return timerView({ startedAt: step.startedAt, durationMs: settings.answerSec * 1000 }, state);
-  if (step.kind === 'groupAnswer') return timerView({ startedAt: step.startedAt, durationMs: settings.finalAnswerSec * 1000 }, state);
-  if (step.kind === 'stake') return timerView({ startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 }, state);
-  return null;
-}
-
 function questionBuzzes(phase: QuestionPhase): BuzzView[] {
   const { step } = phase;
   if (step.kind !== 'open' && step.kind !== 'answering') return [];
@@ -508,12 +501,6 @@ function answerTexts(question: Question | undefined): string[] {
   return (question?.answers ?? []).map((answer) => answerText(question, answer));
 }
 
-/** Контент вопроса не показывают: пока видны только тема и цена, идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
-function contentHidden(phase: QuestionPhase, question: Question): boolean {
-  if (phase.step.kind === 'reading' && phase.step.intro) return true;
-  return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
-}
-
 /** До передачи «кот без вопроса» выглядит обычным котом: иначе все знают, что очки бесплатные. */
 function publicType(phase: QuestionPhase, question: Question): Question['type'] {
   const giving = phase.step.kind === 'secretGive' || phase.step.kind === 'secretPrice';
@@ -561,7 +548,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     price: phase.solo?.win ?? question.price,
     step: questionStepView(phase.step),
     excluded: [...phase.excluded],
-    timer: questionTimer(phase, state),
+    timer: timerView(questionTimer(state, phase.step), state),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     solo: phase.solo && { ...phase.solo },
@@ -618,6 +605,7 @@ function hostPhase(state: State): HostPhaseView {
         controls: controlsFor(state, phase, question),
         type: question.type,
         content: withUrls(state, question.content),
+        frames: shownFrames(phase, question),
         options: optionViews(state, question, true),
         answers: answerTexts(question),
         wrongAnswers: [...question.wrongAnswers],
@@ -697,6 +685,7 @@ function screenPhase(state: State): ScreenPhaseView {
     ...(buzzTimedOut && { buzzTimedOut: true }),
     nextId: step.kind === 'answering' ? nextInQueue(state.settings, step.buzzes, [...phase.excluded, step.playerId]) : null,
     content: contentHidden(phase, question) ? [] : withUrls(state, question.content),
+    frames: shownFrames(phase, question),
     options: contentHidden(phase, question) ? [] : optionViews(state, question, reveal),
     answers: reveal ? answerTexts(question) : null,
     answerContent: reveal ? withUrls(state, question.answerContent) : null,
@@ -803,7 +792,7 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
         price: base.price,
         step: questionStepView(phase.step),
         excluded: [...phase.excluded],
-        timer: questionTimer(phase, state),
+        timer: timerView(questionTimer(state, phase.step), state),
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },

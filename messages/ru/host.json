@@ -208,6 +208,8 @@
   "host_phase_group_answer": "Отвечают все",
   "host_phase_group_judge": "Проверка ответов",
   "host_action_open_now": "Открыть кнопки сейчас",
+  "host_action_next_frame": "Следующий кадр",
+  "host_action_all_frames": "Все кадры",
   "host_panel_answering": "Отвечает",
   "host_panel_await_correct": "Верно: {name}",
   "host_panel_await_wrong": "Неверно: {name}",

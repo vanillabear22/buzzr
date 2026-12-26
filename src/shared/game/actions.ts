@@ -37,6 +37,8 @@ export const Action = z.discriminatedUnion('type', [
   /** Без `playerId` — ведущий выбирает за игрока с ходом. */
   z.object({ type: z.literal('pick'), at, themeIndex: index, questionIndex: index }),
   z.object({ type: z.literal('openButtons'), at }),
+  /** Вопрос из нескольких изображений: следующее или все сразу. */
+  z.object({ type: z.literal('showFrames'), at, all: z.boolean() }),
   z.object({ type: z.literal('buzz'), at, playerId: ParticipantId }),
   /** Шлёт сервер по таймеру (`nextDeadline`). */
   z.object({ type: z.literal('timeout'), at, random }),

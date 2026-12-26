@@ -118,6 +118,7 @@ describe('next / pick', () => {
       kind: 'question',
       themeIndex: 0,
       questionIndex: 1,
+      frame: 0,
       excluded: [],
       solo: null,
       group: null,

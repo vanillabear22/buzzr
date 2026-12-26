@@ -110,6 +110,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   answers={question.answers}
                   options={question.options}
                   optionsNow={question.step.kind !== 'reading'}
+                  frames={question.frames}
                   results={question.results}
                   players={question.group ? view.players : undefined}
                   media={media}

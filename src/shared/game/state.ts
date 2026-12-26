@@ -215,6 +215,8 @@ export const Phase = z.discriminatedUnion('kind', [
     group: Group.nullable().default(null),
     /** Итоги ответов в этом вопросе по порядку (публичные данные). */
     results: z.array(AnswerResult).default([]),
+    /** Номер кадра на экране (`frameEnds`); `all` — ведущий показал все сразу. */
+    frame: z.union([z.int().nonnegative(), z.literal('all')]).default(0),
     step: Step,
   }),
   FinalPhase,

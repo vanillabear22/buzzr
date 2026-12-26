@@ -1,5 +1,6 @@
 import type { Action } from './actions.ts';
 import { enterFinal, playFinal } from './final.ts';
+import { nextFrame, shownFrames } from './frames.ts';
 import { firstCorrect, playGroup, startGroup } from './group.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
 import { answerText, checkAnswer, nextInQueue } from './rules.ts';
@@ -13,7 +14,7 @@ import {
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 import type { RuleError } from './errors.ts';
-import { buzzCountdownEnd, readingEnd, roundEnd } from './timers.ts';
+import { buzzCountdownEnd, nextFrameAt, readingEnd, roundEnd } from './timers.ts';
 import type { AnswerResult, Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
@@ -129,7 +130,17 @@ function apply(state: State, action: Action): ReduceResult {
     }
     case 'buzz':
       return buzz(state, action);
-    case 'timeout':
+    case 'showFrames': {
+      const q = questionOf(state);
+      if (!q.ok) return q.result;
+      const question = currentQuestion(q.game, q.phase);
+      if (!question || !shownFrames(q.phase, question)) return fail('wrong_phase');
+      return ok({ ...state, phase: { ...q.phase, frame: action.all ? 'all' : nextFrame(q.phase.frame, question) } });
+    }
+    case 'timeout': {
+      const frameAt = nextFrameAt(state);
+      // срок кадра всегда раньше конца отсчёта: остальное обработает следующий `timeout`
+      if (frameAt !== null) return action.at < frameAt ? ok(state) : apply(state, { type: 'showFrames', at: action.at, all: false });
       if (state.phase.kind === 'question' && state.phase.step.kind === 'stake' && state.game)
         return playSpecial(state, state.phase, state.game, action);
       if (state.phase.kind === 'question' && state.phase.step.kind === 'groupAnswer') return group(state, action);
@@ -139,6 +150,7 @@ function apply(state: State, action: Action): ReduceResult {
         return ok(advanceRound(state, pushHistory(state, state.game), action.at, action.random));
       }
       return timeout(state, action);
+    }
     case 'judge':
       return judge(state, action);
     case 'chooseOption':
@@ -370,6 +382,7 @@ function pick(state: State, action: PickAction): ReduceResult {
       solo,
       group: startGroup(state, question),
       results: [],
+      frame: 0,
       step: solo
         ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
         : initialStep(state, question, game.chooserId ?? '', action.at),
