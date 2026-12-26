@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
+import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RandomSpecials, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackInfo } from './http.ts';
@@ -49,8 +49,8 @@ const BidInput = z.discriminatedUnion('kind', [
 
 /** Намерения ведущего. Reducer-действия собирает сервер (время, случайность, пакет). */
 export const HostIntent = z.discriminatedUnion('type', [
-  /** Начать игру с выбранным пакетом. */
-  z.object({ type: z.literal('start') }),
+  /** Начать игру с выбранным пакетом; без `randomSpecials` типы вопросов — из пакета. */
+  z.object({ type: z.literal('start'), randomSpecials: RandomSpecials.optional() }),
   z.object({ type: z.literal('pick'), themeIndex: Index, questionIndex: Index }),
   z.object({ type: z.literal('openButtons') }),
   /** Вопрос из нескольких изображений: следующее или все сразу. */

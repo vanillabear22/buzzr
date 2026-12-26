@@ -58,7 +58,7 @@ function RowLabel({ id, label, hint }: { id?: string; label: string; hint?: Reac
   );
 }
 
-function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
+export function Switch({ label, checked, disabled = false, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
   const id = useId();
   return (
     <div className="flex items-center gap-4 py-2">
@@ -81,12 +81,12 @@ function Switch({ label, checked, disabled, onChange }: { label: string; checked
   );
 }
 
-function Segmented<T extends string>({ label, value, options, disabled, onChange, after }: {
+export function Segmented<T extends string>({ label, value, options, disabled = false, onChange, after }: {
   label: string;
   value: T;
   /** `hint` — что означает вариант. */
   options: readonly { value: T; label: string; hint: string }[];
-  disabled: boolean;
+  disabled?: boolean;
   onChange: (next: T) => void;
   after?: React.ReactNode;
 }) {
@@ -117,6 +117,36 @@ function Segmented<T extends string>({ label, value, options, disabled, onChange
         {after}
       </div>
     </div>
+  );
+}
+
+export function Slider({ min, max, step = 1, value, disabled = false, labelledBy, onChange, onCommit }: {
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+  disabled?: boolean;
+  labelledBy: string;
+  onChange: (next: number) => void;
+  /** Ползунок отпустили. */
+  onCommit?: () => void;
+}) {
+  const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  return (
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      disabled={disabled}
+      aria-labelledby={labelledBy}
+      style={{ background: `linear-gradient(to right, var(--color-primary) ${percent}%, var(--color-muted) ${percent}%)` }}
+      className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:opacity-50 [&::-moz-range-thumb]:size-[18px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-paper [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-paper"
+      onChange={(event) => onChange(event.target.valueAsNumber)}
+      onPointerUp={onCommit}
+      onKeyUp={onCommit}
+    />
   );
 }
 
@@ -208,24 +238,18 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           const { min, max } = fieldBounds(key);
           const parsed = parseField(key, drafts[key]);
           const value = parsed.ok ? parsed.value : settings[key];
-          const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
           return (
             <div key={key} className="flex items-center gap-4 py-2">
               <RowLabel id={`settings-${key}`} label={label()} hint={hint?.()} />
               <span className="flex w-[200px] shrink-0 items-center gap-3">
-                <input
-                  type="range"
+                <Slider
                   min={min}
                   max={max}
-                  step={1}
                   value={value}
                   disabled={disabled}
-                  aria-labelledby={`settings-${key}`}
-                  style={{ background: `linear-gradient(to right, var(--color-primary) ${percent}%, var(--color-muted) ${percent}%)` }}
-                  className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:opacity-50 [&::-moz-range-thumb]:size-[18px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-paper [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-paper"
-                  onChange={(event) => setDraft(key, event.target.value)}
-                  onPointerUp={() => commit(key)}
-                  onKeyUp={() => commit(key)}
+                  labelledBy={`settings-${key}`}
+                  onChange={(next) => setDraft(key, String(next))}
+                  onCommit={() => commit(key)}
                 />
                 <span aria-hidden="true" className="w-10 text-right font-mono text-[13px]">{value}</span>
               </span>

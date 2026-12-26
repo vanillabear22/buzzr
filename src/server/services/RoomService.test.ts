@@ -405,6 +405,28 @@ describe('RoomService', () => {
       expect(ok.rooms.hostView(ok.code).phase.kind).toBe('roundIntro');
     });
 
+    it('случайные особые вопросы меняют только пакет партии, следующий старт без них — типы из пакета', async () => {
+      const env = setup();
+      const saved: SavedRoom[] = [];
+      const rooms = env.build({ store: { save: (room) => void saved.push(room), remove: vi.fn() } });
+      const library = samplePack();
+      env.packs.get = (id) => Promise.resolve({ summary: summary(id), pack: library, media: {} });
+      const roundTypes = () => saved.at(-1)?.state.game?.pack.rounds[0]?.themes.flatMap((t) => t.questions.map((q) => q.type));
+      const { code, hostToken } = rooms.createRoom();
+      rooms.joinPlayer(code, 'Аня');
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      await rooms.hostAction(code, { type: 'start', randomSpecials: { percent: 100, types: ['stake', 'forAll'] } });
+      expect(roundTypes()).toHaveLength(3);
+      expect(roundTypes()).not.toContain('simple');
+      expect(library).toEqual(samplePack());
+
+      await rooms.hostAction(code, { type: 'finishGame' });
+      await rooms.hostAction(code, { type: 'playAgain' });
+      await rooms.replacePack(hostToken, Uint8Array.of(1));
+      await rooms.hostAction(code, { type: 'start' });
+      expect(roundTypes()).toEqual(['simple', 'simple', 'simple']);
+    });
+
     /** Пропуск раундов: финал без участников с плюсом и пустой раунд пропускаются, после последнего — итоги. */
     async function finishedGame(env = setup()) {
       const game = await inGame(env);

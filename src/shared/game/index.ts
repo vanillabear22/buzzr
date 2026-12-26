@@ -8,3 +8,4 @@ export { isAwaitedClip, readingTimeMs, screenReportsShown } from './show.ts';
 export { nextDeadline } from './timers.ts';
 export * from './views.ts';
 export * from './record.ts';
+export * from './random-specials.ts';

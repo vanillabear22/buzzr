@@ -2,6 +2,7 @@ import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  addRandomSpecials,
   createLobby,
   gameResult,
   nextDeadline,
@@ -402,8 +403,11 @@ export class RoomService implements HostPackUpload {
         if (room.importingPack || room.state.pack?.id !== ref.id) {
           throw new AppError('pack_changed');
         }
+        const pack = intent.randomSpecials
+          ? addRandomSpecials(found.pack, intent.randomSpecials, (max) => this.deps.random.int(max))
+          : found.pack;
         this.dispatch(room, {
-          type: 'startGame', at: this.deps.now(), pack: found.pack, media: found.media,
+          type: 'startGame', at: this.deps.now(), pack, media: found.media,
           random: this.deps.random.fraction(), gameId: this.deps.random.token(),
         });
         return;

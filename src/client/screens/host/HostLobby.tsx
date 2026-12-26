@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ClaimRequests } from '@/features/host/ClaimRequests';
 import { classifyTarget } from '@/features/host/hotkeys';
+import { RandomSpecials } from '@/features/host/RandomSpecials';
 import { SettingsForm } from '@/features/host/SettingsForm';
 import { useHostIntent } from '@/features/host/use-host-intent';
 import { PlayerList } from '@/features/lobby/PlayerList';
@@ -15,7 +16,7 @@ import { BottomBar } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
 import { Kbd } from '@/ui/kbd';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
-import type { GameSettings, HostView } from '../../../shared/game/index.ts';
+import type { GameSettings, HostView, RandomSpecials as RandomSpecialsChoice } from '../../../shared/game/index.ts';
 
 interface HostLobbyProps {
   view: HostView;
@@ -41,6 +42,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
   const start = useHostIntent();
   const [uploading, setUploading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [specials, setSpecials] = useState<RandomSpecialsChoice | null>(null);
 
   const online = connected && hostReady;
   const canStart = view.pack !== null && view.players.length > 0 && online && !start.busy && !uploading;
@@ -58,17 +60,18 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
 
   // Enter — «Начать игру», когда фокус не в поле, не на кнопке и не в диалоге
   const { run: startRun } = start;
+  const startGame = useCallback(() => void startRun({ type: 'start', randomSpecials: specials ?? undefined }), [startRun, specials]);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !canStart) return;
       if (classifyTarget(event.target instanceof HTMLElement ? event.target : null) !== 'free') return;
       event.preventDefault();
-      void startRun({ type: 'start' });
+      startGame();
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canStart, startRun]);
+  }, [canStart, startGame]);
 
   const onAddress = (address: string) => void run(() => call('host:setAddress', { address }));
 
@@ -77,6 +80,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
+          {view.pack && <RandomSpecials value={specials} onChange={setSpecials} />}
           <PackHistory ready={hostReady} />
         </div>
 
@@ -152,7 +156,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
           className="disabled:bg-muted disabled:text-haze"
           disabled={!canStart}
           aria-describedby={startHint ? 'start-hint' : undefined}
-          onClick={() => void start.run({ type: 'start' })}
+          onClick={startGame}
         >
           {m.host_lobby_start()}
           <Kbd>Enter</Kbd>

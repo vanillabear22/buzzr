@@ -126,6 +126,13 @@ describe('http', () => {
     expect(payload.safeParse({ type: 'nope' }).success).toBe(false);
   });
 
+  it('старт: случайные особые вопросы необязательны, неверный выбор отклоняется', () => {
+    const accepts = (randomSpecials: unknown) => HostIntent.safeParse({ type: 'start', randomSpecials }).success;
+    for (const percent of [null, 5, 100]) expect(accepts({ percent, types: ['stake', 'secret'] })).toBe(true);
+    for (const percent of [4, 101, 12.5]) expect(accepts({ percent, types: ['stake'] })).toBe(false);
+    for (const types of [[], ['simple'], ['secretNoQuestion']]) expect(accepts({ percent: null, types })).toBe(false);
+  });
+
   it('оценка 1–5 у ведущего и игрока, история партий без лога ответов', () => {
     for (const event of ['host:action', 'player:action'] as const) {
       const payload = clientEvents[event].payload;
