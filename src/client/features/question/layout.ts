@@ -23,13 +23,34 @@ export interface ContentLayout {
 const isVisual = (item: MediaItem): item is VisualItem => item.kind === 'image' || item.kind === 'video';
 const isAudio = (item: MediaItem): item is AudioItem => item.kind === 'audio';
 
-/** Раскладка контента по ролям на экране. Элементы `html` не поддерживаются и пропускаются. */
-export function layoutContent(items: readonly ScreenContentItem[], start = 0): ContentLayout {
+/**
+ * С какого элемента показывать текст и картинки. Звук экран не меняет: если в группе с `start` только он,
+ * остаётся предыдущая группа.
+ */
+function screenStart(items: readonly ScreenContentItem[], start: number, end = items.length): number {
+  if (start === 0 || items.slice(start, end).some((item) => item.kind !== 'audio' && item.kind !== 'html')) return start;
+  const previous = items.findLastIndex((item, index) => index < start - 1 && item.kind !== 'html' && item.waitForFinish) + 1;
+  return screenStart(items, previous, start);
+}
+
+const textKey = (text: string) => text.trim().toLowerCase();
+
+/**
+ * Раскладка контента по ролям на экране. Элементы `html` не поддерживаются и пропускаются.
+ * Текст, который уже есть в `answers`, не повторяется: авторы пакетов часто дублируют ответ в контенте ответа.
+ */
+export function layoutContent(items: readonly ScreenContentItem[], start = 0, answers: readonly string[] = []): ContentLayout {
+  const shown = new Set(answers.map(textKey));
+  const screenFrom = screenStart(items, start);
   const layout: ContentLayout = { texts: [], replics: [], visuals: [], audios: [], backgroundAudios: [] };
   for (const [index, item] of items.entries()) {
-    // Неблокирующее аудио продолжает играть при смене группы.
-    if (index < start && (item.kind !== 'audio' || item.waitForFinish)) continue;
+    if (index < start) {
+      // Неблокирующее аудио продолжает играть при смене группы, досмотренное видео не возвращаем.
+      const stays = item.kind === 'audio' ? !item.waitForFinish : item.kind !== 'video' && index >= screenFrom;
+      if (!stays) continue;
+    }
     if (item.kind === 'text') {
+      if (shown.has(textKey(item.text))) continue;
       if (item.placement === 'replic') layout.replics.push(item.text);
       else layout.texts.push(item.text);
     } else if (isVisual(item)) {

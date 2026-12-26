@@ -37,7 +37,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative flex h-dvh flex-col gap-4 overflow-hidden p-6 [@media(max-height:600px)]:gap-2 [@media(max-height:600px)]:p-3">
+      {/* Всё в долях макета 1920×1080, как в лобби; `--spacing` масштабирует отступы и размеры Tailwind. */}
+      <main className="relative flex h-dvh flex-col gap-4 overflow-hidden p-6 [--spacing:calc(var(--u)*4)] [--u:min(calc(100vw/1920),calc(100dvh/1080))]">
         <div aria-hidden="true" className="bg-glow absolute -top-[22vh] left-[7vw] h-[105vh] w-[86vw]" />
         <LayoutGroup id={view.code}>
           <div className="relative flex min-h-0 flex-1 flex-col gap-4">
@@ -60,7 +61,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
               )}
             </AnimatePresence>
             {phase.kind === 'roundIntro' && (
-              <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
+              <div className="flex min-h-0 flex-1 p-4">
                 <RoundIntro name={phase.round.name} index={phase.round.index} themes={phase.board.themes.map((theme) => theme.name)} />
               </div>
             )}
@@ -79,8 +80,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                 <FinalScreen
                   phase={phase}
                   players={view.players}
-                  question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} fit />}
-                  answerContent={phase.answerContent ? <Content items={items} media={media} fit compact /> : undefined}
+                  question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} />}
+                  answerContent={phase.answerContent ? <Content items={items} media={media} answers={phase.answers} /> : undefined}
                 />
               </>
             )}
@@ -111,7 +112,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   cover={special}
                 >
                   {question.solo && question.step.kind === 'answering' && (
-                    <p role="status" className="shrink-0 pt-4 text-center text-xl font-semibold lg:text-3xl">
+                    <p role="status" className="shrink-0 pt-4 text-center font-semibold text-[length:calc(var(--u)*30)]">
                       {m.screen_answering({ name: answering?.name ?? '', win: question.solo.win })}
                     </p>
                   )}

@@ -15,6 +15,7 @@ import { ProcessStatus } from '@/ui/process-status';
 import { Section } from '@/ui/section';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { StarRating } from '@/ui/star-rating';
+import { FitBox } from '@/ui/fit-box';
 import { StageText } from '@/ui/stage-text';
 
 const tokens = [['ink', 'bg-ink'], ['bar', 'bg-bar'], ['stage', 'bg-stage'], ['muted', 'bg-muted'], ['haze', 'bg-haze'], ['paper', 'bg-paper'], ['primary', 'bg-primary'], ['destructive', 'bg-destructive']] as const;
@@ -150,7 +151,9 @@ export function Component() {
 
         <Section title="Общий экран и телефон (шоу)">
           <div className="flex flex-wrap items-start gap-6">
-            <div className="grid min-h-40 flex-1 content-center rounded-xl bg-ink p-6 text-center text-[32px]"><StageText fit>Текст вопроса на экране от 32 px</StageText></div>
+            <div className="flex h-48 w-[420px] rounded-xl bg-ink p-6 text-center">
+              <FitBox maxHeight={0.5} maxWidth={0.2} className="flex-1"><StageText>FitBox: текст занимает всё место блока и всегда помещается</StageText></FitBox>
+            </div>
             <div className="w-[340px] rounded-2xl bg-ink p-5"><Button size="phone">Кнопка телефона</Button></div>
           </div>
         </Section>

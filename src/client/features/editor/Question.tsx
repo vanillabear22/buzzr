@@ -175,7 +175,7 @@ export function Question({ id, q, set, final, attach, errors }: {
       <div className="grid min-h-60 content-center gap-5 rounded-xl bg-ink p-6 text-center text-[32px] wrap-anywhere">
         {answer && q.answers.filter((a) => a.trim()).map((a, i) => <p key={i} className="font-semibold">{a}</p>)}
         {(answer ? q.answerContent : q.content).map((item, i) => item.kind === 'text'
-          ? <StageText key={i} fit replic={item.placement === 'replic'}>{item.text}</StageText>
+          ? <StageText key={i} replic={item.placement === 'replic'}>{item.text}</StageText>
           : <Asset key={item.src + i} id={id} item={item} />)}
       </div>
     </Panel>

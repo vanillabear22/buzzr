@@ -32,6 +32,29 @@ describe('layoutContent', () => {
     expect(layout.backgroundAudios[0]?.index).toBe(4);
   });
 
+  it('не повторяет текст ответа, но оставляет пояснение и индексы медиа', () => {
+    const layout = layoutContent([
+      { kind: 'text', text: ' жизнь Пи ', placement: 'screen' },
+      { kind: 'text', text: '«Жизнь Пи» (2012)', placement: 'screen' },
+      media('image'),
+    ], 0, ['Жизнь Пи', 'Life of Pi']);
+    expect(layout.texts).toEqual(['«Жизнь Пи» (2012)']);
+    expect(layout.visuals[0]?.index).toBe(2);
+  });
+
+  it('оставляет текст и картинку, пока следом играет только звук', () => {
+    const text = (value: string): ScreenContentItem => ({ kind: 'text', text: value, placement: 'screen', waitForFinish: true });
+    const audio = { ...media('audio', 'background'), waitForFinish: true };
+    const items = [text('Старый'), media('image'), text('Вопрос'), audio, audio];
+    for (const start of [3, 4]) {
+      const layout = layoutContent(items, start);
+      expect(layout.texts).toEqual(['Вопрос']);
+      expect(layout.visuals.map((v) => v.index)).toEqual([1]);
+    }
+    expect(layoutContent([...items, text('Новый')], 5).texts).toEqual(['Новый']);
+    expect(layoutContent([{ ...media('video'), waitForFinish: true }, audio], 1).visuals).toEqual([]);
+  });
+
   it('при смене группы сохраняет неблокирующее аудио и его исходный индекс', () => {
     const layout = layoutContent([
       media('audio', 'background'),

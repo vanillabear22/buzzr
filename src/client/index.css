@@ -83,6 +83,22 @@
   pointer-events: none;
 }
 
+/* Подпись в FitBox: N% кегля блока, но не мельче 24 px макета, пока сам кегль не меньше */
+@utility note-* {
+  font-size: max(calc(--value(integer) * 0.01em), min(1em, calc(var(--u, 1px) * 24)));
+}
+
+/* Столбики эквалайзера на общем экране: темп и сдвиг у каждого свои */
+.equalizer-bar {
+  animation: equalizer 1s ease-in-out infinite alternate;
+}
+
+@keyframes equalizer {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
 /* Фон главной: медленно плавающие огоньки; цвет и траектория у каждого свои через переменные */
 .home-light {
   position: absolute;

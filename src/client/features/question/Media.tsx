@@ -9,17 +9,16 @@ interface MediaProps {
   item: MediaItem;
   waiting: boolean;
   onComplete: () => void;
-  /** В режиме center медиа сжимается рядом с текстом и сохраняет свои пропорции. */
-  fit?: boolean | 'center';
+  /** Отношение сторон, когда оно станет известно. */
+  onAspect?: (index: number, aspect: number) => void;
 }
 
-function FitFrame({ fit, children }: { fit: MediaProps['fit']; children: React.ReactNode }) {
-  if (!fit) return children;
-  const frameClass = fit === 'center'
-    ? 'relative grid min-h-12 w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center'
-    : 'relative min-h-[20vh] w-full flex-1';
-  return <div className={frameClass}>{children}</div>;
+/** Кадр занимает всю свою ячейку, медиа вписывается в него с сохранением пропорций. */
+function FitFrame({ children }: { children: React.ReactNode }) {
+  return <div className="relative min-h-0 min-w-0">{children}</div>;
 }
+
+const mediaClass = 'absolute inset-0 size-full object-contain';
 
 /** Позиция клипа для полосы прогресса; длительность ограничена `durationSec` из пакета. */
 interface Clock {
@@ -33,32 +32,37 @@ function readClock(media: HTMLMediaElement, limit: number | undefined): Clock {
   return { position: Math.min(media.currentTime, duration), duration, paused: media.paused };
 }
 
-function mediaClass(fit: MediaProps['fit']): string {
-  if (fit === 'center') return 'max-h-full max-w-full object-contain';
-  return fit ? 'absolute inset-0 size-full object-contain' : 'max-h-[55vh] w-full object-contain';
-}
-
 function Failed({ children }: { children: string }) {
   return (
-    <p role="status" className="rounded-2xl bg-ink px-6 py-4 text-2xl text-haze">
+    <p role="status" className="self-center justify-self-center rounded-2xl bg-ink px-6 py-4 text-[length:calc(var(--u)*24)] text-haze">
       {children}
     </p>
   );
 }
 
-function MediaButton({ children, onClick }: { children: string; onClick: () => void }) {
+const EQUALIZER_BARS = [35, 60, 45, 80, 55, 100, 70, 90, 50, 75, 40, 65, 30];
+
+/** Звук без картинки: столбики двигаются, пока клип играет, и замирают на паузе. */
+function Equalizer({ playing, label }: { playing: boolean; label: string }) {
   return (
-    <button
-      type="button"
-      className="rounded-xl border border-haze bg-ink px-4 py-2 text-xl text-paper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
-      onClick={onClick}
-    >
-      {children}
-    </button>
+    <div role="img" aria-label={label} className="flex aspect-[5/2] h-[45%] min-h-[25%] items-center gap-[2.5%]">
+      {EQUALIZER_BARS.map((height, i) => (
+        <span
+          key={i}
+          className="equalizer-bar flex-1 rounded-full bg-primary"
+          style={{
+            height: `${height}%`,
+            animationDuration: `${600 + ((i * 170) % 500)}ms`,
+            animationDelay: `-${i * 230}ms`,
+            animationPlayState: playing ? 'running' : 'paused',
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
-export function ImageBlock({ item, waiting, onComplete, fit = false }: MediaProps) {
+export function ImageBlock({ item, waiting, onComplete, onAspect }: MediaProps & { item: MediaItem & { index: number } }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const durationSec = item.durationSec || 5;
@@ -71,21 +75,21 @@ export function ImageBlock({ item, waiting, onComplete, fit = false }: MediaProp
 
   if (failed) return <Failed>{m.game_media_image_failed()}</Failed>;
   return (
-    <>
-      <FitFrame fit={fit}>
-        <img
-          src={item.url}
-          alt=""
-          onLoad={() => setLoaded(true)}
-          onError={() => {
-            setFailed(true);
-            if (waiting) onComplete();
-          }}
-          className={mediaClass(fit)}
-        />
-      </FitFrame>
-      {waiting && !loaded && <MediaButton onClick={onComplete}>{m.game_media_skip_image()}</MediaButton>}
-    </>
+    <FitFrame>
+      <img
+        src={item.url}
+        alt=""
+        onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+          setLoaded(true);
+          if (naturalHeight > 0) onAspect?.(item.index, naturalWidth / naturalHeight);
+        }}
+        onError={() => {
+          setFailed(true);
+          if (waiting) onComplete();
+        }}
+        className={mediaClass}
+      />
+    </FitFrame>
   );
 }
 
@@ -94,21 +98,26 @@ export function PlaybackBlock({
   media,
   waiting,
   onComplete,
+  onAspect,
   showAudioLabel = true,
-  fit = false,
-}: MediaProps & { item: MediaItem & { index: number }; media: ScreenPlayback; showAudioLabel?: boolean }) {
+  equalizer = false,
+}: MediaProps & {
+  item: MediaItem & { index: number };
+  media: ScreenPlayback;
+  showAudioLabel?: boolean;
+  /** Эквалайзер вместо пилюли аудио. */
+  equalizer?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
-  const [skipped, setSkipped] = useState(false);
   const isVideo = item.kind === 'video';
   const showLabel = !isVideo && item.placement === 'screen' && showAudioLabel;
   const [clock, setClock] = useState<Clock>({ position: 0, duration: 0, paused: true });
-  const { mediaRef, needsPlay, play, pause } = useMediaPlayback(media, item.index, item.durationSec, !failed && !skipped);
+  const { mediaRef, needsPlay, play } = useMediaPlayback(media, item.index, item.durationSec, !failed);
 
   if (failed) {
     if (isVideo) return <Failed>{m.game_media_video_failed()}</Failed>;
-    return showLabel ? <Failed>{m.game_media_audio_failed()}</Failed> : null;
+    return showLabel || equalizer ? <Failed>{m.game_media_audio_failed()}</Failed> : null;
   }
-  if (skipped) return null;
 
   const sync = ({ currentTarget }: React.SyntheticEvent<HTMLMediaElement>) => setClock(readClock(currentTarget, item.durationSec));
   const progress = clock.duration > 0 ? (clock.position / clock.duration) * 100 : 0;
@@ -125,49 +134,52 @@ export function PlaybackBlock({
     onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => {
       sync(event);
       const { currentTarget } = event;
-      if (item.durationSec && currentTarget.currentTime >= item.durationSec) {
+      // Перемотка в конец на паузе не даёт `ended`, поэтому конец клипа проверяем и здесь.
+      if (currentTarget.currentTime >= (item.durationSec || currentTarget.duration)) {
         currentTarget.pause();
         complete();
       }
     },
-    onLoadedMetadata: sync,
+    onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => {
+      sync(event);
+      const { currentTarget } = event;
+      if (currentTarget instanceof HTMLVideoElement && currentTarget.videoHeight > 0) {
+        onAspect?.(item.index, currentTarget.videoWidth / currentTarget.videoHeight);
+      }
+    },
     onPlay: sync,
     onPause: sync,
     onSeeked: sync,
   };
 
-  function skip() {
-    pause();
-    setSkipped(true);
-    complete();
-  }
+  const audioLabel = m.game_media_audio_playing({ position: formatSeconds(clock.position), duration: formatSeconds(clock.duration) });
 
   // Звук заблокирован браузером: кнопка в углу карточки (макет TV-SoundBlocked) вместо пилюли аудио.
   const corner = needsPlay ? (
     <button
       type="button"
       onClick={play}
-      className="absolute top-7 right-7 z-20 inline-flex h-12 items-center gap-2.5 rounded-full bg-primary px-5 text-[17px] font-semibold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
+      className="absolute top-7 right-7 z-20 inline-flex h-12 items-center gap-2.5 rounded-full bg-primary px-5 text-[length:calc(var(--u)*17)] font-semibold text-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-paper"
     >
       <VolumeX className="size-5" aria-hidden="true" />
       {isVideo ? m.game_media_play_video() : m.game_media_play_audio()}
     </button>
-  ) : showLabel && (
+  ) : showLabel && !equalizer && (
     // shortcut: несколько видимых аудио сразу лягут друг на друга; в пакетах такого не встречали
     <div
       role="img"
-      aria-label={m.game_media_audio_playing({ position: formatSeconds(clock.position), duration: formatSeconds(clock.duration) })}
-      className="absolute top-7 right-7 z-20 flex items-center gap-3.5 rounded-full bg-muted px-[18px] py-2"
+      aria-label={audioLabel}
+      className="absolute top-7 right-7 z-20 flex items-center gap-3.5 rounded-full bg-muted px-[calc(var(--u)*18)] py-2"
     >
       <span className="flex h-8 items-center gap-1">
-        {[14, 26, 18, 32, 12, 22].map((height, i) => (
-          <span key={i} className="w-1.5 rounded-[3px] bg-primary" style={{ height }} />
+        {[44, 81, 56, 100, 38, 69].map((height, i) => (
+          <span key={i} className="w-1.5 rounded-[calc(var(--u)*3)] bg-primary" style={{ height: `${height}%` }} />
         ))}
       </span>
-      <span className="h-1 w-[140px] overflow-hidden rounded-full bg-paper/16">
+      <span className="h-1 w-35 overflow-hidden rounded-full bg-paper/16">
         <span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
       </span>
-      <span className="font-mono text-[15px] text-haze tabular-nums">
+      <span className="font-mono text-[length:calc(var(--u)*15)] text-haze tabular-nums">
         {formatSeconds(clock.position)} / {formatSeconds(clock.duration)}
       </span>
     </div>
@@ -176,28 +188,23 @@ export function PlaybackBlock({
   return (
     <>
       {isVideo ? (
-        <FitFrame fit={fit}>
-          <video ref={mediaRef} src={item.url} playsInline preload="auto" {...events} className={mediaClass(fit)} />
+        <FitFrame>
+          <video ref={mediaRef} src={item.url} playsInline preload="auto" {...events} className={mediaClass} />
           {/* Пауза после начала: ведущий или автопауза на время ответа (макет TV-Answering-Media). */}
           {clock.paused && clock.position > 0 && clock.position < clock.duration && (
-            <span className="absolute top-[30px] left-7 inline-flex items-center gap-2 rounded-full bg-ink/80 px-3.5 py-1.5 text-[15px] font-semibold text-paper">
+            <span className="absolute top-7.5 left-7 inline-flex items-center gap-2 rounded-full bg-ink/80 px-3.5 py-1.5 text-[length:calc(var(--u)*15)] font-semibold text-paper">
               <Pause className="size-3.5" aria-hidden="true" />
               {m.game_media_paused()}
             </span>
           )}
-          <div aria-hidden="true" className="absolute inset-x-7 bottom-[22px] h-1 rounded-full bg-paper/18">
-            <div className="h-full rounded-full bg-paper" style={{ width: `${progress}%` }} />
-          </div>
         </FitFrame>
       ) : (
-        <audio ref={mediaRef} src={item.url} preload="auto" {...events} />
+        <>
+          <audio ref={mediaRef} src={item.url} preload="auto" {...events} />
+          {equalizer && <Equalizer playing={!clock.paused} label={audioLabel} />}
+        </>
       )}
       {corner}
-      {waiting && (
-        <div className="flex flex-wrap justify-center gap-3">
-          <MediaButton onClick={skip}>{isVideo ? m.game_media_skip_video() : m.game_media_skip_audio()}</MediaButton>
-        </div>
-      )}
     </>
   );
 }

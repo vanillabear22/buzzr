@@ -24,47 +24,51 @@ interface TvTopBarProps {
   players: readonly PlayerPublic[];
 }
 
+/** Сколько опоздавших помещается в шапку рядом с темой; остальные — числом. */
+const QUEUE_LIMIT = 4;
+
 /** Верх общего экрана (TvTopBar): раунд · тема · цена, очередь нажатий, отвечающий, замок или таймер. */
 export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = null, answerer, queue = [], players }: TvTopBarProps) {
   const countdown = useCountdown(timer);
   return (
-    <header className="relative flex h-[30px] shrink-0 items-center gap-3 lg:h-12 lg:gap-5">
-      <span className="font-title text-sm font-medium text-haze lg:text-2xl">{kicker}</span>
+    <header className="relative flex shrink-0 items-center h-12 gap-5">
+      <span className="shrink-0 font-title font-medium whitespace-nowrap text-haze text-[length:calc(var(--u)*24)]">{kicker}</span>
       <span aria-hidden="true" className="text-haze">·</span>
-      <h1 className="min-w-0 truncate text-base text-haze lg:text-[28px]">{theme}</h1>
-      {price !== null && <span className="font-title text-base font-bold lg:text-[28px]">{price}</span>}
-      {badge && <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-semibold lg:px-5 lg:py-1.5 lg:text-2xl">{badge}</span>}
+      <h1 className="min-w-0 truncate text-haze text-[length:calc(var(--u)*28)]">{theme}</h1>
+      {price !== null && <span className="font-title font-bold text-[length:calc(var(--u)*28)]">{price}</span>}
+      {badge && <span className="shrink-0 rounded-full bg-muted font-semibold px-5 py-1.5 text-[length:calc(var(--u)*24)]">{badge}</span>}
       {queue.length > 0 && (
-        <ul aria-label={m.game_queue_aria()} className="ml-4 flex items-center gap-2 lg:gap-3">
-          {queue.map((buzz, index) => {
+        <ul aria-label={m.game_queue_aria()} className="ml-4 flex shrink-0 whitespace-nowrap items-center gap-3">
+          {queue.slice(0, QUEUE_LIMIT).map((buzz, index) => {
             const player = players.find((p) => p.id === buzz.playerId);
             return (
               <li key={buzz.playerId} className={index > 0 ? 'ml-1.5 flex items-center gap-2' : 'flex items-center gap-2'}>
-                {player && <PlayerAvatar name={player.name} color={player.color} className="lg:size-10 lg:text-base" />}
+                {player && <PlayerAvatar name={player.name} color={player.color} className="size-10 text-[length:calc(var(--u)*16)]" />}
                 <span className="sr-only">{player?.name ?? m.game_player_fallback()}</span>
-                <span className="font-mono text-sm text-haze lg:text-2xl">{formatLag(buzz.lagMs)}</span>
+                <span className="font-mono text-haze text-[length:calc(var(--u)*24)]">{formatLag(buzz.lagMs)}</span>
               </li>
             );
           })}
+          {queue.length > QUEUE_LIMIT && <li className="font-mono text-haze text-[length:calc(var(--u)*24)]">+{queue.length - QUEUE_LIMIT}</li>}
         </ul>
       )}
       <span className="flex-1" />
       {lock && (
-        <span className="inline-flex rounded-full bg-muted px-3 py-1.5 lg:px-5 lg:py-2.5">
-          <Lock role="img" aria-label={m.game_buttons_closed()} className="size-[18px] text-haze lg:size-7" />
+        <span className="inline-flex rounded-full bg-muted px-5 py-2.5">
+          <Lock role="img" aria-label={m.game_buttons_closed()} className="text-haze size-7" />
         </span>
       )}
       {answerer && (
-        <span className="flex max-w-[35%] shrink-0 items-center gap-2 lg:gap-3">
-          <PlayerAvatar name={answerer.name} color={answerer.color} className="lg:size-11 lg:text-[19px]" />
-          <span className="truncate text-base font-semibold lg:text-[30px]">{answerer.name}</span>
+        <span className="flex max-w-[35%] shrink-0 items-center gap-3">
+          <PlayerAvatar name={answerer.name} color={answerer.color} className="size-11 text-[length:calc(var(--u)*19)]" />
+          <span className="truncate font-semibold text-[length:calc(var(--u)*30)]">{answerer.name}</span>
         </span>
       )}
       {countdown && (
         <span
           role="timer"
           aria-label={m.game_timer_aria()}
-          className="font-mono text-lg font-semibold text-primary lg:text-[32px]"
+          className="font-mono font-semibold text-primary text-[length:calc(var(--u)*32)]"
           style={answerer ? { color: playerHex(answerer.color) } : undefined}
         >
           {formatClock(countdown.remainingMs)}

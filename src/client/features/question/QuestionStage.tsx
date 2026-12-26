@@ -1,3 +1,4 @@
+import { FitBox } from '@/ui/fit-box';
 import { StageText } from '@/ui/stage-text';
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
@@ -5,7 +6,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
-import { sizeByLength } from '@/lib/format';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
 import { contentSequence, readingTimeMs } from './sequence.ts';
@@ -14,10 +14,9 @@ import type { ScreenPlayback } from './use-media-playback.ts';
 type ContentProps = {
   items: readonly ScreenContentItem[];
   media: ScreenPlayback;
-  /** Колонка занимает свободную высоту: картинки и видео сжимаются, а не уходят под прокрутку. */
-  fit?: boolean;
-  /** Мелкий текст: комментарий под правильным ответом. */
-  compact?: boolean;
+  /** Правильные ответы, которые уже видны рядом: их текст в контенте не повторяется. */
+  answers?: readonly string[] | null;
+  /** Правильный ответ над контентом: тексты контента становятся мелким пояснением. */
   children?: React.ReactNode;
 };
 
@@ -26,15 +25,32 @@ export function Content(props: ContentProps) {
   return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, media, fit = false, compact = false, children }: ContentProps) {
+function ContentPlayback({ items, media, answers, children }: ContentProps) {
   const [start, setStart] = useState(0);
+  const [aspects, setAspects] = useState<Readonly<Record<number, number>>>({});
   const { end, waitingIndex } = contentSequence(items, start);
-  const layout = layoutContent(items.slice(0, end), start);
-  const grouped = Boolean(children) || layout.texts.length > 0 || layout.replics.length > 0 || layout.visuals.length > 1;
-  const mediaFit = fit && (grouped ? 'center' : true);
+  const layout = layoutContent(items.slice(0, end), start, answers ?? []);
+  // Звук без картинки: на экране эквалайзер последнего клипа.
+  const audios = [...layout.audios, ...layout.backgroundAudios];
+  const equalizerIndex = layout.visuals.length === 0 ? Math.max(...audios.map((item) => item.index)) : null;
+  const compact = Boolean(children);
+  const hasText = compact || layout.texts.length > 0 || layout.replics.length > 0;
+  // Узкие картинки рядом с текстом выходят крупнее, чем под ним. Пока размеры не известны — под ним.
+  const totalAspect = layout.visuals.reduce((sum, item) => sum + (aspects[item.index] ?? Infinity), 0);
+  // shortcut: при смене размера окна пересчитается со следующим обновлением экрана, слушать resize — если станет заметно.
+  const beside = hasText && layout.visuals.length > 0 && totalAspect < 0.8 * (window.innerWidth / window.innerHeight);
+  // До трёх — в ряд, ширина по пропорциям; больше — два ряда поровну.
+  const visualColumns = layout.visuals.length <= 3
+    ? layout.visuals.map((item) => `minmax(0, ${Math.round((aspects[item.index] ?? 1) * 100)}fr)`).join(' ')
+    : `repeat(${Math.ceil(layout.visuals.length / 2)}, minmax(0, 1fr))`;
+  // Картинки и видео в приоритете: короткий текст над ними не раздуваем.
+  const maxHeight = beside ? 0.16 : layout.visuals.length > 0 ? 0.1 : audios.length > 0 ? 0.15 : 0.22;
   const complete = useCallback(() => {
     setStart((previous) => Math.max(previous, waitingIndex + 1));
   }, [waitingIndex]);
+  const saveAspect = useCallback((index: number, aspect: number) => {
+    setAspects((previous) => ({ ...previous, [index]: aspect }));
+  }, []);
   const waitingItem = items[waitingIndex];
   const readingMs = waitingItem?.kind === 'text' ? readingTimeMs(waitingItem) : null;
 
@@ -45,26 +61,48 @@ function ContentPlayback({ items, media, fit = false, compact = false, children 
   }, [readingMs, complete]);
 
   return (
-    <div
-      className={
-        fit
-          ? 'flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center-safe gap-[18px] text-center'
-          : 'my-auto flex min-w-0 flex-col items-center gap-6 text-center'
-      }
+    <FitBox
+      maxHeight={maxHeight}
+      maxWidth={beside ? 0.05 : maxHeight / 2}
+      className={cn('flex-1 text-center', beside ? 'flex-row items-center-safe gap-[calc(var(--u)*48)]' : 'items-center gap-[calc(var(--u)*18)]')}
     >
-      {children}
-      {layout.texts.map((text, i) => (
-        <StageText key={i} fit={fit} compact={compact}>{text}</StageText>
-      ))}
-      {layout.replics.map((text, i) => (
-        <StageText key={i} fit={fit} compact={compact} replic>{text}</StageText>
-      ))}
-      {layout.visuals.map((item) => item.kind === 'image' ? (
-        <ImageBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} fit={mediaFit} />
-      ) : (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} fit={mediaFit} />
-      ))}
-      {layout.audios.map((item) => (
+      {hasText && (
+        <div className={cn('flex max-w-full shrink-0 flex-col items-center gap-[calc(var(--u)*18)]', beside && 'min-w-0 flex-1 shrink')}>
+          {children}
+          {layout.texts.map((text, i) => (
+            <StageText key={i} compact={compact}>{text}</StageText>
+          ))}
+          {layout.replics.map((text, i) => (
+            <StageText key={i} compact={compact} replic>{text}</StageText>
+          ))}
+        </div>
+      )}
+      {layout.visuals.length > 0 && (
+        <div
+          style={{ gridTemplateColumns: visualColumns, aspectRatio: beside ? totalAspect : undefined }}
+          className={cn('grid auto-rows-[minmax(0,1fr)] gap-6', beside ? 'h-full max-w-[60%] shrink-0' : 'min-h-[60%] w-full flex-1 in-data-tight:min-h-[30%]')}
+        >
+          {layout.visuals.map((item) => item.kind === 'image' ? (
+            <ImageBlock
+              key={item.index}
+              item={item}
+              waiting={waitingIndex === item.index}
+              onComplete={complete}
+              onAspect={saveAspect}
+            />
+          ) : (
+            <PlaybackBlock
+              key={item.index}
+              item={item}
+              waiting={waitingIndex === item.index}
+              onComplete={complete}
+              onAspect={saveAspect}
+              media={media}
+            />
+          ))}
+        </div>
+      )}
+      {audios.map((item) => (
         <PlaybackBlock
           key={item.index}
           item={item}
@@ -72,23 +110,11 @@ function ContentPlayback({ items, media, fit = false, compact = false, children 
           onComplete={complete}
           media={media}
           showAudioLabel={item.index >= start}
+          equalizer={item.index === equalizerIndex}
         />
       ))}
-      {layout.backgroundAudios.map((item) => (
-        <PlaybackBlock key={item.index} item={item} waiting={waitingIndex === item.index} onComplete={complete} media={media} />
-      ))}
-    </div>
+    </FitBox>
   );
-}
-
-/** Ответ на экране мельчает с длиной, но не ниже 32 px. */
-function screenAnswerSize(answer: string): string {
-  return sizeByLength(answer, [40, 90, 160], [
-    'text-[clamp(2.5rem,6.7vh,5rem)]',
-    'text-[clamp(2rem,5vh,3.75rem)]',
-    'text-[clamp(2rem,4vh,3rem)]',
-    'text-[clamp(2rem,3.2vh,2.5rem)]',
-  ]);
 }
 
 export interface QuestionStageProps {
@@ -112,6 +138,7 @@ export interface QuestionStageProps {
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
   const { answers, items, media, answererColor, results } = props;
+  const [mainAnswer = '', ...otherAnswers] = answers ?? [];
   const countdown = useCountdown(props.timer);
   const [verdict, setVerdict] = useState<{ count: number; correct: boolean | null }>({
     count: results.length,
@@ -132,7 +159,7 @@ export function QuestionStage(props: QuestionStageProps) {
       layoutId={reduced ? undefined : props.layoutId}
       transition={{ duration: 0.3 }}
       style={answererColor ? { outline: `6px solid ${answererColor}` } : undefined}
-      className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[32px]', bleed ? 'bg-[#0D0B18]' : 'bg-stage')}
+      className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--u)*32)]', bleed ? 'bg-[#0D0B18]' : 'bg-stage')}
     >
       <div role="status" className="sr-only">
         {verdict.correct !== null && (
@@ -157,7 +184,7 @@ export function QuestionStage(props: QuestionStageProps) {
           <div className="h-full bg-primary" style={{ width: `${countdown.fraction * 100}%`, ...(answererColor ? { backgroundColor: answererColor } : {}) }} />
         </div>
       )}
-      <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto', !bleed && 'p-6 lg:px-20 lg:py-16 [@media(max-height:600px)]:p-4')}>
+      <div className={cn('flex min-h-0 flex-1 flex-col', !bleed && 'px-20 py-16')}>
         {props.cover ? (
           props.cover
         ) : answers ? (
@@ -167,16 +194,13 @@ export function QuestionStage(props: QuestionStageProps) {
             transition={{ duration: 0.25 }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <Content items={items} media={media} fit compact>
-              {answers.map((answer, i) => (
-                <p key={i} className={cn('max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance wrap-anywhere', screenAnswerSize(answer))}>
-                  {answer}
-                </p>
-              ))}
+            <Content items={items} media={media} answers={answers}>
+              <p className="max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance">{mainAnswer}</p>
+              {otherAnswers.length > 0 && <StageText compact>{otherAnswers.join(' · ')}</StageText>}
             </Content>
           </motion.div>
         ) : (
-          <Content key={props.layoutId} items={items} media={media} fit />
+          <Content key={props.layoutId} items={items} media={media} />
         )}
         {props.children}
       </div>

@@ -222,6 +222,5 @@ export function useMediaPlayback(
     mediaRef,
     needsPlay,
     play: () => { void playCurrent.current?.(); },
-    pause: () => media.current?.pause(),
   };
 }

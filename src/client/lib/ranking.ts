@@ -13,3 +13,8 @@ export function placeOf(players: readonly { id: string; score: number | null }[]
   const found = sortStandings(players).find((entry) => entry.player.id === playerId);
   return found ? found.rank : players.length;
 }
+
+/** Число колонок сетки игроков или тем: до пяти в один ряд, дальше два ряда. */
+export function gridColumns(count: number): number {
+  return count <= 5 ? Math.max(1, count) : Math.ceil(count / 2);
+}
