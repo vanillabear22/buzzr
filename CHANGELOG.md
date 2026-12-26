@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.5.0](https://github.com/vanillabear22/buzzr/compare/v0.4.0...v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **game:** default to 20 s to buzz and 10 s to answer ([8582ee8](https://github.com/vanillabear22/buzzr/commit/8582ee8cfdc97f14fadd01f3e7500fd1bb920fe0))
+* **game:** let the host step through question images, pace them by the timer ([f563399](https://github.com/vanillabear22/buzzr/commit/f563399bcf11a352b8ba4c383967e5e4366c3c13))
+* **game:** play forAll questions where everyone answers ([872787d](https://github.com/vanillabear22/buzzr/commit/872787db46ab3ccf6707b9c8bb2fc2dc9c45120c))
+* **game:** play questions with answer options ([2fdde14](https://github.com/vanillabear22/buzzr/commit/2fdde1423079dd262607d98eda043b156d149e0f))
+* **game:** play stakeAll questions with secret stakes ([978a9cf](https://github.com/vanillabear22/buzzr/commit/978a9cfee685fbc483f633a0d30b8cf62865c301))
+* **game:** show theme and price before the question ([6cb0c7b](https://github.com/vanillabear22/buzzr/commit/6cb0c7b39966d6c95bf8e6d9ddf3e8f9e3512959))
+* **game:** time questions after they are shown and simplify room settings ([fb5d179](https://github.com/vanillabear22/buzzr/commit/fb5d17908e5b0d51a02bf1a9646e3fddab160cfd))
+* **game:** turn random questions into special ones at game start ([53c231d](https://github.com/vanillabear22/buzzr/commit/53c231d190a3e5daf8a0a1cf2d71e5782595511e))
+* **history:** show pre-final scores, answer counts and game details ([3e93db1](https://github.com/vanillabear22/buzzr/commit/3e93db169f31ee977afb8aeb87022cc36b6c0b8a))
+* **play:** let players leave the lobby to re-enter with another name ([7d002d8](https://github.com/vanillabear22/buzzr/commit/7d002d833bdd3904f62a0efb55f95f5d7d52d87a))
+* **play:** show theme and price large on the phone for the whole question ([e609726](https://github.com/vanillabear22/buzzr/commit/e6097265456eedd371ae939609cf9e35c3ee490e))
+* **screen:** fit all content to the shared screen at any size ([a96e2c5](https://github.com/vanillabear22/buzzr/commit/a96e2c5222c9a8c995aac29b6a0279708dbc82be))
+* **screen:** make board theme names larger and easier to read ([c1030ac](https://github.com/vanillabear22/buzzr/commit/c1030ac6eb4805099abe6dd961eb19b4ad55c07f))
+* **screen:** open the shared screen at /tv without a key ([bfc8d6e](https://github.com/vanillabear22/buzzr/commit/bfc8d6e48d955d06c62e796b11e9fb68def780cb))
+* **screen:** show who answers, who is next and whose turn it is ([d531dbc](https://github.com/vanillabear22/buzzr/commit/d531dbceb1f4bb122550e4478f4dddf4ff6c4951))
+* **ui:** show running processes with one animated status ([9326b3f](https://github.com/vanillabear22/buzzr/commit/9326b3f9078a560c373a175238a5dd52277bdcb5))
+
+
+### Bug Fixes
+
+* **editor:** keep export, answers and media types correct for imported packs ([647939b](https://github.com/vanillabear22/buzzr/commit/647939bd5a3ed997d610969c835ef0a0dd342a01))
+* **game:** handle a missing chooser, stale join link and special question details ([88ad1dc](https://github.com/vanillabear22/buzzr/commit/88ad1dcbccd5dc7c2ae02394d88eab9d344d9778))
+* **play:** replace microphone icon on the answering phone ([dba7569](https://github.com/vanillabear22/buzzr/commit/dba7569fa7908b25ee51a53253462b70d818abd5))
+* **screen:** keep answer option text inside its tile ([8b346d7](https://github.com/vanillabear22/buzzr/commit/8b346d7120bdf45ea648f1adc9a3fd902f8751eb))
+* **ui:** move timer bars smoothly between ticks ([af2d970](https://github.com/vanillabear22/buzzr/commit/af2d970025b5321a1143ec0e0919f54e3ba92ccc))
+* **ui:** show a lost connection with the same icon everywhere ([5052a57](https://github.com/vanillabear22/buzzr/commit/5052a5713a576f951ea88119824d635643c31078))
+* **ui:** use the same clearer names for secret questions everywhere ([f9e2fe8](https://github.com/vanillabear22/buzzr/commit/f9e2fe809acc0377a94a91d84ce2f8da254bf27f))
+
 ## [0.4.0](https://github.com/vanillabear22/buzzr/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 
