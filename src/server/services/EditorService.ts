@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createEmptyDraft, preparePack, type PackDraft } from '../../shared/pack/draft.ts';
+import { packMediaPaths, questionItems } from '../../shared/pack/index.ts';
 import { editor, type DraftAttachment, type DraftDocument, type DraftVersion, type EditorFailure } from '../../shared/protocol/editor.ts';
 import { MAX_UPLOAD_BYTES } from '../../shared/protocol/index.ts';
 import { draftFromImport } from '../../shared/siq/draft.ts';
@@ -50,15 +51,6 @@ function detect(data: Uint8Array) {
     return ['Audio', 'mp3', 'audio/mpeg'] as const;
   }
   throw new EditorError('unsupported_media');
-}
-
-function references(draft: PackDraft) {
-  const paths = new Set<string>();
-  if (draft.logo) paths.add(draft.logo);
-  for (const r of draft.rounds) for (const t of r.themes) for (const q of t.questions) {
-    for (const block of [...q.content, ...q.answerContent]) if (block.kind !== 'text') paths.add(block.src);
-  }
-  return paths;
 }
 
 function document(key: string, revision: number, draft: PackDraft, media: DraftAttachment[]): DraftDocument {
@@ -131,7 +123,7 @@ export class EditorService {
       }
       if (draft.logo) draft.logo = names.get(draft.logo) ?? draft.logo;
       for (const r of draft.rounds) for (const t of r.themes) for (const q of t.questions) {
-        for (const block of [...q.content, ...q.answerContent]) {
+        for (const block of questionItems(q)) {
           if (block.kind !== 'text') block.src = names.get(block.src) ?? block.src;
         }
       }
@@ -175,7 +167,7 @@ export class EditorService {
   save(v: DraftVersion, draft: PackDraft, copy = false) {
     return this.ordered(v.id, async () => {
       const doc = copy ? await this.get(v.id) : await this.current(v);
-      const used = references(draft);
+      const used = packMediaPaths(draft);
       const available = this.attachments(doc);
       const media = available.filter((m) => used.has(m.path));
       if (media.length !== used.size) throw new EditorError('invalid_file');
@@ -247,6 +239,10 @@ export class EditorService {
       for (const r of source.pack.rounds) for (const t of r.themes) for (const q of t.questions) {
         for (const field of ['content', 'answerContent'] as const) {
           q[field] = q[field].filter((item) => item.kind === 'text' || supported.has(item.src));
+        }
+        // пустой вариант автор увидит в проверке; удалённый — потерял бы молча
+        for (const option of q.options ?? []) {
+          if (option.item.kind !== 'text' && !supported.has(option.item.src)) option.item = { kind: 'text', text: '', placement: 'screen' };
         }
       }
       source.report.stats.media = supported.size;

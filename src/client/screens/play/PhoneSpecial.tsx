@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { TimerBar } from '@/features/buzzer/TimerBar';
+import { OptionForm } from '@/features/question/OptionForm';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
 import { formatDelta, formatScore } from '@/lib/format';
@@ -179,7 +180,7 @@ function Stake({ phase, view, controls, busy, send }: {
 }
 
 /**
- * Особые шаги на телефоне (Sp-Phone-*): кот в мешке, торги, ответ одного игрока, кот без вопроса.
+ * Особые шаги на телефоне (Sp-Phone-*): выбор варианта, кот в мешке, торги, ответ одного игрока, кот без вопроса.
  * `null` — обычный экран вопроса.
  */
 export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerView }) {
@@ -191,7 +192,16 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
   const { controls } = phase;
   let body: React.ReactNode = null;
 
-  if (step === 'secretGive') {
+  if (controls.kind === 'chooseOption') {
+    body = (
+      <OptionForm options={controls.options} unavailable={phase.results.flatMap(({ answer }) => answer ?? [])}
+        color={me.color} busy={busy} button={m.play_answer()} onSubmit={(label) => send({ type: 'chooseOption', label })}>
+        <p className="text-[15px] font-semibold">{m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })}</p>
+        {phase.texts.map((text, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{text}</p>)}
+        <Countdown phase={phase} />
+      </OptionForm>
+    );
+  } else if (step === 'secretGive') {
     body = controls.kind === 'giveSecret'
       ? <GiveSecret phase={phase} view={view} targets={controls.targets} busy={busy} send={send} />
       : <OtherTurn kicker={`${m.game_cat()} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })} />;

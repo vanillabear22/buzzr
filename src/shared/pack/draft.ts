@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { Pack, PriceRange, Question, Round, Theme } from './schema.ts';
+import { AnswerOptions, Pack, PriceRange, QuestionFields, Round, Theme } from './schema.ts';
 
 // Идентификаторы узлов сохраняются при перестановке, но не попадают в игровой Pack.
 const nodeId = z.string().min(1).max(128);
 const draftNumber = z.number().nullable();
-const draftQuestion = Question.extend({
+const draftQuestion = QuestionFields.extend({
   id: nodeId,
   price: draftNumber,
   priceRange: z.object({ min: draftNumber, max: draftNumber, step: draftNumber }).optional(),
+  options: z.array(AnswerOptions.element).optional(),
 });
 const draftTheme = Theme.extend({ id: nodeId, questions: z.array(draftQuestion) });
 const draftRound = Round.extend({ id: nodeId, themes: z.array(draftTheme) });
@@ -26,7 +27,7 @@ export function createEmptyDraft(): PackDraft {
 export const DraftIssue = z.object({
   code: z.enum([
     'required', 'standard_required', 'final_position', 'final_count', 'final_type',
-    'invalid_price', 'invalid_range', 'missing_media', 'unsupported_media', 'duplicate_id',
+    'invalid_price', 'invalid_range', 'missing_media', 'unsupported_media', 'duplicate_id', 'invalid_options',
   ]),
   nodeId: nodeId.nullable(),
   path: z.array(z.union([z.string(), z.int().nonnegative()])),
@@ -95,7 +96,7 @@ export function preparePack(draft: PackDraft, media: ReadonlySet<string>):
         const report = at(q.id, [...themePath, 'questions', qi]);
         if (final && q.type !== 'simple') report('final_type', 'type');
         if (final && q.price === null) q.price = 0;
-        if (!Question.shape.price.safeParse(q.price).success) report('invalid_price', 'price');
+        if (!QuestionFields.shape.price.safeParse(q.price).success) report('invalid_price', 'price');
         if (q.type === 'secret' || q.type === 'secretPublicPrice' || q.type === 'secretNoQuestion') {
           if (q.priceRange && !PriceRange.safeParse(q.priceRange).success) report('invalid_range', 'priceRange');
         } else {
@@ -103,12 +104,23 @@ export function preparePack(draft: PackDraft, media: ReadonlySet<string>):
           delete q.theme;
           delete q.selectionMode;
         }
+        // у «кота без вопроса» вопрос не задаётся, выбирать не из чего
+        if (q.type === 'secretNoQuestion' || !q.options?.length) delete q.options;
+        for (const { item } of q.options ?? []) if (item.kind === 'text') item.text = item.text.trim();
+        if (q.options) {
+          q.answers = q.answers.slice(0, 1);
+          const valid = AnswerOptions.safeParse(q.options).success && q.options.some(({ label }) => label === q.answers[0])
+            && q.options.every(({ item }) => item.kind !== 'text' || item.text);
+          if (!valid) report('invalid_options', 'options');
+        }
         if (q.type !== 'secretNoQuestion') {
           if (!q.content.some((item) => item.kind !== 'text' || item.text.trim())) report('required', 'content');
-          if (!q.answers.some((answer) => answer.trim())) report('required', 'answers');
+          if (!q.options && !q.answers.some((answer) => answer.trim())) report('required', 'answers');
         }
-        for (const field of ['content', 'answerContent'] as const) {
-          q[field].forEach((item, index) => {
+        for (const [field, items] of [
+          ['content', q.content], ['answerContent', q.answerContent], ['options', (q.options ?? []).map(({ item }) => item)],
+        ] as const) {
+          items.forEach((item, index) => {
             if (item.kind === 'text') return;
             const folders = { image: 'Images/', audio: 'Audio/', video: 'Video/' };
             if (item.kind === 'html' || !item.src.startsWith(folders[item.kind])) {

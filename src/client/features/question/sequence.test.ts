@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 import { layoutContent } from './layout.ts';
-import { contentSequence, readingTimeMs } from './sequence.ts';
+import { contentSequence, optionsShown, readingTimeMs } from './sequence.ts';
 
 const text = (value: string): Extract<ScreenContentItem, { kind: 'text' }> => ({
   kind: 'text',
@@ -64,6 +64,21 @@ describe('contentSequence', () => {
     expect(layout.visuals).toEqual([]);
     expect(layout.backgroundAudios.map((audio) => audio.index)).toEqual([0]);
     expect(layout.texts).toEqual(['Подсказка']);
+  });
+});
+
+describe('optionsShown', () => {
+  const items = [media('video', true), text('Вопрос')];
+
+  it('ждёт последний элемент контента, затем показывает варианты по одному', () => {
+    expect(optionsShown(items, 0, false)).toBe('hidden');
+    expect(optionsShown(items, 1, false)).toBe('stagger');
+    expect(optionsShown([text('Вопрос')], 0, false)).toBe('stagger');
+  });
+
+  it('кнопки открыты раньше — варианты видны сразу', () => {
+    expect(optionsShown(items, 0, true)).toBe('now');
+    expect(optionsShown(items, 1, true)).toBe('now');
   });
 });
 

@@ -77,11 +77,12 @@ export const HostIntent = z.discriminatedUnion('type', [
 ]);
 export type HostIntent = z.infer<typeof HostIntent>;
 
-/** Намерения игрока в спецвопросах, финале и итогах; `playerId` берётся из сокета, не из payload. */
+/** Намерения игрока в вопросе, финале и итогах; `playerId` берётся из сокета, не из payload. */
 export const PlayerIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('giveSecret'), targetId: Id }),
   z.object({ type: z.literal('choosePrice'), price: Amount }),
   z.object({ type: z.literal('stake'), bid: BidInput }),
+  z.object({ type: z.literal('chooseOption'), label: z.string().max(FINAL_ANSWER_MAX_LENGTH) }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
   z.object({ type: z.literal('finalStake'), amount: Amount }),
   z.object({ type: z.literal('finalAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),

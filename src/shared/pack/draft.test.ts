@@ -114,3 +114,37 @@ describe('preparePack', () => {
     });
   });
 });
+
+describe('варианты ответа в черновике', () => {
+  const text = (label: string, value: string) => ({ label, item: { kind: 'text' as const, text: value, placement: 'screen' as const } });
+  const image = (label: string) => ({ label, item: { kind: 'image' as const, src: 'Images/a.png', placement: 'screen' as const, waitForFinish: true } });
+
+  function check(options: NonNullable<ReturnType<typeof sample>['question']['options']>, answers: string[], files: string[] = []) {
+    const { draft, question } = sample();
+    Object.assign(question, { options, answers });
+    expect(PackDraft.parse(draft)).toEqual(draft);
+    const result = preparePack(draft, new Set(files));
+    return result.ok ? result.pack.rounds[0]?.themes[0]?.questions[0] : result.issues.map(({ code, path }) => [code, ...path.slice(6)]);
+  }
+
+  it('готовые варианты попадают в пакет без пробелов и лишних ответов', () => {
+    expect(check([text('A', ' Фейк '), image('B')], ['A', 'лишний'], ['Images/a.png'])).toMatchObject({
+      answers: ['A'], options: [text('A', 'Фейк'), image('B')],
+    });
+  });
+
+  it('незаконченные варианты блокируют игру с одной причиной', () => {
+    const invalid = [['invalid_options', 'options']];
+    expect(check([text('A', 'Фейк')], ['A'])).toEqual(invalid);
+    expect(check([text('A', 'Фейк'), text('B', ' ')], ['A'])).toEqual(invalid);
+    expect(check([text('A', 'Фейк'), text('B', 'Правда')], [])).toEqual(invalid);
+    expect(check([text('A', 'Фейк'), image('B')], ['A'])).toEqual([['missing_media', 'options', 1]]);
+  });
+
+  it('у «кота без вопроса» варианты в пакет не попадают', () => {
+    const { draft, question } = sample();
+    Object.assign(question, { type: 'secretNoQuestion', options: [text('A', '')] });
+    const result = preparePack(draft, new Set());
+    expect(result.ok && result.pack.rounds[0]?.themes[0]?.questions[0]).not.toHaveProperty('options');
+  });
+});

@@ -1,9 +1,9 @@
 import type { Action } from './actions.ts';
 import { enterFinal, playFinal } from './final.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
-import { nextInQueue } from './rules.ts';
+import { answerText, checkAnswer, nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
-import type { Pack, Round } from '../pack/index.ts';
+import type { Pack, Question, Round } from '../pack/index.ts';
 import {
   BUZZ_WINDOW_MS,
   MAX_PLAYERS,
@@ -139,6 +139,8 @@ function apply(state: State, action: Action): ReduceResult {
       return timeout(state, action);
     case 'judge':
       return judge(state, action);
+    case 'chooseOption':
+      return chooseOption(state, action);
     case 'reveal': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
@@ -215,7 +217,8 @@ type StartGameAction = Extract<Action, { type: 'startGame' }>;
 type PickAction = Extract<Action, { type: 'pick' }>;
 type BuzzAction = Extract<Action, { type: 'buzz' }>;
 type TimeoutAction = Extract<Action, { type: 'timeout' }>;
-type JudgeAction = Extract<Action, { type: 'judge' }>;
+type JudgeAction = Pick<Extract<Action, { type: 'judge' }>, 'at' | 'correct'>;
+type ChooseOptionAction = Extract<Action, { type: 'chooseOption' }>;
 
 const cellKey = (themeIndex: number, questionIndex: number): string => `${themeIndex}:${questionIndex}`;
 
@@ -271,8 +274,8 @@ function questionOf(state: State): QuestionContext {
   return { ok: true, game, phase };
 }
 
-function questionPrice(game: Game, phase: QuestionPhase): number {
-  return game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.questionIndex]?.price ?? 0;
+function currentQuestion(game: Game, phase: QuestionPhase): Question | undefined {
+  return game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.questionIndex];
 }
 
 function zeroStats(state: State): Record<string, PlayerStats> {
@@ -440,13 +443,26 @@ function timeout(state: State, action: TimeoutAction): ReduceResult {
   return ok({ ...state, phase: { ...phase, step: answering } });
 }
 
-function judge(state: State, action: JudgeAction): ReduceResult {
+function chooseOption(state: State, { at, by, label }: ChooseOptionAction): ReduceResult {
+  const q = questionOf(state);
+  if (!q.ok) return q.result;
+  const question = currentQuestion(q.game, q.phase);
+  if (q.phase.step.kind !== 'answering' || !question?.options) return fail('wrong_phase');
+  if (q.phase.step.playerId !== by) return fail('not_your_turn');
+  const known = question.options.some((option) => option.label === label);
+  if (!known || q.phase.results.some((result) => result.answer === label)) return fail('wrong_phase');
+  return judge(state, { at, correct: checkAnswer(question, label) === true }, label);
+}
+
+/** Вердикт отвечающему: от ведущего или от системы, тогда `answer` — метка выбранного варианта. */
+function judge(state: State, action: JudgeAction, answer?: string): ReduceResult {
   const q = questionOf(state);
   if (!q.ok) return q.result;
   const { game, phase } = q;
   if (phase.step.kind !== 'answering') return fail('wrong_phase');
   const who = phase.step.playerId;
-  const price = questionPrice(game, phase);
+  const question = currentQuestion(game, phase);
+  const price = question?.price ?? 0;
   // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении
   const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price) || 0;
   const players = state.players.map((player) => (player.id === who ? { ...player, score: player.score + delta } : player));
@@ -458,9 +474,10 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   const record = {
     playerId: who, round: game.roundIndex, theme: game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '',
     price, correct: action.correct, delta,
+    ...(answer !== undefined && { text: answerText(question, answer) }),
   };
   const base: Game = { ...pushHistory(state, game), stats, answers: [...game.answers, record] };
-  const results = [...phase.results, { playerId: who, correct: action.correct, delta }];
+  const results = [...phase.results, { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }) }];
   if (action.correct) {
     const step: Step = state.settings.revealAfterCorrect === 'host' ? { kind: 'awaitReveal', reason: 'correct' } : { kind: 'reveal' };
     return ok({ ...state, players, phase: { ...phase, results, step }, game: { ...base, chooserId: who } });
@@ -472,11 +489,16 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
   const next = nextInQueue(state.settings, phase.step.buzzes, excluded);
-  const step: Step = next
-    ? { kind: 'answering', playerId: next, startedAt: action.at, buzzes: phase.step.buzzes }
-    : everyoneOut
-      ? { kind: 'awaitReveal', reason: 'allWrong' }
-      : { kind: 'open', openedAt: action.at, buzzes: [] };
+  // остался один вариант — он правильный: следующий получил бы очки даром
+  const chosen = results.filter((result) => result.answer !== undefined).length;
+  const oneLeft = question?.options !== undefined && question.options.length - chosen <= 1;
+  const step: Step = everyoneOut
+    ? { kind: 'awaitReveal', reason: 'allWrong' }
+    : oneLeft
+      ? { kind: 'awaitReveal', reason: 'wrong' }
+      : next
+        ? { kind: 'answering', playerId: next, startedAt: action.at, buzzes: phase.step.buzzes }
+        : { kind: 'open', openedAt: action.at, buzzes: [] };
   return ok({ ...state, players, phase: { ...phase, excluded, results, step }, game: base });
 }
 

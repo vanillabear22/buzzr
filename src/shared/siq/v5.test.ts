@@ -70,6 +70,66 @@ describe('parseV5: числовые ответы', () => {
   });
 });
 
+describe('parseV5: выбор из вариантов', () => {
+  const text = (label: string, value: string) => `<param name="${label}" type="content"><item>${value}</item></param>`;
+  const media = (label: string, type: string, file: string) =>
+    `<param name="${label}" type="content"><item type="${type}" isRef="True">${file}</item></param>`;
+
+  function select(options: string | null, { right = ['A'], answerType = 'select' } = {}) {
+    const group = options === null ? '' : `<param name="answerOptions" type="group">${options}</param>`;
+    const { pack, report, media } = run(pkg(`<round name="Р"><themes><theme name="Т"><questions>
+      <question price="300"><params>
+        <param name="question" type="content"><item>Фейк?</item></param>
+        <param name="answerType">${answerType}</param>${group}
+      </params><right>${right.map((answer) => `<answer>${answer}</answer>`).join('')}</right></question>
+    </questions></theme></themes></round>`), { 'Images/b.png': BIN, 'Video/c.mp4': BIN });
+    return {
+      question: pack.rounds[0]?.themes[0]?.questions[0],
+      warnings: report.warnings.map(({ code, params }) => [code, params?.name ?? params?.file, params?.reason]),
+      media: media.map(({ path }) => path),
+    };
+  }
+
+  it('варианты по порядку: текст и изображение, правильный — одна метка', () => {
+    const { question, warnings, media: files } = select(text('A', 'Фейк') + media('B', 'image', 'b.png'), { right: ['B', 'A'] });
+    expect(warnings).toEqual([]);
+    expect(question?.answers).toEqual(['B']);
+    expect(question?.options).toMatchObject([
+      { label: 'A', item: { kind: 'text', text: 'Фейк' } }, { label: 'B', item: { kind: 'image', src: 'Images/b.png' } },
+    ]);
+    expect(files).toEqual(['Images/b.png']);
+  });
+
+  it('вариант без контента или с ненайденным изображением отбрасывается', () => {
+    const { question, warnings } = select(text('A', 'Да') + text('B', 'Нет') + text('C', '') + media('D', 'image', 'x.png'));
+    expect(question?.options?.map(({ label }) => label)).toEqual(['A', 'B']);
+    expect(warnings).toEqual([['missing_media', 'x.png', undefined]]);
+  });
+
+  it.each([
+    ['меньше двух', text('A', 'Да') + text('B', '')],
+    ['метки повторяются', text('A', 'Да') + text('A', 'Нет')],
+    ['пустая метка', text('A', 'Да') + text('', 'Нет')],
+    ['правильной метки нет', text('B', 'Да') + text('C', 'Нет')],
+    ['видео', text('A', 'Да') + media('B', 'video', 'c.mp4')],
+    ['нет группы', null],
+  ])('%s — текстовый ответ с предупреждением', (_, options) => {
+    const { question, warnings, media: files } = select(options);
+    expect(question).toMatchObject({ answers: ['A'] });
+    expect(question).not.toHaveProperty('options');
+    expect(warnings).toEqual([['unsupported_param', 'answerOptions', 'invalid_format']]);
+    expect(files).toEqual([]);
+  });
+
+  it('другой тип ответа: варианты не используются', () => {
+    const options = text('A', 'Да') + text('B', 'Нет');
+    expect(select(options, { answerType: 'text' }).warnings).toEqual([['unsupported_param', 'answerOptions', 'unsupported']]);
+    const { question, warnings } = select(null, { answerType: 'point' });
+    expect(question).not.toHaveProperty('options');
+    expect(warnings).toEqual([['unsupported_param', 'answerType', 'unsupported']]);
+  });
+});
+
 describe('parseV5: снапшоты', () => {
   it('классический пакет', () => {
     const xml = `<?xml version="1.0" encoding="utf-8"?>

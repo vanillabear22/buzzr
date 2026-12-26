@@ -16,7 +16,7 @@ function phase(extra: Partial<QuestionPhase>): QuestionPhase {
     themeIndex: 0, questionIndex: 0, themeName: 'Города', price: 400,
     step: { kind: 'reading', reason: null }, excluded: [], timer: null, buzzes: [], answeringId: null,
     solo: null, results: [], questionType: 'simple', secret: null, auction: null,
-    controls: { kind: 'none' }, type: 'simple', content: [], answers: [], wrongAnswers: [], answerContent: [], sources: [],
+    controls: { kind: 'none' }, type: 'simple', content: [], options: [], answers: [], wrongAnswers: [], answerContent: [], sources: [],
     ...extra,
   };
 }

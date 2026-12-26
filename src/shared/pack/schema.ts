@@ -67,6 +67,17 @@ const MediaItem = z.object({
 export const ContentItem = z.discriminatedUnion('kind', [TextItem, MediaItem]);
 export type ContentItem = z.infer<typeof ContentItem>;
 
+/** Вариант ответа: метка (A, B, C…) и текст или изображение. */
+const AnswerOption = z.object({
+  /** Не длиннее письменного ответа: метку присылают как ответ. */
+  label: z.string().min(1).max(200),
+  item: z.discriminatedUnion('kind', [TextItem, MediaItem.extend({ kind: z.literal('image') })]),
+});
+export type AnswerOption = z.infer<typeof AnswerOption>;
+
+export const AnswerOptions = z.array(AnswerOption).min(2)
+  .refine((options) => new Set(options.map(({ label }) => label)).size === options.length, 'Метки вариантов повторяются');
+
 export const PriceRange = z
   .object({
     min: z.int().nonnegative(),
@@ -76,15 +87,18 @@ export const PriceRange = z
   .refine((range) => range.min <= range.max, 'min не может быть больше max');
 export type PriceRange = z.infer<typeof PriceRange>;
 
-export const Question = z.object({
+/** Поля вопроса без проверки вариантов: из них же собран вопрос черновика. */
+export const QuestionFields = z.object({
   price: z.int().nonnegative(),
   type: QuestionType,
   /** Показывается как вопрос. */
   content: z.array(ContentItem),
   /** Показывается после ответа. */
   answerContent: z.array(ContentItem),
-  /** Правильные ответы; бывает `[""]`. */
+  /** Правильные ответы; бывает `[""]`. С вариантами — метка правильного. */
   answers: z.array(z.string()),
+  /** Выбор из вариантов; нет поля — текстовый ответ. */
+  options: AnswerOptions.optional(),
   wrongAnswers: z.array(z.string()),
   comment: z.string().optional(),
   authors: z.array(z.string()),
@@ -94,6 +108,10 @@ export const Question = z.object({
   priceRange: PriceRange.optional(),
   selectionMode: z.enum(['any', 'exceptCurrent']).optional(),
 });
+export const Question = QuestionFields.refine(
+  ({ options, answers }) => !options || options.some(({ label }) => label === answers[0]),
+  'Правильного варианта нет среди вариантов',
+);
 export type Question = z.infer<typeof Question>;
 
 export const Theme = z.object({
@@ -129,12 +147,23 @@ export const Pack = z.object({
 });
 export type Pack = z.infer<typeof Pack>;
 
-/** Пути медиа, на которые ссылается пакет: логотип, содержимое и показ ответа. */
-export function packMediaPaths(pack: Pack): Set<string> {
+interface QuestionContent {
+  content: ContentItem[];
+  answerContent: ContentItem[];
+  options?: AnswerOption[] | undefined;
+}
+
+/** Все элементы вопроса: содержимое, показ ответа и варианты. */
+export function questionItems(q: QuestionContent): ContentItem[] {
+  return [...q.content, ...q.answerContent, ...(q.options ?? []).map(({ item }) => item)];
+}
+
+/** Пути медиа, на которые ссылается пакет или черновик: логотип и элементы вопросов. */
+export function packMediaPaths(pack: { logo?: string | undefined; rounds: { themes: { questions: QuestionContent[] }[] }[] }): Set<string> {
   const paths = new Set<string>();
   if (pack.logo) paths.add(pack.logo);
   for (const r of pack.rounds) for (const t of r.themes) for (const q of t.questions) {
-    for (const block of [...q.content, ...q.answerContent]) if (block.kind !== 'text') paths.add(block.src);
+    for (const block of questionItems(q)) if (block.kind !== 'text') paths.add(block.src);
   }
   return paths;
 }

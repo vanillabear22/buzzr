@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FINAL_ANSWER_MAX_LENGTH, type PlayerPhaseView, type PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { TimerBar } from '@/features/buzzer/TimerBar';
+import { OptionForm } from '@/features/question/OptionForm';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
 import { formatDelta, formatScore } from '@/lib/format';
@@ -162,7 +163,7 @@ function Answer({ phase, color, busy, send }: { phase: Final; color: number; bus
       <>
         <div role="status" className="flex flex-1 flex-col justify-center gap-3 px-1.5">
           <p className="text-lg font-medium">{m.play_answer_accepted()}</p>
-          <p className={cn(title, 'text-[44px]')}>{phase.me.answer || m.play_no_answer()}</p>
+          <p className={cn(title, 'text-[44px]')}>{phase.me.answerText || m.play_no_answer()}</p>
           <p className="text-lg leading-[1.4]">{m.play_can_change_answer()}</p>
           <Countdown phase={phase} />
         </div>
@@ -170,17 +171,30 @@ function Answer({ phase, color, busy, send }: { phase: Final; color: number; bus
       </>
     );
   }
+  const submit = (answer: string) => {
+    send({ type: 'finalAnswer', text: answer });
+    setEditing(false);
+  };
+  const question = (
+    <section aria-label={m.play_question_text()} className="flex min-h-0 flex-col gap-2.5 overflow-y-auto px-1.5 pt-1">
+      <p className="text-[15px] font-semibold">{phase.themeName} · {m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}</p>
+      {phase.texts.map((t, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{t}</p>)}
+      <Countdown phase={phase} />
+    </section>
+  );
+  if (phase.options.length > 0) {
+    return (
+      <OptionForm options={phase.options} initial={phase.me.answer} color={color} busy={busy} button={m.play_send_answer()} onSubmit={submit}>
+        {question}
+      </OptionForm>
+    );
+  }
   return (
     <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={(event) => {
       event.preventDefault();
-      send({ type: 'finalAnswer', text });
-      setEditing(false);
+      submit(text);
     }}>
-      <section aria-label={m.play_question_text()} className="flex min-h-0 flex-col gap-2.5 overflow-y-auto px-1.5 pt-1">
-        <p className="text-[15px] font-semibold">{phase.themeName} · {m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}</p>
-        {phase.texts.map((t, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{t}</p>)}
-        <Countdown phase={phase} />
-      </section>
+      {question}
       <span className="flex-1" />
       <label className="flex flex-col gap-2">
         <span className="flex text-sm font-semibold">
@@ -202,7 +216,7 @@ function Result({ phase, view }: { phase: Final; view: PlayerView }) {
   const mine = phase.revealed.find((r) => r.playerId === me.id);
   const rows: [string, string][] = [
     [m.play_info_stake(), formatScore(phase.me.stake ?? 0)],
-    [m.play_info_answer(), phase.me.answer || m.play_no_answer()],
+    [m.play_info_answer(), phase.me.answerText || m.play_no_answer()],
   ];
   if (!mine) {
     return (

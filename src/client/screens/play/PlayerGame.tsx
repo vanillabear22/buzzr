@@ -166,12 +166,12 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const score = <GameScore view={view} />;
 
   const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
-  if (special || soloScreen) {
+  if (special || soloScreen || phase.controls.kind === 'chooseOption') {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {score}
         {!view.hostConnected && <HostGoneNote />}
-        {/* без ведущего ход кота и аукциона ждёт его: fieldset гасит все кнопки разом */}
+        {/* без ведущего ход кота и аукциона и выбор варианта ждут его: fieldset гасит все кнопки разом */}
         <fieldset disabled={!view.hostConnected} className="contents">
           <PhoneSpecial phase={phase} view={view} />
         </fieldset>

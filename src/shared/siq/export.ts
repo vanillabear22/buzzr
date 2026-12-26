@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { Pack, packMediaPaths, type ContentItem, type Question } from '../pack/index.ts';
+import { Pack, packMediaPaths, questionItems, type ContentItem, type Question } from '../pack/index.ts';
 import { importSiq } from './import.ts';
 import type { MediaFile } from './types.ts';
 
@@ -58,6 +58,8 @@ function question(q: Question) {
     q.selectionMode && `<param name="selectionMode">${q.selectionMode}</param>`,
     `<param name="question" type="content">${q.content.map(item).join('')}</param>`,
     q.answerContent.length ? `<param name="answer" type="content">${q.answerContent.map(item).join('')}</param>` : '',
+    q.options && '<param name="answerType">select</param><param name="answerOptions" type="group">'
+      + q.options.map((o) => `<param${attr('name', o.label)} type="content">${item(o.item)}</param>`).join('') + '</param>',
   ].join('');
   return `<question price="${q.price}" type="${q.type}">${info(q)}<params>${params}</params>`
     + list('right', 'answer', q.answers) + (q.wrongAnswers.length ? list('wrong', 'answer', q.wrongAnswers) : '')
@@ -87,7 +89,7 @@ function normalized(input: Pack) {
     if (!q.authors.length) q.authors = pack.authors;
     if (!q.sources.length) q.sources = pack.sources;
     if (!q.answers.length) q.answers = [''];
-    for (const block of [...q.content, ...q.answerContent]) {
+    for (const block of questionItems(q)) {
       block.waitForFinish ??= true;
       if (block.durationSec === 0) delete block.durationSec;
     }

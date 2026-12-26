@@ -1,5 +1,7 @@
 import type { HostPhaseView } from '../../../shared/game/index.ts';
+import { Check } from 'lucide-react';
 import { m } from '@/i18n';
+import { cn } from '@/lib/utils';
 import { AnswerBlock } from './AnswerBlock.tsx';
 import { ContentList } from './ContentList.tsx';
 import { questionTypeLabel } from './format.ts';
@@ -29,6 +31,19 @@ export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
       </header>
       <section aria-label={m.host_question_section()} className="flex-1">
         <ContentList items={phase.content} />
+        {phase.options.length > 0 && (
+          <ul aria-label={m.game_options()} className="mt-5 grid grid-cols-2 gap-2">
+            {phase.options.map(({ label, item, correct }) => (
+              <li key={label} className={cn('flex min-w-0 items-center gap-3 rounded-[10px] bg-bar px-4 py-2.5', correct && 'ring-2 ring-emerald-400 ring-inset')}>
+                <span className="font-title text-[15px] font-bold text-haze">{label}</span>
+                <span className="min-w-0 flex-1 text-[15px] font-medium wrap-anywhere">
+                  {item.kind === 'text' ? item.text : <img src={item.url} alt={m.host_content_image_alt()} loading="lazy" className="max-h-24 max-w-full rounded-md object-contain" />}
+                </span>
+                {correct && <Check role="img" aria-label={m.play_correct_answer()} strokeWidth={2.6} className="size-4 shrink-0 text-emerald-400" />}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <AnswerBlock answers={phase.answers} wrongAnswers={final ? [] : phase.wrongAnswers} comment={phase.comment} sources={final ? [] : phase.sources}>
         {phase.answerContent.length > 0 && (

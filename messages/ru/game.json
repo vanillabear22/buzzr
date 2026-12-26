@@ -1,5 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "game_options": "Варианты ответа",
   "game_button_wait": "Подождите",
   "game_button_press": "Жми",
   "game_button_false_start": "Фальстарт",

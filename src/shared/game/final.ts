@@ -2,7 +2,7 @@ import type { Round } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import type { FinalPhase, Game, GameSettings, Phase, Player, State } from './state.ts';
 import type { ReduceResult } from './result.ts';
-import { turnOrder } from './rules.ts';
+import { answerText, checkAnswer, turnOrder } from './rules.ts';
 import { FINAL_ANSWER_MAX_LENGTH } from './config.ts';
 
 export function finalTimer(phase: FinalPhase, settings: GameSettings) {
@@ -43,6 +43,8 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   const expired = timer !== null && action.at >= timer.startedAt + timer.durationMs;
   if (action.type === 'timeout' && !expired) return { ok: true, state };
   if (action.type !== 'timeout' && expired) return wrong;
+  const theme = phase.themeIndex === null ? undefined : game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex];
+  const question = theme?.questions[0];
   if ('playerId' in action && !participants.includes(action.playerId)) {
     return { ok: false, error: { code: 'not_participant' } };
   }
@@ -76,10 +78,18 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
       if (action.type !== 'timeout' && action.type !== 'finalAnswer') return wrong;
       const answers = { ...phase.answers };
       if (action.type === 'finalAnswer') {
+        const text = action.text.trim();
         if (action.text.length > FINAL_ANSWER_MAX_LENGTH) return wrong;
-        answers[action.playerId] = action.text.trim();
+        if (question?.options && !question.options.some(option => option.label === text)) return wrong;
+        answers[action.playerId] = text;
       } else for (const id of participants) answers[id] ??= '';
-      return change({ answers, step: participants.every(id => answers[id] !== undefined) ? { kind: 'judge' } : step });
+      if (!participants.every(id => answers[id] !== undefined)) return change({ answers });
+      const verdicts = { ...phase.verdicts };
+      for (const id of participants) {
+        const correct = question ? checkAnswer(question, answers[id] ?? '') : null;
+        if (correct !== null) verdicts[id] = correct;
+      }
+      return change({ answers, verdicts, step: { kind: 'judge' } });
     }
     case 'judge':
       if (action.type === 'finalJudge') return change({ verdicts: { ...phase.verdicts, [action.playerId]: action.correct } });
@@ -96,9 +106,8 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   const players = state.players.map(p => p.id === id ? { ...p, score: p.score + (correct ? stake : -stake) } : p);
   const stats = game.stats[id] ?? { correct: 0, wrong: 0 };
   const key = correct ? 'correct' : 'wrong';
-  const theme = phase.themeIndex === null ? undefined : game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex];
-  const record = { playerId: id, round: game.roundIndex, theme: theme?.name ?? '', price: theme?.questions[0]?.price ?? 0,
-    correct: correct === true, delta: correct ? stake : -stake, final: true as const, text: phase.answers[id] ?? '' };
+  const record = { playerId: id, round: game.roundIndex, theme: theme?.name ?? '', price: question?.price ?? 0,
+    correct: correct === true, delta: correct ? stake : -stake, final: true as const, text: answerText(question, phase.answers[id] ?? '') };
   return { ok: true, state: { ...state, players, game: { ...game, answers: [...game.answers, record],
     stats: { ...game.stats, [id]: { ...stats, [key]: stats[key] + 1 } } },
     phase: { ...phase, step: { kind: 'reveal' }, revealed: phase.revealed + 1 } } };

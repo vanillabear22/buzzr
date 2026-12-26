@@ -28,6 +28,8 @@
   "play_remove_theme_turn": "Вычеркните тему",
   "play_your_answer": "Ваш ответ",
   "play_send_answer": "Отправить",
+  "play_answer": "Ответить",
+  "play_choose_option": "Выберите вариант",
   "play_no_answer": "Нет ответа",
   "play_notice_token_rejected": "Вас нет в этой комнате. Введите имя, чтобы войти снова.",
   "play_notice_room_full": "Все 8 мест игроков заняты. Игру видно на общем экране",

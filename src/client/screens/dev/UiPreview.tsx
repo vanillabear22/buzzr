@@ -1,6 +1,10 @@
 import { useState } from 'react';
+import type { OptionView } from '../../../shared/game/index.ts';
 import type { ImportWarning } from '../../../shared/protocol/index.ts';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
+import { OptionForm } from '@/features/question/OptionForm';
+import { Content } from '@/features/question/QuestionStage';
+import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
 import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
 import { Button } from '@/ui/button';
@@ -21,11 +25,30 @@ import { StageText } from '@/ui/stage-text';
 const tokens = [['ink', 'bg-ink'], ['bar', 'bg-bar'], ['stage', 'bg-stage'], ['muted', 'bg-muted'], ['haze', 'bg-haze'], ['paper', 'bg-paper'], ['primary', 'bg-primary'], ['destructive', 'bg-destructive']] as const;
 const variants = ['default', 'secondary', 'ghost', 'destructive'] as const;
 
+const textOption = (text: string, i: number): OptionView =>
+  ({ label: String.fromCharCode(65 + i), item: { kind: 'text', text, placement: 'screen' } });
+const imageOption = (fill: string, i: number): OptionView => ({
+  label: String.fromCharCode(65 + i),
+  item: {
+    kind: 'image', src: fill, placement: 'screen', waitForFinish: true,
+    url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="${fill}"/></svg>`)}`,
+  },
+});
+const LONG = 'Довольно длинный вариант ответа, который не помещается в одну строку на карточке вопроса';
+const optionDemos: { title: string; question: string; options: OptionView[]; results?: { correct: boolean; answer: string }[] }[] = [
+  { title: '2 варианта', question: 'Земля круглая?', options: ['Правда', 'Ложь'].map(textOption) },
+  { title: '4 варианта: выбран неверный', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption), results: [{ correct: false, answer: 'A' }] },
+  { title: '6 вариантов: показ ответа', question: 'Сколько будет 6 × 7?', options: ['36', '40', '41', '42', '48', '49'].map(textOption).map((o) => (o.label === 'D' ? { ...o, correct: true } : o)) },
+  { title: 'Длинный текст', question: `Какой вариант короче? ${LONG}`, options: [LONG, 'Короткий', LONG, 'Средний по длине вариант'].map(textOption) },
+  { title: 'Изображения', question: 'Где зелёный?', options: ['#f24d2e', '#58d2a5', '#8176f5', '#f4a826'].map(imageOption) },
+];
+
 /** Витрина общих элементов `client/ui` (только dev, `/dev/ui`): всё, из чего собираются экраны, на одной странице. */
 export function Component() {
   const [panel, setPanel] = useState(false);
   const [confirm, setConfirm] = useState<'default' | 'destructive' | null>(null);
   const [stars, setStars] = useState<number | null>(null);
+  const media = useScreenPlayback(null);
   return (
     <div className="flex min-h-dvh flex-col text-sm">
       <TopBar title="Витрина UI">
@@ -155,6 +178,26 @@ export function Component() {
               <FitBox maxHeight={0.5} maxWidth={0.2} className="flex-1"><StageText>FitBox: текст занимает всё место блока и всегда помещается</StageText></FitBox>
             </div>
             <div className="w-[340px] rounded-2xl bg-ink p-5"><Button size="phone">Кнопка телефона</Button></div>
+          </div>
+        </Section>
+        <Section title="Варианты ответа: общий экран и телефон отвечающего">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {optionDemos.map(({ title, question, options, results = [] }) => (
+              <figure key={title} className="flex min-w-0 flex-col gap-1.5">
+                <figcaption className="text-xs text-haze">{title}</figcaption>
+                <div className="[container-type:inline-size]">
+                  <div className="flex aspect-[2/1] w-full rounded-xl bg-ink p-6 [--u:calc(100cqw/1920)]">
+                    <Content items={[{ kind: 'text', text: question, placement: 'screen' }]} media={media} options={options} results={results} />
+                  </div>
+                </div>
+              </figure>
+            ))}
+            <div className={`flex h-[560px] w-[340px] rounded-2xl p-5 text-ink ${playerBg(1)}`}>
+              <OptionForm color={1} busy={false} button="Ответить" unavailable={['A']} onSubmit={() => undefined}
+                options={[{ label: 'A', text: 'Париж' }, { label: 'B', text: LONG }, { label: 'C', text: null }]}>
+                <p className="text-[21px] font-medium">Столица Германии?</p>
+              </OptionForm>
+            </div>
           </div>
         </Section>
       </main>

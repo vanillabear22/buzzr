@@ -14,6 +14,7 @@ const issueText = {
   final_count: m.ed_one(), final_type: m.ed_normal(),
   invalid_range: m.ed_bad_range(), missing_media: m.ed_missing(),
   unsupported_media: m.ed_bad_media(), duplicate_id: m.ed_duplicate_id(),
+  invalid_options: m.ed_bad_options(),
 };
 
 /** Поле узла, к которому относится ошибка: последний строковый шаг пути. */

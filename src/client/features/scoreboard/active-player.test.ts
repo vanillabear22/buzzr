@@ -10,7 +10,7 @@ const question = (kind: Question['step']['kind']): Question => ({
   buzzes: [], answeringId: kind === 'answering' ? 'answerer' : null, nextId: null, solo: null, results: [], questionType: 'simple',
   secret: { targetId: 'receiver', theme: null, price: null, range: null },
   auction: { order: [], passed: [], bid: null, turnId: 'bidder', turnStartedAt: 0 },
-  content: [], answers: null, answerContent: null,
+  content: [], options: [], answers: null, answerContent: null,
 });
 
 describe('activePlayer', () => {

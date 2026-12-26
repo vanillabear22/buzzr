@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentItem, MediaPath, Pack, PriceRange, isSafeMediaFileName, packMediaPaths } from './schema.ts';
+import { ContentItem, MediaPath, Pack, PriceRange, Question, isSafeMediaFileName, packMediaPaths } from './schema.ts';
 
 const question = {
   price: 100,
@@ -113,6 +113,29 @@ describe('Pack', () => {
   it('отклоняет неизвестный тип вопроса', () => {
     const bad = { ...pack, rounds: [{ ...pack.rounds[0], themes: [{ name: 'Т', questions: [{ ...question, type: 'auction' }] }] }] };
     expect(Pack.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('варианты ответа', () => {
+  const option = (label: string, item: unknown = { kind: 'text', text: label, placement: 'screen' }) => ({ label, item });
+  const image = { kind: 'image', src: 'Images/b.png', placement: 'screen', waitForFinish: true };
+  const parse = (options: unknown, answers = ['A']) => Question.safeParse({
+    price: 100, type: 'simple', content: [], answerContent: [], answers, wrongAnswers: [], authors: [], sources: [], options,
+  });
+
+  it('необязательны; от двух, метки уникальны, правильная — среди них', () => {
+    expect(parse(undefined).success).toBe(true);
+    expect(parse([option('A'), option('B', image)]).success).toBe(true);
+    expect(parse([option('A')]).success).toBe(false);
+    expect(parse([option('A'), option('A')]).success).toBe(false);
+    expect(parse([option('A'), option('B')], ['C']).success).toBe(false);
+    expect(parse([option('A'), option('B')], []).success).toBe(false);
+    expect(parse([option('A'), option('B', { ...image, kind: 'video', src: 'Video/b.mp4' })]).success).toBe(false);
+  });
+
+  it('изображение варианта — среди медиа пакета', () => {
+    const question = parse([option('A'), option('B', image)]).data!;
+    expect([...packMediaPaths({ rounds: [{ themes: [{ questions: [question] }] }] })]).toEqual(['Images/b.png']);
   });
 });
 

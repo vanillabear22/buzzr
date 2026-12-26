@@ -44,3 +44,17 @@ it('не выпускает неполные, повреждённые или с
   expect(() => serializeV5({ ...sample(), name: '\0' })).toThrow(SiqExportError);
   expect(() => exportSiq({ ...sample(), tags: [''] }, media)).toThrow(SiqExportError);
 });
+
+it('варианты ответа переживают экспорт и импорт без предупреждений', () => {
+  const pack = sample();
+  const question = pack.rounds[0]!.themes[0]!.questions[0]!;
+  question.answers = ['B'];
+  question.options = [
+    { label: 'A', item: { kind: 'text', text: 'Фейк & "правда"', placement: 'screen' } },
+    { label: 'B', item: { kind: 'image', src: 'Images/extra.png', placement: 'screen', waitForFinish: true } },
+  ];
+  const result = importSiq(exportSiq(pack, media));
+  expect(result.report.warnings).toEqual([]);
+  expect(result.pack.rounds[0]?.themes[0]?.questions[0]).toMatchObject({ answers: ['B'], options: question.options });
+  expect(result.media.map(({ path }) => path)).toContain('Images/extra.png');
+});

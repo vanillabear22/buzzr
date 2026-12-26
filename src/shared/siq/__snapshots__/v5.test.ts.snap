@@ -202,18 +202,6 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
           "theme": "Тема",
         },
         "params": {
-          "name": "answerOptions",
-          "reason": "unsupported",
-        },
-      },
-      {
-        "code": "unsupported_param",
-        "location": {
-          "question": 600,
-          "round": "Грязный",
-          "theme": "Тема",
-        },
-        "params": {
           "name": "foo",
           "reason": "unknown",
         },
@@ -241,6 +229,18 @@ exports[`parseV5: снапшоты > грязный пакет 1`] = `
         "params": {
           "name": "price",
           "reason": "invalid_format",
+        },
+      },
+      {
+        "code": "unsupported_param",
+        "location": {
+          "question": 600,
+          "round": "Грязный",
+          "theme": "Тема",
+        },
+        "params": {
+          "name": "answerOptions",
+          "reason": "unsupported",
         },
       },
       {

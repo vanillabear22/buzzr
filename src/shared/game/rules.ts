@@ -39,6 +39,17 @@ export function nextInQueue(settings: GameSettings, buzzes: readonly { playerId:
   return buzzes.find((buzz) => !excluded.includes(buzz.playerId))?.playerId ?? null;
 }
 
+/** Вердикт системы: с вариантами — совпала ли метка с правильной; без них `null`, решает ведущий. */
+export function checkAnswer(question: Question, answer: string): boolean | null {
+  return question.options ? answer === question.answers[0] : null;
+}
+
+/** Ответ строкой для людей: «метка. текст», у изображения — метка; без вариантов ответ как есть. */
+export function answerText(question: Question | undefined, answer: string): string {
+  const option = question?.options?.find(({ label }) => label === answer);
+  return option?.item.kind === 'text' ? `${option.label}. ${option.item.text}` : answer;
+}
+
 type StakeStep = Extract<Step, { kind: 'stake' }>;
 
 export interface StakeOptions {

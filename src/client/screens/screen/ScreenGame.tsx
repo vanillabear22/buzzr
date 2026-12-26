@@ -80,7 +80,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                 <FinalScreen
                   phase={phase}
                   players={view.players}
-                  question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} />}
+                  question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} options={phase.options} optionsNow />}
                   answerContent={phase.answerContent ? <Content items={items} media={media} answers={phase.answers} /> : undefined}
                 />
               </>
@@ -107,6 +107,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   price={question.price}
                   items={items}
                   answers={question.answers}
+                  options={question.options}
+                  optionsNow={question.step.kind !== 'reading'}
                   results={question.results}
                   media={media}
                   timer={question.step.kind === 'open' || question.step.kind === 'answering' ? question.timer : null}

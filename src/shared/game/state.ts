@@ -169,6 +169,15 @@ export const FinalPhase = z.object({
 });
 export type FinalPhase = z.infer<typeof FinalPhase>;
 
+/** Итог одного ответа в вопросе (публичный): кто отвечал, верно ли, на сколько изменился счёт. */
+export const AnswerResult = z.object({
+  playerId: ParticipantId,
+  correct: z.boolean(),
+  delta: z.int(),
+  /** Метка варианта, выбранного на телефоне; нет — отвечали вслух. */
+  answer: z.string().optional(),
+});
+
 /** Фаза игры. */
 export const Phase = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lobby') }),
@@ -185,7 +194,7 @@ export const Phase = z.discriminatedUnion('kind', [
     /** Отвечает один игрок (`noRisk`, `secret`, `stake`): выигрыш и штраф. `null` — обычный вопрос. */
     solo: z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() }).nullable().default(null),
     /** Итоги ответов в этом вопросе по порядку (публичные данные). */
-    results: z.array(z.object({ playerId: ParticipantId, correct: z.boolean(), delta: z.int() })).default([]),
+    results: z.array(AnswerResult).default([]),
     step: Step,
   }),
   FinalPhase,
@@ -222,7 +231,7 @@ export const AnswerRecord = z.object({
   correct: z.boolean(),
   delta: z.number(),
   final: z.literal(true).optional(),
-  /** Введённый текст ответа финала. */
+  /** Ответ с телефона: текст финала или выбранный вариант. */
   text: z.string().optional(),
 });
 export type AnswerRecord = z.infer<typeof AnswerRecord>;

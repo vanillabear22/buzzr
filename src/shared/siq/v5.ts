@@ -1,4 +1,4 @@
-import type { ContentItem, Pack, PriceRange, Question, QuestionType, Round, Theme } from '../pack/index.ts';
+import { AnswerOptions, type ContentItem, type Pack, type PriceRange, type Question, type QuestionType, type Round, type Theme } from '../pack/index.ts';
 import { createRefResolver, inherit, readAnswers, readInfo, type InfoRefResolver } from './info.ts';
 import type { MediaKind, ParseContext, WarningLocation } from './types.ts';
 import { attr, child, children, parseBool, parseDuration, parseInteger, text, type XmlNode } from './xml.ts';
@@ -17,6 +17,7 @@ import { attr, child, children, parseBool, parseDuration, parseInteger, text, ty
  * - неизвестный тип вопроса играется как `simple` + `unknown_question_type`; `stakeAll`/`forAll` → `simple`
  *   + `unsupported_question_type` (тип пока не поддерживается); неизвестный тип раунда → `standard` + `unknown_round_type`;
  * - допуск числового ответа сохраняет в комментарии ведущему, если автор не указал его в тексте;
+ * - выбор из вариантов (`answerType=select`) с непригодными вариантами играется с текстовым ответом;
  * - неподдерживаемые параметры → `unsupported_param`; неизвестный `item type` → `unknown_content_type`;
  * - медиа-элементы с `isRef=false` (внешние URL) отбрасывает с `ctx.warn('external_media', ...)`;
  * - файлы с `isRef=true` разрешает через `ctx.resolveMedia(kind, имя, location)`; `null` → элемент пропускается;
@@ -143,11 +144,7 @@ const DIRECT_TYPES = new Map<string, QuestionType>([
   ['bagcat', 'secret'],
 ]);
 const UNSUPPORTED_QUESTION_TYPES = new Set(['stakeAll', 'forAll']);
-const UNSUPPORTED_PARAMS = new Set([
-  'answerOptions',
-  'answerDuration',
-  'completionMode',
-]);
+const UNSUPPORTED_PARAMS = new Set(['answerDuration', 'completionMode']);
 
 function parseQuestion(
   node: XmlNode,
@@ -193,6 +190,7 @@ function parseQuestion(
   let selectionMode: Question['selectionMode'];
   let answerType: string | undefined;
   let answerDeviation: string | undefined;
+  let answerOptions: XmlNode | undefined;
 
   for (const param of children(child(node, 'params') ?? {}, 'param')) {
     const paramName = attr(param, 'name') ?? '';
@@ -208,6 +206,9 @@ function parseQuestion(
         break;
       case 'answerDeviation':
         answerDeviation = text(param);
+        break;
+      case 'answerOptions':
+        answerOptions = param;
         break;
       case 'theme': {
         const value = text(param);
@@ -262,7 +263,33 @@ function parseQuestion(
   if (theme) question.theme = theme;
   if (priceRange) question.priceRange = priceRange;
   if (selectionMode) question.selectionMode = selectionMode;
+  if (answerType === 'select') {
+    const options = parseOptions(answerOptions, answers[0], ctx, location);
+    if (options) {
+      question.options = options;
+      question.answers = answers.slice(0, 1);
+    } else {
+      ctx.warn('unsupported_param', { name: 'answerOptions', reason: 'invalid_format' }, location);
+    }
+  } else if (answerOptions) {
+    ctx.warn('unsupported_param', { name: 'answerOptions', reason: 'unsupported' }, location);
+  }
   return question;
+}
+
+/** Варианты ответа; `undefined`, если выбирать не из чего или правильного варианта среди них нет. */
+function parseOptions(
+  group: XmlNode | undefined,
+  right: string | undefined,
+  ctx: ParseContext,
+  location: WarningLocation,
+): Question['options'] {
+  const options = children(group ?? {}, 'param').flatMap((param) => {
+    const item = parseItems(param, ctx, location)[0];
+    return item ? [{ label: attr(param, 'name')?.trim() ?? '', item }] : [];
+  });
+  const parsed = AnswerOptions.safeParse(options);
+  return parsed.success && parsed.data.some(({ label }) => label === right) ? parsed.data : undefined;
 }
 
 function numericAnswerNote(
@@ -274,7 +301,7 @@ function numericAnswerNote(
   location: WarningLocation,
 ): string | undefined {
   const isNumeric = answerType === 'number';
-  if (answerType !== undefined && answerType !== 'text' && !isNumeric) {
+  if (answerType !== undefined && !['text', 'number', 'select'].includes(answerType)) {
     ctx.warn('unsupported_param', { name: 'answerType', reason: 'unsupported' }, location);
   }
   if (answerDeviation === undefined) return undefined;

@@ -1,6 +1,6 @@
 import { StageText } from '@/ui/stage-text';
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Trash2, Type } from 'lucide-react';
 import { m } from '@/i18n';
 import { requestEditor } from '@/lib/editor';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { QuestionType, type ContentItem } from '../../../shared/pack/schema.ts';
 import type { Cell } from './use-draft.ts';
 
 import { names } from './names.ts';
+import { addOption, editOptions, removeOption } from './options.ts';
 import { TypeIcon } from './TypeIcon.tsx';
 
 export function Field({ title, value, set, field }: {
@@ -59,13 +60,15 @@ export function Asset({ id, item }: { id: string; item: Exclude<ContentItem, { k
 
 export type Attach = (file: File, apply: (path: string) => void) => void;
 
-function FileButton({ attach, apply, title }: {
-  attach: Attach; apply: (path: string) => void; title: string;
+const IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
+
+function FileButton({ attach, apply, title, accept = IMAGES + ',audio/mpeg,audio/mp4,video/mp4' }: {
+  attach: Attach; apply: (path: string) => void; title: string; accept?: string;
 }) {
   return <label className="relative inline-flex h-[34px] cursor-pointer items-center rounded-lg bg-muted px-3 text-[13px] font-semibold hover:bg-accent focus-within:ring-2 focus-within:ring-primary">
     {title}
     <input type="file" className="absolute inset-0 w-full cursor-pointer opacity-0"
-      accept="image/png,image/jpeg,image/webp,image/gif,image/avif,audio/mpeg,audio/mp4,video/mp4"
+      accept={accept}
       onChange={(e) => {
         const file = e.target.files?.[0];
         if (file) attach(file, apply);
@@ -104,6 +107,43 @@ function Blocks({ id, items, apply, attach, title, field, error }: {
       <FileButton title={m.ed_media()} attach={attach} apply={(p) => apply((list) => list.push(block(p)))} />
     </div>
   </section><Problem texts={error} /></div>;
+}
+
+/** Варианты ответа: заменяют список правильных ответов, правильный отмечен переключателем. */
+function Options({ id, q, set, attach, error }: {
+  id: string; q: Cell; set: SetCell; attach: Attach; error?: string[] | undefined;
+}) {
+  const [badImage, setBadImage] = useState(false);
+  const options = q.options ?? [];
+  return <div className="grid gap-1.5"><section tabIndex={-1} data-field="options" className={cn('space-y-3 rounded-lg bg-bar p-3', error && 'ring-1 ring-destructive')}>
+    <h3 className="text-[13px] font-semibold text-haze">{m.ed_options()}</h3>
+    {options.map(({ label, item }, i) => <div key={i} className="flex flex-wrap items-center gap-2">
+      <label className="flex items-center gap-2 font-title font-semibold">
+        <input type="radio" name={q.id + '-right'} className="accent-primary" aria-label={m.ed_option_right({ label })} title={m.ed_option_right({ label })}
+          checked={q.answers[0] === label} onChange={() => set((x) => { x.answers = [label]; })} />
+        {label}
+      </label>
+      <div className="min-w-40 flex-1">
+        {item.kind === 'text'
+          ? <Input aria-label={m.ed_option({ label })} className="text-paper" value={item.text}
+            onChange={(e) => set((x) => { x.options![i]!.item = { ...item, text: e.target.value }; })} />
+          : <Asset id={id} key={item.src} item={item} />}
+      </div>
+      {[-1, 1].map((delta) => <Button key={delta} variant="secondary" size="icon-sm"
+        disabled={!options[i + delta]} aria-label={delta < 0 ? m.ed_up() : m.ed_down()} title={delta < 0 ? m.ed_up() : m.ed_down()}
+        onClick={() => set((x) => editOptions(x, (list) => { list.splice(i + delta, 0, ...list.splice(i, 1)); }))}>{delta < 0 ? <ChevronUp /> : <ChevronDown />}</Button>)}
+      <FileButton title={item.kind === 'text' ? m.ed_option_image() : m.ed_replace()} accept={IMAGES} attach={attach} apply={(src) => {
+        const image = src.startsWith('Images/');
+        setBadImage(!image);
+        if (image) set((x) => { x.options![i]!.item = { kind: 'image', src, placement: 'screen', waitForFinish: true }; });
+      }} />
+      {item.kind === 'image' && <Button size="icon-sm" variant="secondary" aria-label={m.ed_option_text()} title={m.ed_option_text()}
+        onClick={() => set((x) => { x.options![i]!.item = { kind: 'text', text: '', placement: 'screen' }; })}><Type /></Button>}
+      <Button size="icon-sm" variant="ghost" className="text-haze hover:text-destructive" aria-label={m.packs_delete()} title={m.packs_delete()}
+        onClick={() => set((x) => removeOption(x, i))}><Trash2 /></Button>
+    </div>)}
+    <Button variant="secondary" size="bar" onClick={() => set(addOption)}>{m.ed_add_option()}</Button>
+  </section><Problem texts={badImage ? [m.ed_cover_format(), ...error ?? []] : error} /></div>;
 }
 
 export function Question({ id, q, set, final, attach, errors }: {
@@ -155,7 +195,10 @@ export function Question({ id, q, set, final, attach, errors }: {
         <Blocks title={m.ed_question()} field="content" error={errors.content} id={id} items={q.content} attach={attach} apply={(fn) => set((x) => fn(x.content))} />
       </div>
       <div className="grid min-w-0 gap-4">
-        <Lines title={m.ed_answers()} field="answers" error={errors.answers} value={q.answers} set={(v) => set((x) => { x.answers = v; })} />
+        {q.options?.length ? <Options id={id} q={q} set={set} attach={attach} error={errors.options} /> : <>
+          <Lines title={m.ed_answers()} field="answers" error={errors.answers} value={q.answers} set={(v) => set((x) => { x.answers = v; })} />
+          {q.type !== 'secretNoQuestion' && <Button variant="secondary" size="bar" className="justify-self-start" onClick={() => set(addOption)}>{m.ed_add_options()}</Button>}
+        </>}
         <Blocks title={m.ed_reveal()} field="answerContent" error={errors.answerContent} id={id} items={q.answerContent} attach={attach} apply={(fn) => set((x) => fn(x.answerContent))} />
         <details className="rounded-lg bg-bar">
           <summary className="cursor-pointer rounded-lg p-3 text-[13px] font-semibold text-haze outline-none select-none hover:text-paper focus-visible:ring-2 focus-visible:ring-primary">
@@ -173,10 +216,20 @@ export function Question({ id, q, set, final, attach, errors }: {
     <Panel title={answer ? m.play_correct_answer() : m.ed_question()} open={preview} onOpenChange={show}
       footer={<Button onClick={() => reveal(!answer)}>{answer ? m.ed_question() : m.ed_reveal()}</Button>}>
       <div className="grid min-h-60 content-center gap-5 rounded-xl bg-ink p-6 text-center text-[32px] wrap-anywhere">
-        {answer && q.answers.filter((a) => a.trim()).map((a, i) => <p key={i} className="font-semibold">{a}</p>)}
+        {answer && !q.options?.length && q.answers.filter((a) => a.trim()).map((a, i) => <p key={i} className="font-semibold">{a}</p>)}
         {(answer ? q.answerContent : q.content).map((item, i) => item.kind === 'text'
           ? <StageText key={i} replic={item.placement === 'replic'}>{item.text}</StageText>
           : <Asset key={item.src + i} id={id} item={item} />)}
+        {!!q.options?.length && <ul aria-label={m.ed_options()} className="grid grid-cols-2 gap-3 text-left text-2xl">
+          {q.options.map(({ label, item }) => {
+            const right = answer && label === q.answers[0];
+            return <li key={label} className={cn('flex min-w-0 items-center gap-3 rounded-xl bg-muted p-3', right && 'ring-2 ring-emerald-400 ring-inset')}>
+              <span className="font-title font-bold text-haze">{label}</span>
+              <div className="min-w-0 flex-1">{item.kind === 'text' ? item.text : <Asset id={id} item={item} />}</div>
+              {right && <Check role="img" aria-label={m.play_correct_answer()} className="shrink-0 text-emerald-400" />}
+            </li>;
+          })}
+        </ul>}
       </div>
     </Panel>
   </div>;

@@ -43,6 +43,7 @@ export function resumeTimes(state: State, at: number): State {
 export function blockedOnPause(action: Action): boolean {
   switch (action.type) {
     case 'buzz':
+    case 'chooseOption':
       return true;
     case 'giveSecret':
     case 'choosePrice':

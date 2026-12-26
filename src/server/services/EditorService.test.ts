@@ -118,3 +118,21 @@ it('при импорте сохраняет хвосты JPEG и PNG и раз�
     .toEqual(['.avif', '.gif', '.jpg', '.m4a', '.png', '.webp']);
   await expect(service.upload(doc.id, png.subarray(0, -5))).rejects.toMatchObject({ code: 'unsupported_media' });
 });
+
+it('изображения вариантов копируются с вопросом, неподдерживаемое становится пустым вариантом', async () => {
+  const option = (label: string, file: string) => `<param name="${label}" type="content"><item type="image" isRef="True">${file}</item></param>`;
+  const preview = await service.preview(buildSiq({
+    contentXml: `<package version="5" name="А"><rounds><round name="Р"><themes><theme name="Т"><questions><question price="1">
+      <params><param name="question" type="content"><item>Кто?</item></param><param name="answerType">select</param>
+      <param name="answerOptions" type="group">${option('A', 'a.png')}${option('B', 'b.bmp')}</param></params>
+      <right><answer>A</answer></right></question></questions></theme></themes></round></rounds></package>`,
+    files: { 'Images/a.png': png, 'Images/b.bmp': 'BM\0\0\0\0' },
+  }));
+  const doc = (await service.confirm(preview.importId, true))!;
+  const options = doc.draft.rounds[0]!.themes[0]!.questions[0]!.options!;
+  expect(options).toMatchObject([{ item: { kind: 'image', src: doc.media[0]!.path } }, { item: { kind: 'text', text: '' } }]);
+  await expect(service.snapshot(doc)).rejects.toMatchObject({ code: 'draft_invalid', issues: [{ code: 'invalid_options' }] });
+  options[1]!.item = { ...options[0]!.item };
+  const saved = await service.save(doc, doc.draft);
+  expect((await service.snapshot(saved)).media).toHaveLength(1);
+});

@@ -41,6 +41,8 @@ export const Action = z.discriminatedUnion('type', [
   /** Шлёт сервер по таймеру (`nextDeadline`). */
   z.object({ type: z.literal('timeout'), at, random }),
   z.object({ type: z.literal('judge'), at, correct: z.boolean() }),
+  /** Отвечающий выбрал вариант на телефоне: вердикт выносит система. */
+  z.object({ type: z.literal('chooseOption'), at, by: ParticipantId, label: z.string() }),
   z.object({ type: z.literal('reveal'), at }),
   /** Абсолютное значение счёта. */
   z.object({ type: z.literal('adjustScore'), at, playerId: ParticipantId, score: z.number() }),

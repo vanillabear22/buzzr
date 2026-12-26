@@ -1,5 +1,5 @@
 import { strFromU8 } from 'fflate';
-import { Pack, type Round } from '../pack/index.ts';
+import { Pack, packMediaPaths, type Round } from '../pack/index.ts';
 import { createParseSession } from './media.ts';
 import {
   SiqImportError,
@@ -47,21 +47,6 @@ function removeEmpty(rounds: Round[], warnings: ImportWarning[]): Round[] {
     result.push({ ...round, themes });
   }
   return result;
-}
-
-function usedPaths(pack: Pack): Set<string> {
-  const paths = new Set<string>();
-  if (pack.logo) paths.add(pack.logo);
-  for (const round of pack.rounds) {
-    for (const theme of round.themes) {
-      for (const question of theme.questions) {
-        for (const item of [...question.content, ...question.answerContent]) {
-          if (item.kind !== 'text') paths.add(item.src);
-        }
-      }
-    }
-  }
-  return paths;
 }
 
 /** v4: цели ссылок `@id` — `Texts/authors.xml` (`<Authors>`) и `Texts/sources.xml` (`<Sources>`); битый файл — как нет. */
@@ -131,7 +116,7 @@ export function importSiq(bytes: Uint8Array, options: OpenZipOptions = {}): SiqI
   }
 
   const media: MediaFile[] = [];
-  for (const path of usedPaths(pack)) {
+  for (const path of packMediaPaths(pack)) {
     const file = usedMedia.get(path);
     if (file) media.push(file);
   }

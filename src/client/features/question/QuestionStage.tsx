@@ -3,12 +3,13 @@ import { StageText } from '@/ui/stage-text';
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import type { ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
+import type { AnswerResultView, OptionView, ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
-import { contentSequence, readingTimeMs } from './sequence.ts';
+import { Options } from './Options.tsx';
+import { contentSequence, optionsShown, readingTimeMs } from './sequence.ts';
 import type { ScreenPlayback } from './use-media-playback.ts';
 
 type ContentProps = {
@@ -16,6 +17,10 @@ type ContentProps = {
   media: ScreenPlayback;
   /** Правильные ответы, которые уже видны рядом: их текст в контенте не повторяется. */
   answers?: readonly string[] | null;
+  options?: readonly OptionView[];
+  results?: readonly Pick<AnswerResultView, 'correct' | 'answer'>[];
+  /** Варианты видны сразу, а не по одному после вопроса. */
+  optionsNow?: boolean;
   /** Правильный ответ над контентом: тексты контента становятся мелким пояснением. */
   children?: React.ReactNode;
 };
@@ -25,26 +30,33 @@ export function Content(props: ContentProps) {
   return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, media, answers, children }: ContentProps) {
+function ContentPlayback({ items, media, answers, options = [], results = [], optionsNow = false, children }: ContentProps) {
   const [start, setStart] = useState(0);
   const [aspects, setAspects] = useState<Readonly<Record<number, number>>>({});
   const { end, waitingIndex } = contentSequence(items, start);
-  const layout = layoutContent(items.slice(0, end), start, answers ?? []);
+  const shown = optionsShown(items, start, optionsNow);
+  const optionsBlock = options.length > 0 && shown !== 'hidden'
+    ? <Options options={options} results={results} stagger={shown === 'stagger'} />
+    : null;
+  const rightOption = options.flatMap(({ item, correct }) => (correct && item.kind === 'text' ? [item.text] : []));
+  const layout = layoutContent(items.slice(0, end), start, [...(answers ?? []), ...rightOption]);
   // Звук без картинки: на экране эквалайзер последнего клипа.
   const audios = [...layout.audios, ...layout.backgroundAudios];
   const equalizerIndex = layout.visuals.length === 0 ? Math.max(...audios.map((item) => item.index)) : null;
   const compact = Boolean(children);
+  // Варианты-картинки и сами занимают всю ширину: картинку вопроса рядом не ставим.
+  const imageOptions = options.some(({ item }) => item.kind !== 'text');
   const hasText = compact || layout.texts.length > 0 || layout.replics.length > 0;
   // Узкие картинки рядом с текстом выходят крупнее, чем под ним. Пока размеры не известны — под ним.
   const totalAspect = layout.visuals.reduce((sum, item) => sum + (aspects[item.index] ?? Infinity), 0);
   // shortcut: при смене размера окна пересчитается со следующим обновлением экрана, слушать resize — если станет заметно.
-  const beside = hasText && layout.visuals.length > 0 && totalAspect < 0.8 * (window.innerWidth / window.innerHeight);
+  const beside = (hasText || optionsBlock !== null) && !imageOptions && layout.visuals.length > 0 && totalAspect < 0.8 * (window.innerWidth / window.innerHeight);
   // До трёх — в ряд, ширина по пропорциям; больше — два ряда поровну.
   const visualColumns = layout.visuals.length <= 3
     ? layout.visuals.map((item) => `minmax(0, ${Math.round((aspects[item.index] ?? 1) * 100)}fr)`).join(' ')
     : `repeat(${Math.ceil(layout.visuals.length / 2)}, minmax(0, 1fr))`;
   // Картинки и видео в приоритете: короткий текст над ними не раздуваем.
-  const maxHeight = beside ? 0.16 : layout.visuals.length > 0 ? 0.1 : audios.length > 0 ? 0.15 : 0.22;
+  const maxHeight = options.length > 0 ? (layout.visuals.length > 0 || imageOptions ? 0.07 : 0.1) : beside ? 0.16 : layout.visuals.length > 0 ? 0.1 : audios.length > 0 ? 0.15 : 0.22;
   const complete = useCallback(() => {
     setStart((previous) => Math.max(previous, waitingIndex + 1));
   }, [waitingIndex]);
@@ -66,7 +78,7 @@ function ContentPlayback({ items, media, answers, children }: ContentProps) {
       maxWidth={beside ? 0.05 : maxHeight / 2}
       className={cn('flex-1 text-center', beside ? 'flex-row items-center-safe gap-[calc(var(--u)*48)]' : 'items-center gap-[calc(var(--u)*18)]')}
     >
-      {hasText && (
+      {(hasText || (beside && optionsBlock)) && (
         <div className={cn('flex max-w-full shrink-0 flex-col items-center gap-[calc(var(--u)*18)]', beside && 'min-w-0 flex-1 shrink')}>
           {children}
           {layout.texts.map((text, i) => (
@@ -75,6 +87,7 @@ function ContentPlayback({ items, media, answers, children }: ContentProps) {
           {layout.replics.map((text, i) => (
             <StageText key={i} compact={compact} replic>{text}</StageText>
           ))}
+          {beside && optionsBlock}
         </div>
       )}
       {layout.visuals.length > 0 && (
@@ -102,6 +115,7 @@ function ContentPlayback({ items, media, answers, children }: ContentProps) {
           ))}
         </div>
       )}
+      {!beside && optionsBlock}
       {audios.map((item) => (
         <PlaybackBlock
           key={item.index}
@@ -125,7 +139,9 @@ export interface QuestionStageProps {
   /** Пусто, пока сервер не открыл вопрос: в карточке тема и цена. */
   items: readonly ScreenContentItem[];
   answers: readonly string[] | null;
-  results: readonly { correct: boolean }[];
+  options: readonly OptionView[];
+  optionsNow: boolean;
+  results: readonly Pick<AnswerResultView, 'correct' | 'answer'>[];
   media: ScreenPlayback;
   /** Полоса времени сверху карточки (окно кнопки или ответ). */
   timer: TimerView | null;
@@ -140,7 +156,7 @@ export interface QuestionStageProps {
 /** Карточка вопроса на общем экране (Main, TV-*): раскрывается из ячейки табло (shared layout), на reveal показывает ответ. */
 export function QuestionStage(props: QuestionStageProps) {
   const reduced = useReducedMotion();
-  const { answers, items, media, answererColor, results } = props;
+  const { answers, items, media, options, optionsNow, answererColor, results } = props;
   const [mainAnswer = '', ...otherAnswers] = answers ?? [];
   const countdown = useCountdown(props.timer);
   const [verdict, setVerdict] = useState<{ count: number; correct: boolean | null }>({
@@ -155,7 +171,7 @@ export function QuestionStage(props: QuestionStageProps) {
   }
   // Вопрос — одно видео: кадр на всю карточку, без полей (макет TV-Video).
   const layout = layoutContent(items);
-  const bleed = !answers && !props.cover && layout.texts.length === 0 && layout.replics.length === 0
+  const bleed = !answers && !props.cover && options.length === 0 && layout.texts.length === 0 && layout.replics.length === 0
     && layout.visuals.length === 1 && layout.visuals[0]?.kind === 'video';
   return (
     <motion.section
@@ -197,10 +213,12 @@ export function QuestionStage(props: QuestionStageProps) {
             transition={{ duration: 0.25 }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <Content items={items} media={media} answers={answers}>
-              <p className="max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance">{mainAnswer}</p>
-              {otherAnswers.length > 0 && <StageText compact>{otherAnswers.join(' · ')}</StageText>}
-            </Content>
+            {options.length > 0 ? <Content items={items} media={media} answers={answers} options={options} results={results} optionsNow /> : (
+              <Content items={items} media={media} answers={answers}>
+                <p className="max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance">{mainAnswer}</p>
+                {otherAnswers.length > 0 && <StageText compact>{otherAnswers.join(' · ')}</StageText>}
+              </Content>
+            )}
           </motion.div>
         ) : items.length === 0 ? (
           <FitBox maxHeight={0.22} maxWidth={0.0875} className="flex-1 items-center gap-[0.35em] text-center">
@@ -208,7 +226,7 @@ export function QuestionStage(props: QuestionStageProps) {
             <p className="font-title leading-none font-bold text-haze tabular-nums">{props.price}</p>
           </FitBox>
         ) : (
-          <Content key={props.layoutId} items={items} media={media} />
+          <Content key={props.layoutId} items={items} media={media} options={options} results={results} optionsNow={optionsNow} />
         )}
         {props.children}
       </div>
