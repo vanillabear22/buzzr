@@ -116,6 +116,8 @@ describe('removePlayer', () => {
     const state = must(remove(offline(board, 'p1'), 'p1'));
     expect(state.players.map((p) => p.id)).toEqual(['p2', 'p3']);
     expect(state.game?.chooserId).toBeNull();
+    // отмена не возвращает ход удалённому
+    expect(run(state, { type: 'undo', at: 2 }).game?.chooserId).toBeNull();
   });
 
   it('в игре: занятого в шаге — player_busy, после показа ответа — можно', () => {

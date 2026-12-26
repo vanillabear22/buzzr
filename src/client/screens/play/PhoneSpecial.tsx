@@ -1,5 +1,6 @@
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
+import { CatPrice } from '@/features/bids/SpecialStage';
 import { AmountForm, SecretStake, StakeForm } from '@/features/bids/StakeForm';
 import { TimerBar } from '@/features/buzzer/TimerBar';
 import { AnswerForm } from '@/features/question/AnswerForm';
@@ -56,6 +57,7 @@ function GiveSecret({ phase, view, targets, busy, send }: { phase: Question; vie
       <div className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
         <p className="text-[15px] font-semibold">{m.game_cat()} · {phase.themeName}</p>
         <h1 className={cn(title, 'text-[34px]')}>{m.game_give_secret()}</h1>
+        {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
         {!targets.includes(view.me.id) && <p className="text-lg leading-[1.4]">{m.play_cat_not_self()}</p>}
       </div>
       <div className="flex flex-col gap-2">
@@ -174,7 +176,9 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
   } else if (step === 'secretGive') {
     body = controls.kind === 'giveSecret'
       ? <GiveSecret phase={phase} view={view} targets={controls.targets} busy={busy} send={send} />
-      : <OtherTurn kicker={`${m.game_cat()} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })} />;
+      : <OtherTurn kicker={`${m.game_cat()} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })}>
+          {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
+        </OtherTurn>;
   } else if (step === 'secretPrice') {
     const receiver = byId(phase.secret?.targetId);
     body = controls.kind === 'choosePrice'
@@ -205,10 +209,14 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         <p className="text-[15px] font-semibold">{typeLabel(phase.questionType)} · {phase.themeName}</p>
         <h1 className={cn(title, 'text-[60px]')}>{m.play_answer_now()}</h1>
         {stake}
+        <Countdown phase={phase} />
         <p className="mt-3 text-base leading-[1.45]">{m.play_solo_hint()}</p>
       </div>
     ) : (
-      <OtherTurn player={byId(phase.solo.playerId)} text={m.play_answering({ name: byId(phase.solo.playerId)?.name ?? '' })}>{stake}</OtherTurn>
+      <OtherTurn player={byId(phase.solo.playerId)} text={m.play_answering({ name: byId(phase.solo.playerId)?.name ?? '' })}>
+        {stake}
+        <div className="w-[220px]"><Countdown phase={phase} /></div>
+      </OtherTurn>
     );
   } else if (step === 'reveal' && phase.questionType === 'secretNoQuestion' && phase.solo) {
     const winner = byId(phase.solo.playerId);

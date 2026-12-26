@@ -114,6 +114,10 @@ function setup() {
   let n = 0;
   const random: RoomRandom = { int: (max) => (n++ * 7) % max, token: () => `tok${n++}`, fraction: () => 0 };
   const logger = { error: vi.fn() };
+  const addresses = [
+    { address: '192.168.1.5', interfaceName: 'Wi-Fi' },
+    { address: '10.0.0.2', interfaceName: 'Eth' },
+  ];
   const build = (extra: Partial<RoomServiceDeps> = {}) =>
     new RoomService({
       ...extra,
@@ -122,15 +126,12 @@ function setup() {
       now: clock.now,
       random,
       scheduler: clock,
-      addresses: () => [
-        { address: '192.168.1.5', interfaceName: 'Wi-Fi' },
-        { address: '10.0.0.2', interfaceName: 'Eth' },
-      ],
+      addresses: () => addresses,
       publicPort: 3000,
       logger,
       history,
     });
-  return { rooms: build(), build, broadcaster, packs, logger, clock, history };
+  return { rooms: build(), build, broadcaster, packs, logger, clock, history, addresses };
 }
 
 function codeOf(error: unknown): string | undefined {
@@ -250,6 +251,16 @@ describe('RoomService', () => {
     const { code, hostToken } = rooms.createRoom();
     expect(() => rooms.resumeHost(code, hostToken)).not.toThrow();
     expect(() => rooms.resumeHost(code, 'bad')).toThrowError(expect.objectContaining({ code: 'not_found' }));
+  });
+
+  it('выбранный адрес пропал: при возврате пульта экран получает новую ссылку', () => {
+    const { rooms, broadcaster, addresses } = setup();
+    const { code, hostToken } = rooms.createRoom();
+    addresses.shift();
+    rooms.resumeHost(code, hostToken);
+    expect(broadcaster.joinUrls).toEqual([`http://10.0.0.2:3000/join/${code}`]);
+    rooms.resumeHost(code, hostToken);
+    expect(broadcaster.joinUrls).toHaveLength(1);
   });
 
   it('setAddress принимает только адрес из списка и шлёт его хосту', () => {

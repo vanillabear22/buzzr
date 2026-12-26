@@ -9,8 +9,11 @@ type SpecialAction = Extract<Action, { type: 'giveSecret' | 'choosePrice' | 'sta
 
 export function initialStep(state: State, question: Question, chooserId: string, at: number): Step {
   if (question.type.startsWith('secret')) return { kind: 'secretGive' };
-  if (question.type === 'stake') return { kind: 'stake', order: turnOrder(state.players, chooserId),
-    bid: null, passed: [], turnId: chooserId, turnStartedAt: at };
+  if (question.type === 'stake') {
+    // выбирающего могли удалить из игры: тогда торги начинает первый по очереди
+    const order = turnOrder(state.players, chooserId);
+    return { kind: 'stake', order, bid: null, passed: [], turnId: order[0] ?? chooserId, turnStartedAt: at };
+  }
   return { kind: 'reading', startedAt: at, intro: state.settings.showQuestionIntro };
 }
 

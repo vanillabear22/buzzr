@@ -19,6 +19,16 @@ function Name({ player }: { player: PlayerPublic | undefined }) {
   return <span style={player ? { color: playerHex(player.color) } : undefined}>{player?.name ?? m.game_player_fallback()}</span>;
 }
 
+/** Цена кота: одна или диапазон «от … до …». */
+export function CatPrice({ range: { min, max }, className }: { range: { min: number; max: number }; className?: string }) {
+  return (
+    <p className={className}>
+      {min === max ? m.game_cat_price() : m.game_cat_price_from()} <span className="font-mono">{formatScore(min)}</span>
+      {min !== max && <> {m.game_cat_price_to()} <span className="font-mono">{formatScore(max)}</span></>}
+    </p>
+  );
+}
+
 /** Торги на общем экране (Screen-Auction, Screen-Auction-AllIn): очередь и текущая ставка. */
 function AuctionStage({ phase, players }: { phase: Question; players: readonly PlayerPublic[] }) {
   const auction = phase.auction!;
@@ -47,7 +57,7 @@ function AuctionStage({ phase, players }: { phase: Question; players: readonly P
               ) : current && countdown ? (
                 <span role="timer" aria-label={m.game_timer_aria()} className="font-mono text-[length:calc(var(--u)*22)] font-semibold text-primary">{formatClock(countdown.remainingMs)}</span>
               ) : (
-                <span className="font-mono text-[length:calc(var(--u)*22)] text-haze">{formatScore(player.score ?? 0)}</span>
+                <span className="font-mono text-[length:calc(var(--u)*22)] text-haze">{player.score === null ? '\u00a0' : formatScore(player.score)}</span>
               )}
             </li>
           );
@@ -102,6 +112,7 @@ export function SpecialStage({ phase, players }: { phase: Question; players: rea
             {chooser && <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[2em] text-[0.6em]" />}
             <span className="font-title leading-[1.1] font-bold text-balance">{m.game_cat_gives({ name: chooser?.name ?? '' })}</span>
           </div>
+          {phase.secret?.range && <CatPrice range={phase.secret.range} className={cn(note, 'text-haze [&>span]:text-paper')} />}
           {!phase.secret?.theme && (
             <p className={cn(note, 'flex items-center gap-[0.5em] text-haze')}>
               <Lock aria-hidden="true" className="size-[1em]" />
@@ -121,12 +132,7 @@ export function SpecialStage({ phase, players }: { phase: Question; players: rea
         <FitBox maxHeight={0.18} maxWidth={0.07} className={center}>
           <span className={kicker}>{m.game_cat_theme()}</span>
           <p className="font-title leading-[1.05] font-bold text-balance">{phase.secret?.theme ?? phase.themeName}</p>
-          {range && range.min !== range.max && (
-            <p className={cn(note, 'text-haze')}>
-              {m.game_cat_price_from()} <span className="font-mono text-paper">{formatScore(range.min)}</span> {m.game_cat_price_to()}{' '}
-              <span className="font-mono text-paper">{formatScore(range.max)}</span>
-            </p>
-          )}
+          {range && <CatPrice range={range} className={cn(note, 'text-haze [&>span]:text-paper')} />}
           <div className={cn(note, 'flex items-center gap-[0.5em]')}>
             {receiver && <PlayerAvatar name={receiver.name} color={receiver.color} className="size-[3em] text-[0.6em]" />}
             <span className="font-semibold">

@@ -194,6 +194,9 @@ export class RoomService implements HostPackUpload {
     room.addresses = addresses;
     if (!addresses.some((item) => item.address === room.selected)) {
       room.selected = addresses[0]?.address ?? 'localhost';
+      this.persist(room);
+      // ведущему адреса отправит вход, а у открытого экрана в QR остался бы пропавший адрес
+      this.deps.broadcaster.sendJoinUrlToScreens(code, this.joinUrl(code));
     }
   }
 

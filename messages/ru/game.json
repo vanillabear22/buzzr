@@ -78,6 +78,7 @@
   "game_cat_gives": "{name} отдаёт кота",
   "game_cat_hidden": "Тема и цена кота откроются после передачи",
   "game_cat_theme": "Тема кота",
+  "game_cat_price": "Цена",
   "game_cat_price_from": "Цена от",
   "game_cat_price_to": "до",
   "game_cat_chooses_price": "выбирает цену",

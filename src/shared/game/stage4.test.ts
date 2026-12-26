@@ -89,6 +89,13 @@ describe('аукцион', () => {
     expect(s.phase).toMatchObject({ results: [{ playerId: 'p3', correct: true, delta: 800 }] });
     expect(s.game?.chooserId).toBe('p3');
   });
+  it('выбирающего удалили: торги начинает первый по очереди', () => {
+    let s = run(playing({ type: 'stake' }, [250, 400, 800]), { type: 'undo', at: 3 });
+    s = run(s, { type: 'setConnected', at: 3, id: 'p1', connected: false }, { type: 'removePlayer', at: 3, playerId: 'p1' },
+      { type: 'pick', at: 4, themeIndex: 0, questionIndex: 0 });
+    expect(s.phase).toMatchObject({ step: { kind: 'stake', order: ['p2', 'p3'], turnId: 'p2' } });
+    expect(run(s, stake('p2', { kind: 'raise', amount: 100 }), stake('p3', { kind: 'pass' })).phase).toMatchObject({ solo: { playerId: 'p2', win: 100 } });
+  });
   it('таймер, номинал при отрицательном счёте, автоматический пас, undo', () => {
     let s = playing({ type: 'stake' }, [-100, 0, 400]);
     const at = 2 + STAKE_TURN_MS;

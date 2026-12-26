@@ -37,10 +37,7 @@ function firstFreeColor(state: State): number {
   throw new Error('no free color');
 }
 
-/**
- * Имя, уникальное среди игроков (без учёта регистра): при совпадении добавляется суффикс « 2», « 3»…
- * Зрители в сравнении не участвуют.
- */
+/** Имя, уникальное среди игроков (без учёта регистра): при совпадении добавляется суффикс « 2», « 3»… */
 export function uniqueName(name: string, taken: readonly string[]): string {
   const lower = new Set(taken.map((item) => item.toLowerCase()));
   if (!lower.has(name.toLowerCase())) return name;
@@ -50,7 +47,6 @@ export function uniqueName(name: string, taken: readonly string[]): string {
     if (!lower.has(candidate.toLowerCase())) return candidate;
   }
 }
-
 
 export function reduce(state: State, action: Action): ReduceResult {
   const result = apply(state, action);
@@ -226,7 +222,6 @@ function apply(state: State, action: Action): ReduceResult {
   }
 }
 
-
 type QuestionPhase = Extract<Phase, { kind: 'question' }>;
 type StartGameAction = Extract<Action, { type: 'startGame' }>;
 type PickAction = Extract<Action, { type: 'pick' }>;
@@ -327,7 +322,6 @@ function startGame(state: State, action: StartGameAction): ReduceResult {
   });
 }
 
-/** Переход к следующему играбельному раунду (заставка) или к итогам. */
 /** Первый выбирающий нового раунда: случайный из игроков с наименьшим счётом. */
 function lowestScorer(players: readonly Player[], random: number): string | null {
   const min = Math.min(...players.map((player) => player.score));
@@ -335,6 +329,7 @@ function lowestScorer(players: readonly Player[], random: number): string | null
   return candidates[Math.min(candidates.length - 1, Math.floor(random * candidates.length))]?.id ?? null;
 }
 
+/** Переход к следующему играбельному раунду (заставка или финал) либо к итогам. */
 function advanceRound(state: State, game: Game, at: number, random: number): State {
   for (let index = game.roundIndex + 1; index < game.pack.rounds.length; index++) {
     const round = game.pack.rounds[index];
@@ -585,7 +580,8 @@ function undo(state: State, at: number): ReduceResult {
       ...game,
       roundIndex: snapshot.roundIndex,
       played: snapshot.played,
-      chooserId: snapshot.chooserId,
+      // игрока могли удалить уже после снимка
+      chooserId: state.players.some((player) => player.id === snapshot.chooserId) ? snapshot.chooserId : null,
       stats: snapshot.stats,
       answers: snapshot.answers === undefined ? game.answers : game.answers.slice(0, snapshot.answers),
       history: game.history.slice(0, -1),

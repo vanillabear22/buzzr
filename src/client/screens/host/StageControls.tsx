@@ -120,7 +120,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
   if (step === 'stake') {
     body = (
       <>
-        <span className="text-[13px] text-haze">{m.host_final_limit({ limit: formatScore(player?.score ?? 0) })}</span>
+        {entry.limit !== null && <span className="text-[13px] text-haze">{m.host_final_limit({ limit: formatScore(entry.limit) })}</span>}
         <span className="flex-1" />
         {entry.stake === null ? waiting : (
           <>

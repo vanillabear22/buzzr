@@ -221,7 +221,9 @@ describe('ставка всех', () => {
     }
     const host = toHostView(state, 0);
     expect(HostView.parse(host)).toEqual(host);
-    expect(host.phase).toMatchObject({ content: [{ text: 'Q' }], entries: [{ playerId: 'p2', stake: null }, { playerId: 'p1', stake: 444 }] });
+    expect(host.phase).toMatchObject({ content: [{ text: 'Q' }], entries: [{ playerId: 'p2', stake: null }, { playerId: 'p1', stake: 444, limit: 500 }] });
+    // правка счёта предел не меняет, ведущий видит прежний
+    expect(toHostView(run(state, { type: 'adjustScore', at: 3, playerId: 'p1', score: 50 }), 0).phase).toMatchObject({ entries: [{ limit: 300 }, { limit: 500 }] });
     // ставки не видны и после них: ни на чтении, ни на ответах, ни на проверке
     const reading = run(state, stake('p2', 233));
     const answers = run(reading, { type: 'openButtons', at: 2000 });

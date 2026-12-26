@@ -196,6 +196,8 @@ const RoundIntroPhase = z.object({ kind: z.literal('roundIntro'), ...GameBase })
 const BoardPhase = z.object({ kind: z.literal('board'), ...GameBase });
 const FinalEntry = z.object({
   playerId: ParticipantId,
+  /** Предел ставки, зафиксированный до правок счёта; `null` — вопрос без ставок. */
+  limit: z.int().nullable(),
   stake: z.int().nonnegative().nullable(),
   answer: z.string().nullable(),
   verdict: z.boolean().nullable(),
@@ -593,19 +595,12 @@ function finalData(state: State, phase: FinalPhase) {
 function hostPhase(state: State): HostPhaseView {
   const { phase } = state;
   switch (phase.kind) {
-    case 'lobby':
-      return { kind: 'lobby' };
-    case 'roundIntro':
-    case 'board':
-      return { kind: phase.kind, ...gameBase(state) };
-    case 'finished':
-      return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
       const { base, question } = finalData(state, phase);
       return { ...base, content: withUrls(state, question?.content ?? []), options: optionViews(state, question, true), answers: answerTexts(question),
         answerContent: withUrls(state, question?.answerContent ?? []),
         ...(question?.comment ? { comment: question.comment } : {}),
-        entries: phase.participants.map(playerId => ({ playerId, stake: phase.stakes[playerId] ?? null,
+        entries: phase.participants.map(playerId => ({ playerId, limit: phase.stakeLimits[playerId] ?? null, stake: phase.stakes[playerId] ?? null,
           answer: writtenAnswer(phase, question, playerId), verdict: phase.verdicts[playerId] ?? null })) };
     }
     case 'question': {
@@ -622,10 +617,12 @@ function hostPhase(state: State): HostPhaseView {
         answerContent: withUrls(state, question.answerContent),
         ...(question.comment !== undefined ? { comment: question.comment } : {}),
         sources: [...question.sources],
-        entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId, stake: phase.group?.stakes?.[playerId] ?? null,
+        entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId, limit: phase.group?.stakeLimits[playerId] ?? null, stake: phase.group?.stakes?.[playerId] ?? null,
           answer: writtenAnswer(phase.group, question, playerId), verdict: phase.group?.verdicts[playerId] ?? null })),
       };
     }
+    default:
+      return hostPhaseShared(state, phase);
   }
 }
 
