@@ -3,37 +3,31 @@ import { CallError } from './ack.ts';
 import type { RoomSummary } from '../../shared/protocol/index.ts';
 import type { HostSession, PlayerSession, TokenStore } from './tokens.ts';
 
-export type HostStart = {
-  /** Код прежней комнаты, которой больше нет на сервере (сервер перезапускался). Иначе `null`. */
-  lostRoom: string | null;
-} & (
+export type HostStart =
   | { session: HostSession }
   /** Своей комнаты нет, а на сервере есть другие: ведущий выбирает, взять одну или создать новую. */
-  | { session: null; rooms: RoomSummary[] }
-);
+  | { session: null; rooms: RoomSummary[] };
 
 /**
  * Старт пульта: есть сохранённая комната — пробуем вернуться. Комнаты нет (`room_not_found`) или токен
- * не подошёл (`not_found`) — создаём новую; в первом случае сообщаем код пропавшей комнаты.
+ * не подошёл (`not_found`) — предлагаем активные комнаты, а если их нет, создаём новую.
  * Другие ошибки (нет связи, сервер) не стирают токен: после переподключения попробуем снова.
  */
 export async function bootstrapHost(call: Caller, store: TokenStore): Promise<HostStart> {
   const saved = store.getHost();
-  let lostRoom: string | null = null;
   if (saved) {
     try {
       await call('host:resume', { code: saved.code, hostToken: saved.hostToken });
-      return { session: saved, lostRoom: null };
+      return { session: saved };
     } catch (error) {
       if (!(error instanceof CallError) || (error.code !== 'not_found' && error.code !== 'room_not_found')) throw error;
-      if (error.code === 'room_not_found') lostRoom = saved.code;
       store.clearHost();
     }
   }
   // список доступен только с loopback; любая ошибка — просто создаём новую комнату
   const rooms = await call('host:listRooms', {}).then((data) => data.rooms, () => []);
-  if (rooms.length > 0) return { session: null, rooms, lostRoom };
-  return { session: await createHostRoom(call, store), lostRoom };
+  if (rooms.length > 0) return { session: null, rooms };
+  return { session: await createHostRoom(call, store) };
 }
 
 export async function createHostRoom(call: Caller, store: TokenStore): Promise<HostSession> {
