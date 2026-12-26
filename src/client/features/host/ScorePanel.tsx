@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Kbd } from '@/ui/kbd';
+import { OfflineMark } from '@/ui/offline-mark';
 import { PlayerDot } from '@/ui/player-dot';
 import { HOTKEY_LABELS } from './hotkeys.ts';
 
@@ -116,7 +117,7 @@ function ScoreRow({ player, mark, active, delta, canAssign, busy, run, remove }:
           {player.name}
           {mark && <span className="sr-only"> {mark}</span>}
         </span>
-        {!player.connected && <span className={cn('shrink-0 text-xs', !active && 'text-destructive')}>{m.host_score_offline()}</span>}
+        {!player.connected && <OfflineMark className={active ? undefined : 'text-haze'} />}
         <span className="flex-1" />
         {delta !== 0 && <span className={cn('font-mono text-xs', !active && 'text-haze')}>{formatDelta(delta)}</span>}
         <button

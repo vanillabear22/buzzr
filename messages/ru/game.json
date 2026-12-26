@@ -55,7 +55,6 @@
   "game_timer_aria": "Оставшееся время",
   "game_room_code": "Код комнаты",
   "game_offline_banner": "Нет соединения — переподключаемся",
-  "game_disconnected_sr": "нет связи",
   "game_board_aria": "Табло: {round}",
   "game_cell_played": "{theme}, {price}, сыгран",
   "game_cell": "{theme}, {price}",

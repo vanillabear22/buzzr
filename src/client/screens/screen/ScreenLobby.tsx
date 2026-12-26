@@ -1,5 +1,4 @@
 import { m } from '@/i18n';
-import { WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { QrCode } from '@/features/qr/QrCode';
 import { packStatsLine, resolveJoinUrl } from '@/lib/format';
@@ -11,6 +10,7 @@ import { playerBg } from '@/lib/player-colors';
 import { useGameStore } from '@/lib/store';
 import type { ScreenSessionState } from '@/lib/hooks/use-screen-session';
 import { cn } from '@/lib/utils';
+import { OfflineMark } from '@/ui/offline-mark';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
 function PackTitle({ pack, session }: { pack: NonNullable<ScreenView['pack']>; session: ScreenSessionState }) {
@@ -52,7 +52,7 @@ function PlayerTile({ player }: { player: PlayerPublic }) {
       {off && (
         <>
           <span className="flex-1" />
-          <WifiOff role="img" aria-label={m.screen_disconnected()} className="size-[calc(var(--u)*30)] shrink-0 text-haze" />
+          <OfflineMark className="size-[calc(var(--u)*30)] text-haze" />
         </>
       )}
     </li>

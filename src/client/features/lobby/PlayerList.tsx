@@ -1,7 +1,7 @@
 import { m } from '@/i18n';
-import { WifiOff } from 'lucide-react';
 import { MAX_PLAYERS, type PlayerPublic } from '../../../shared/game/index.ts';
 import { cn } from '@/lib/utils';
+import { OfflineMark } from '@/ui/offline-mark';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { Section } from '@/ui/section';
 
@@ -32,7 +32,7 @@ export function PlayerList({ players, renderAction }: PlayerListProps) {
                 <PlayerAvatar name={player.name} color={player.color} off={off} />
                 <span className={cn('min-w-0 truncate py-1 font-medium', off && 'text-haze')}>{player.name}</span>
                 <span className="flex-1" />
-                {off && <WifiOff role="img" aria-label={m.host_lobby_player_off()} className="size-4 shrink-0 text-haze" />}
+                {off && <OfflineMark className="text-haze" />}
                 {renderAction?.(player)}
               </li>
             );

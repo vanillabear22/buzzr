@@ -146,6 +146,7 @@
   "common_color_6": "индиго",
   "common_color_7": "сиреневый",
   "common_color_8": "розовый",
+  "common_player_offline": "нет связи",
   "common_player_fallback": "игрок",
   "common_player_color": "Цвет: {name}",
   "import_unknown_question_type": "Неизвестный тип вопроса «{type}», вопрос играется как обычный.",

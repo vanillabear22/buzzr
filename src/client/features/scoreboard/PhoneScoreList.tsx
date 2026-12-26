@@ -1,8 +1,8 @@
 import { m } from '@/i18n';
-import { WifiOff } from 'lucide-react';
 import type { PlayerPublic } from '../../../shared/game/index.ts';
 import { playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
+import { OfflineMark } from '@/ui/offline-mark';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
 export interface PhoneScoreRow {
@@ -38,7 +38,7 @@ export function PhoneScoreList({ header, rows, meId, showHeading = true }: {
                 {me && <span className="sr-only"> {m.play_you()}</span>}
               </span>
               <span className="flex-1" />
-              {off && <WifiOff role="img" aria-label={m.play_disconnected()} className="size-4 shrink-0" />}
+              {off && <OfflineMark />}
               {!off && score !== undefined && <span className="font-mono text-base font-semibold">{score}</span>}
             </li>
           );
