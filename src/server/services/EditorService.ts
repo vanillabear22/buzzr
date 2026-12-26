@@ -5,7 +5,7 @@ import { editor, type DraftAttachment, type DraftDocument, type DraftVersion, ty
 import { MAX_UPLOAD_BYTES } from '../../shared/protocol/index.ts';
 import { draftFromImport } from '../../shared/siq/draft.ts';
 import { SiqExportError } from '../../shared/siq/export.ts';
-import type { MediaFile } from '../../shared/siq/index.ts';
+import type { ImportWarning, MediaFile } from '../../shared/siq/index.ts';
 import { DraftRepository } from '../storage/DraftRepository.ts';
 import { exportInWorker, importInWorker } from './PackService.ts';
 
@@ -20,6 +20,14 @@ export class EditorError extends Error {
 // Камеры и редакторы могут оставлять данные после последнего блока изображения.
 const PNG_END = Buffer.from('0000000049454e44ae426082', 'hex');
 const JPEG_END = Buffer.from('ffd9', 'hex');
+
+/** Есть ли в контейнере MP4 видеодорожка: блок `hdlr` с типом `vide`. */
+function hasVideoTrack(b: Buffer) {
+  for (let at = b.indexOf('hdlr'); at !== -1; at = b.indexOf('hdlr', at + 4)) {
+    if (b.toString('ascii', at + 12, at + 16) === 'vide') return true;
+  }
+  return false;
+}
 
 function detect(data: Uint8Array) {
   const b = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
@@ -36,11 +44,11 @@ function detect(data: Uint8Array) {
     return ['Images', 'gif', 'image/gif'] as const;
   }
   if (b.length > 16 && b.toString('ascii', 4, 8) === 'ftyp' && b.readUInt32BE() <= b.length && b.includes('mdat')) {
-    // Тип ISO BMFF определяет мажорный бренд: SIGame-пакеты кладут так AVIF и M4A рядом с MP4.
+    // AVIF узнаём по мажорному бренду, а звук от видео отличаем по дорожкам: у M4A бренд бывает и `isom`, и `dash`.
     const brand = b.toString('ascii', 8, 12);
     if (brand === 'avif' || brand === 'avis') return ['Images', 'avif', 'image/avif'] as const;
     if (b.includes('moov')) {
-      return brand === 'M4A ' ? ['Audio', 'm4a', 'audio/mp4'] as const : ['Video', 'mp4', 'video/mp4'] as const;
+      return hasVideoTrack(b) ? ['Video', 'mp4', 'video/mp4'] as const : ['Audio', 'm4a', 'audio/mp4'] as const;
     }
   }
   let offset = 0;
@@ -221,6 +229,7 @@ export class EditorService {
       const source = await importInWorker(bytes);
       // Отмечаем пропуски до подтверждения. Остальные вопросы можно редактировать.
       const supported = new Set<string>();
+      const dropped = new Map<string, ImportWarning>();
       source.media = source.media.filter((file) => {
         try {
           const [folder] = detect(file.data);
@@ -232,11 +241,15 @@ export class EditorService {
           if (!(error instanceof EditorError)) throw error;
         }
         const [folder, name] = file.path.split('/');
-        source.report.warnings.push({ code: 'unsupported_media', params: { folder: folder!, file: name! } });
+        dropped.set(file.path, { code: 'unsupported_media', params: { folder: folder!, file: name! } });
         return false;
       });
       if (source.pack.logo && !supported.has(source.pack.logo)) delete source.pack.logo;
       for (const r of source.pack.rounds) for (const t of r.themes) for (const q of t.questions) {
+        for (const item of questionItems(q)) {
+          const warning = item.kind === 'text' ? undefined : dropped.get(item.src);
+          if (warning) warning.location ??= { round: r.name, theme: t.name, question: q.price };
+        }
         for (const field of ['content', 'answerContent'] as const) {
           q[field] = q[field].filter((item) => item.kind === 'text' || supported.has(item.src));
         }
@@ -245,6 +258,7 @@ export class EditorService {
           if (option.item.kind !== 'text' && !supported.has(option.item.src)) option.item = { kind: 'text', text: '', placement: 'screen' };
         }
       }
+      source.report.warnings.push(...dropped.values());
       source.report.stats.media = supported.size;
       const key = id();
       this.pending = { key, source, expires: Date.now() + 300000 };

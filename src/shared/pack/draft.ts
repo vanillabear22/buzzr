@@ -59,11 +59,13 @@ export function preparePack(draft: PackDraft, media: ReadonlySet<string>):
   // Удаляем скрытые параметры только у выпускаемой копии. Исходный документ остаётся редактируемым.
   const copy = PackDraft.parse(draft);
   const clean = (values: string[]) => values.map((value) => value.trim()).filter(Boolean);
+  // `@` в начале SIQ читает как ссылку на автора или источник, поэтому экспорт не сошёлся бы с пакетом
+  const cleanRefs = (values: string[]) => clean(values.map((value) => value.replace(/^[@\s]+/, '')));
   function cleanInfo(node: { name?: string; comment?: string; authors?: string[]; sources?: string[] }) {
     if (node.name !== undefined) node.name = node.name.trim();
     if (node.comment !== undefined) node.comment = node.comment.trim() || undefined;
-    if (node.authors) node.authors = clean(node.authors);
-    if (node.sources) node.sources = clean(node.sources);
+    if (node.authors) node.authors = cleanRefs(node.authors);
+    if (node.sources) node.sources = cleanRefs(node.sources);
   }
   copy.tags = clean(copy.tags);
   cleanInfo(copy);
@@ -104,8 +106,12 @@ export function preparePack(draft: PackDraft, media: ReadonlySet<string>):
           delete q.theme;
           delete q.selectionMode;
         }
-        // у «кота без вопроса» вопрос не задаётся, выбирать не из чего
-        if (q.type === 'secretNoQuestion' || !q.options?.length) delete q.options;
+        // у «кота без вопроса» вопрос не задаётся, выбирать не из чего: ответом остаётся текст варианта, а не его метка
+        if (q.type === 'secretNoQuestion' && q.options?.length) {
+          q.answers = clean(q.options.flatMap(({ label, item }) => label === q.answers[0] && item.kind === 'text' ? [item.text] : []));
+          delete q.options;
+        }
+        if (!q.options?.length) delete q.options;
         for (const { item } of q.options ?? []) if (item.kind === 'text') item.text = item.text.trim();
         if (q.options) {
           q.answers = q.answers.slice(0, 1);

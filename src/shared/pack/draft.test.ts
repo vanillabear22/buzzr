@@ -146,5 +146,17 @@ describe('варианты ответа в черновике', () => {
     Object.assign(question, { type: 'secretNoQuestion', options: [text('A', '')] });
     const result = preparePack(draft, new Set());
     expect(result.ok && result.pack.rounds[0]?.themes[0]?.questions[0]).not.toHaveProperty('options');
+    // ответом становится текст отмеченного варианта, а не его метка
+    Object.assign(question, { answers: ['B'], options: [text('A', 'Фейк'), text('B', ' Правда ')] });
+    const marked = preparePack(draft, new Set());
+    expect(marked.ok && marked.pack.rounds[0]?.themes[0]?.questions[0]?.answers).toEqual(['Правда']);
+  });
+
+  it('`@` в начале автора и источника убирается: SIQ прочёл бы его как ссылку', () => {
+    const { draft, question } = sample();
+    draft.authors = ['@vasya', ' @ '];
+    question.sources = ['@@wiki', 'a@b.c'];
+    const result = preparePack(draft, new Set());
+    expect(result.ok && result.pack).toMatchObject({ authors: ['vasya'], rounds: [{ themes: [{ questions: [{ sources: ['wiki', 'a@b.c'] }] }] }] });
   });
 });

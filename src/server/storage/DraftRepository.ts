@@ -100,7 +100,7 @@ export class DraftRepository {
         if (!file.isDirectory() || !['Images', 'Audio', 'Video'].includes(file.name)) continue;
         for (const name of await readdir(join(this.folder(id), file.name))) {
           const path = file.name + '/' + name;
-          if (!used.has(path) && /^[a-f0-9]{32}\.(jpg|png|mp3|mp4)$/.test(name)) {
+          if (!used.has(path) && /^[a-f0-9]{32}\.(jpg|png|webp|gif|avif|mp3|m4a|mp4)$/.test(name)) {
             await rm(join(this.folder(id), path), { force: true });
           }
         }

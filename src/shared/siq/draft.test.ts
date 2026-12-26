@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { draftFromImport } from './draft.ts';
+import { exportSiq } from './export.ts';
 import { importSiq } from './import.ts';
+import { preparePack } from '../pack/draft.ts';
 import { buildSiq } from './testing/buildSiq.ts';
 
 it.each([4, 5])('копирует SIQ v%i вместе с отчётом и вложениями', (version) => {
@@ -26,4 +28,17 @@ it.each([4, 5])('копирует SIQ v%i вместе с отчётом и вл
   media[0]!.data[0] = 9;
   expect(source.pack.rounds[0]?.themes[0]?.questions[0]?.answers).toEqual(['Да']);
   expect(source.media[0]?.data[0]).toBe(5);
+});
+
+it('дробная длительность в копии округляется, и копия экспортируется', () => {
+  const source = importSiq(buildSiq({
+    contentXml: `<package version="5" name="Игра"><rounds><round name="Р"><themes><theme name="Т"><questions><question price="1">
+      <params><param name="question" type="content"><item duration="00:00:07.6">Кто?</item></param></params>
+      <right><answer>Он</answer></right></question></questions></theme></themes></round></rounds></package>`,
+  }));
+  let id = 0;
+  const { draft } = draftFromImport(source, () => String(++id));
+  expect(draft.rounds[0]!.themes[0]!.questions[0]!.content).toMatchObject([{ durationSec: 8 }]);
+  const ready = preparePack(draft, new Set());
+  expect(ready.ok && exportSiq(ready.pack, []).length).toBeGreaterThan(0);
 });

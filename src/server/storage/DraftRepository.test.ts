@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -19,8 +19,13 @@ it('публикует только целые черновики и восст�
     await repo.save({ ...doc, revision: 2 });
     await mkdir(join(root, 'history'));
     await rm(join(root, 'history'), { recursive: true });
+    const images = join(root, 'drafts', id, 'Images');
+    await mkdir(images, { recursive: true });
+    for (const ext of ['jpg', 'webp', 'avif']) await writeFile(join(images, `${'b'.repeat(32)}.${ext}`), '');
     const restarted = new DraftRepository(join(root, 'drafts'));
     await restarted.init();
+    // вложения, на которые черновик не ссылается, убираются в любом формате
+    expect(await readdir(images)).toEqual([]);
     expect(await restarted.list()).toMatchObject([{ id, revision: 2 }]);
     await expect(restarted.remove('../')).rejects.toThrow();
     await restarted.remove(id);

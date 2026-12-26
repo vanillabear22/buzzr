@@ -88,14 +88,23 @@ it('переживает перезапуск после загрузки до �
   await expect((await createEditorService(root)).read(doc.id, file.path)).rejects.toMatchObject({ code: 'not_found' });
 });
 
+/** Контейнер MP4 с дорожкой: `soun` — звук, `vide` — видео. */
+const mp4 = (brand: string, track: string) => Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from(`ftyp${brand}\0\0\0\0isom`),
+  Buffer.from([0, 0, 0, 8]), Buffer.from(`moov\0\0\0\x20hdlr\0\0\0\0\0\0\0\0${track}`), Buffer.from([0, 0, 0, 8]), Buffer.from('mdat')]);
+
+it('звук и видео в MP4 различаются по дорожкам, а не по бренду', async () => {
+  const { id } = await service.create();
+  expect((await service.upload(id, mp4('isom', 'soun'))).path).toMatch(/^Audio\/.+\.m4a$/);
+  expect((await service.upload(id, mp4('isom', 'vide'))).path).toMatch(/^Video\/.+\.mp4$/);
+});
+
 it('при импорте сохраняет хвосты JPEG и PNG и различает неподдерживаемое и отсутствующее медиа', async () => {
   const jpg = Buffer.from('ffd8ffe000074a46494600ffd900010203', 'hex');
   const image = Buffer.concat([png, Buffer.from('tail')]);
   const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([26, 0, 0, 0]), Buffer.from('WEBPVP8 '), Buffer.alloc(18)]);
   const gif = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1');
   const avif = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypavif\0\0\0\0mif1'), Buffer.from([0, 0, 0, 8]), Buffer.from('mdat')]);
-  const m4a = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypM4A \0\0\0\0isom'), Buffer.from([0, 0, 0, 8]),
-    Buffer.from('moov'), Buffer.from([0, 0, 0, 8]), Buffer.from('mdat')]);
+  const m4a = mp4('M4A ', 'soun');
   const items = ['a.jpg', 'b.png', 'c.bmp', 'd.jpg', 'e.webp', 'f.gif', 'g.avif'].map((name) =>
     `<item type="image" isRef="True">${name}</item>`).join('') + '<item type="audio" isRef="True">h.m4a</item>';
   const bytes = buildSiq({
@@ -107,7 +116,7 @@ it('при импорте сохраняет хвосты JPEG и PNG и раз�
   });
   const preview = await service.preview(bytes);
   expect(preview.report.warnings).toEqual(expect.arrayContaining([
-    expect.objectContaining({ code: 'unsupported_media', params: expect.objectContaining({ file: 'c.bmp' }) }),
+    expect.objectContaining({ code: 'unsupported_media', params: expect.objectContaining({ file: 'c.bmp' }), location: { round: 'Р', theme: 'Т', question: 1 } }),
     expect.objectContaining({ code: 'missing_media', params: expect.objectContaining({ file: 'd.jpg' }) }),
   ]));
   expect(preview.report.warnings.filter((w) => w.code === 'unsupported_media')).toHaveLength(1);
