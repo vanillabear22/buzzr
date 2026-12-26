@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentItem } from '../pack/index.ts';
 import { reduce } from './reduce.ts';
-import { createLobby, type State } from './state.ts';
+import { DEFAULT_SETTINGS, createLobby, type State } from './state.ts';
 import { inQuestion, introOver, lobbyWith, opened, run, samplePack, started } from './testing.ts';
 import { HostView, PlayerView, ScreenView, mediaUrl, screenMediaContent } from './views.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
@@ -241,14 +241,14 @@ describe('views в игре', () => {
 
   it('таймер: open без нажатий, answering; нет на других шагах', () => {
     const open = toScreenView(opened(), NOW);
-    expect(open.phase).toMatchObject({ step: { kind: 'open' }, timer: { startedAt: 1000, durationMs: 5000 } });
+    expect(open.phase).toMatchObject({ step: { kind: 'open' }, timer: { startedAt: 1000, durationMs: DEFAULT_SETTINGS.buzzSec * 1000 } });
     const answering = run(opened(), { type: 'buzz', at: 1100, playerId: 'p1' }, { type: 'buzz', at: 1110, playerId: 'p2' });
     expect(toScreenView(answering, NOW).phase).toMatchObject({ timer: null });
     const judging = run(answering, { type: 'timeout', at: 1200, random: 0 });
     expect(toScreenView(judging, NOW).phase).toMatchObject({
       step: { kind: 'answering' },
       answeringId: 'p1',
-      timer: { startedAt: 1200, durationMs: 25000 },
+      timer: { startedAt: 1200, durationMs: DEFAULT_SETTINGS.answerSec * 1000 },
       buzzes: [
         { playerId: 'p1', lagMs: 0 },
         { playerId: 'p2', lagMs: 10 },

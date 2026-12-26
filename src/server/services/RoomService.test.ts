@@ -376,6 +376,8 @@ describe('RoomService', () => {
       await rooms.hostAction(code, { type: 'openButtons' });
     }
 
+    const BUZZ_MS = DEFAULT_SETTINGS.buzzSec * 1000;
+
     const stepOf = (rooms: RoomService, code: string) => {
       const phase = rooms.hostView(code).phase;
       return phase.kind === 'question' ? phase.step.kind : phase.kind;
@@ -500,7 +502,7 @@ describe('RoomService', () => {
         rooms.disconnect({ code, role: 'host' });
         clock.advance(2000);
         rooms.hostEntered(code);
-        clock.advance(5000);
+        clock.advance(BUZZ_MS);
         expect(rooms.screenView(code).hostConnected).toBe(true);
         expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
       });
@@ -523,7 +525,7 @@ describe('RoomService', () => {
 
         rooms.hostEntered(code);
         expect(rooms.screenView(code).hostConnected).toBe(true);
-        clock.advance(3999);
+        clock.advance(BUZZ_MS - 1001);
         expect(stepOf(rooms, code)).toBe('open');
         clock.advance(1);
         expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
@@ -545,8 +547,8 @@ describe('RoomService', () => {
       const { rooms, code, clock, broadcaster } = env;
       const playerId = env.ids[0]!;
       await openQuestion(env);
-      clock.advance(4999);
-      expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: { durationMs: 5000 } });
+      clock.advance(BUZZ_MS - 1);
+      expect(rooms.screenView(code).phase).toMatchObject({ step: { kind: 'open' }, timer: { durationMs: BUZZ_MS } });
       clock.advance(1);
       expect(broadcaster.screens.at(-1)?.phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
       expect(broadcaster.players.findLast((event) => event.playerId === playerId)?.view.phase)
@@ -615,7 +617,7 @@ describe('RoomService', () => {
       expect(stepOf(env.rooms, env.code)).toBe('open');
       expect(env.broadcaster.host).toEqual([]);
       expect(env.clock.pending).toBe(1);
-      env.clock.advance(5000);
+      env.clock.advance(BUZZ_MS);
       expect(env.rooms.screenView(env.code).phase).toMatchObject({ step: { kind: 'open' }, timer: null, buzzTimedOut: true });
     });
 
@@ -630,7 +632,7 @@ describe('RoomService', () => {
       env.broadcaster.sendToHost = () => {
         throw new Error('boom');
       };
-      expect(() => env.clock.advance(5000)).not.toThrow();
+      expect(() => env.clock.advance(BUZZ_MS)).not.toThrow();
       expect(env.logger.error).toHaveBeenCalled();
     });
 

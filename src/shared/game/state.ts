@@ -45,7 +45,7 @@ type Buzz = z.infer<typeof Buzz>;
 
 /**
  * Настройки партии (меняются в любой фазе). Время в секундах, раунд — в минутах (0 — без ограничения).
- * Значения по умолчанию взяты из SIGame.
+ * Значения по умолчанию взяты из SIGame, кроме окна кнопки и времени ответа.
  */
 export const GameSettings = z.object({
   /** Время на нажатие кнопки после открытия. */
@@ -78,8 +78,8 @@ export const GameSettings = z.object({
 export type GameSettings = z.infer<typeof GameSettings>;
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  buzzSec: 5,
-  answerSec: 25,
+  buzzSec: 20,
+  answerSec: 10,
   roundMin: 60,
   stakeSec: 30,
   finalRemoveSec: 30,

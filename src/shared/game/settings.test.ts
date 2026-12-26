@@ -196,7 +196,7 @@ describe('awaitReveal: переходы', () => {
   });
 
   it('после таймера undo возвращает к чтению, а отмена показа открывает кнопки без нового таймера', () => {
-    const noBuzz = run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 });
+    const noBuzz = run(pick(board({ buzzSec: 5 })), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 });
     expect(step(run(noBuzz, { type: 'undo', at: 7000 }))?.kind).toBe('reading');
     const revealed = run(noBuzz, { type: 'reveal', at: 6100 });
     const undone = run(revealed, { type: 'undo', at: 7000 });
@@ -440,7 +440,7 @@ describe('views до показа ответа', () => {
   it.each([
     { state: judged({}, true), kind: 'awaitReveal', button: 'closed' },
     {
-      state: run(pick(board({})), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
+      state: run(pick(board({ buzzSec: 5 })), { type: 'openButtons', at: 1000 }, { type: 'timeout', at: 6000, random: 0 }),
       kind: 'open',
       button: 'open',
     },
