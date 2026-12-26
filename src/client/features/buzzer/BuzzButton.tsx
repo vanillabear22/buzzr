@@ -1,4 +1,4 @@
-import { Ban, Check, Lock, Mic, Pause } from 'lucide-react';
+import { Ban, Check, Lock, Pause, Speech } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { FALSE_START_PENALTY_MS, type ButtonState, type PlayerPublic } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
@@ -124,7 +124,7 @@ function Face({ state, answerer, hex, penaltyRunning }: { state: ShownButton; an
     case 'answering':
       return (
         <span aria-hidden="true" className="flex size-[172px] items-center justify-center rounded-full bg-current/14">
-          <Mic strokeWidth={1.8} className="size-[88px]" />
+          <Speech strokeWidth={1.8} className="size-[88px]" />
         </span>
       );
     case 'penalty':
