@@ -11,6 +11,7 @@ import { placeOf, sortStandings } from '@/lib/ranking';
 import { playerBg, playerText } from '@/lib/player-colors';
 import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
+import { FitBox } from '@/ui/fit-box';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { StarRating } from '@/ui/star-rating';
 import { awaitRevealText } from '@/features/question/await-reveal';
@@ -153,7 +154,7 @@ interface QuestionBodyProps {
   nameOf: (id: string | null) => string;
 }
 
-/** Вопрос на телефоне (Phone-*): сверху текст, снизу кнопка на полэкрана или ответ. */
+/** Вопрос на телефоне (Phone-*): сверху тема, цена и текст (без текста — тема и цена крупно), снизу кнопка на полэкрана или ответ. */
 function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const { me, players } = view;
   const countdown = useCountdown(phase.timer);
@@ -202,18 +203,23 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
             {scoreResult.text}
           </p>
         )}
-        <section
-          tabIndex={phase.texts.length > 0 ? 0 : undefined}
-          aria-label={m.play_question_text()}
-          className="flex min-h-0 flex-1 flex-col justify-center gap-3 overflow-y-auto px-1.5 focus-visible:outline-2 focus-visible:outline-ink"
-        >
-          {step === 'reading' && (
-            <p className="font-title text-sm font-medium">{m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })}</p>
-          )}
-          {phase.texts.map((text, index) => (
-            <p key={index} className={cn('leading-[1.3] font-medium wrap-anywhere', revealed ? 'text-xl' : 'text-[26px]')}>{text}</p>
-          ))}
-        </section>
+        {phase.texts.length === 0 ? (
+          <FitBox maxHeight={0.3} maxWidth={0.13} className="flex-1 items-center gap-[0.3em] text-center font-title font-bold">
+            <p className="max-w-full leading-[1.1] text-balance">{phase.themeName}</p>
+            <p className="leading-none tabular-nums">{formatScore(phase.price)}</p>
+          </FitBox>
+        ) : (
+          <section
+            tabIndex={0}
+            aria-label={m.play_question_text()}
+            className="flex min-h-0 flex-1 flex-col justify-center-safe gap-3 overflow-y-auto px-1.5 text-center focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            <p className="font-title text-lg leading-tight font-medium wrap-anywhere">{m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })}</p>
+            {phase.texts.map((text, index) => (
+              <p key={index} className={cn('leading-[1.3] font-medium wrap-anywhere', revealed ? 'text-xl' : 'text-[26px]')}>{text}</p>
+            ))}
+          </section>
+        )}
         {phase.solo && !revealed && (
           <p className="text-center text-4xl font-black" role="status">
             {phase.solo.playerId === me.id ? m.play_answer_now() : m.play_answering({ name: nameOf(phase.solo.playerId) })}
