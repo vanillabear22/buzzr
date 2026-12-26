@@ -42,7 +42,7 @@ await newRoom.or(screenLink).first().waitFor();
 if (await newRoom.isVisible()) await newRoom.click();
 // ссылка становится полной, когда пульт получил адреса сервера
 let href = '';
-while (!/\/screen\/[A-Z]+\?key=/.test(href)) {
+while (!/\/tv\/[A-Z]+$/.test(href)) {
   await host.waitForTimeout(200);
   href = (await screenLink.getAttribute('href')) ?? '';
 }
@@ -53,7 +53,7 @@ const joinPath = `/join/${code}`;
 await host.getByLabel('Файл пакета .siq').setInputFiles(makeTestPack());
 
 const screen = await open({ viewport: { width: 1280, height: 720 } });
-await screen.goto(screenUrl.pathname + screenUrl.search);
+await screen.goto(screenUrl.pathname);
 
 let joined = 0;
 async function addPlayer(name: string): Promise<string> {

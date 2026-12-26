@@ -11,7 +11,6 @@ export const SavedRoom = z.object({
   /** [token, playerId]. */
   playerTokens: z.array(z.tuple([z.string().min(1), z.string().min(1)])),
   selected: z.string(),
-  screenKey: z.string().min(1),
   savedAt: z.number(),
 });
 export type SavedRoom = z.infer<typeof SavedRoom>;

@@ -96,7 +96,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
                 {view.code}
               </span>
               {!addresses && <span className="text-xs text-haze">{m.host_lobby_address_searching()}</span>}
-              {addresses && addresses.addresses.length <= 1 && <span className="text-xs text-haze">{new URL(addresses.joinUrl).host}</span>}
+              {addresses && <span className="text-xs text-haze">{m.host_lobby_tv()} <span className="whitespace-nowrap text-paper">{new URL(addresses.joinUrl).host}/tv</span></span>}
               {addresses && addresses.addresses.length > 1 && (
                 <>
                   <Select value={addresses.selected} onValueChange={onAddress} disabled={!online}>

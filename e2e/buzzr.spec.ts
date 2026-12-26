@@ -27,12 +27,11 @@ test('ведущий и три игрока проходят игру до ит�
       await expect(host.getByRole('button', { name: 'Загрузить' })).toBeVisible();
       await expect(host.getByRole('link', { name: 'Войти по коду' })).toHaveAttribute('href', '/play');
       const screenLink = await createRoom(host);
-      await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
+      await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/tv\/[A-Z0-9]{4}$/);
       const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
-      const screenPath = screenUrl.pathname + screenUrl.search;
-      const joinPath = screenUrl.pathname.replace('/screen/', '/join/');
+      const joinPath = screenUrl.pathname.replace('/tv/', '/join/');
 
-      await tv.goto(screenPath);
+      await tv.goto(screenUrl.pathname);
       await expect(tv.getByRole('img', { name: /QR-код для входа/ })).toBeVisible();
       const upload = host.getByLabel('Файл пакета .siq');
       const firstPack = 'Разогрев';

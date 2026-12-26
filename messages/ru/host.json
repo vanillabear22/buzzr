@@ -102,6 +102,7 @@
   "host_lobby_room_code": "Код комнаты",
   "host_lobby_room_code_aria": "Код комнаты {code}",
   "host_lobby_qr": "QR-код для входа игроков",
+  "host_lobby_tv": "Адрес для ТВ:",
   "host_lobby_address": "Адрес в сети",
   "host_lobby_address_hint": "Если телефон не открывает ссылку, выберите другой адрес.",
   "host_lobby_address_searching": "Ищем адрес в сети…",

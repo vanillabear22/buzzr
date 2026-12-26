@@ -96,8 +96,6 @@ interface Room {
   claims: { id: string; playerId: string }[];
   /** Последнее изменение состояния или подключение, мс. */
   lastActiveAt: number;
-  /** Ключ общего экрана: короткий, чтобы набрать на ТВ. */
-  screenKey: string;
   /** Последние отправленные в историю итоги (JSON): одинаковые итоги второй раз не пишутся. */
   savedResult: string | null;
   /** Открытые сокеты общих экранов. */
@@ -110,8 +108,6 @@ interface Room {
 const HOST_GRACE_MS = 3000;
 /** Комната без единого подключения столько времени удаляется. */
 export const ROOM_IDLE_MS = 30 * 60_000;
-/** 8 символов алфавита кода (~10¹² вариантов): угадать нельзя, набрать на ТВ можно. */
-const SCREEN_KEY_LENGTH = 8;
 
 export class RoomService implements HostPackUpload {
   private readonly rooms = new Map<RoomCode, Room>();
@@ -125,7 +121,6 @@ export class RoomService implements HostPackUpload {
   createRoom(): { code: RoomCode; hostToken: string } {
     const code = this.uniqueCode();
     const room = this.newRoom(createLobby(code), this.deps.random.token(), null);
-    room.screenKey = this.randomCode(SCREEN_KEY_LENGTH);
     this.rooms.set(code, room);
     this.persist(room);
     return { code, hostToken: room.hostToken };
@@ -142,7 +137,6 @@ export class RoomService implements HostPackUpload {
       if (!paused.ok) continue;
       const room = this.newRoom(paused.state, item.hostToken, item.selected);
       room.playerTokens = new Map(item.playerTokens);
-      room.screenKey = item.screenKey;
       this.rooms.set(room.state.code, room);
       this.watchIdle(room);
     }
@@ -164,7 +158,6 @@ export class RoomService implements HostPackUpload {
       hostGoneTimer: null,
       claims: [],
       lastActiveAt: this.deps.now(),
-      screenKey: '',
       screenSockets: 0,
       idleTimer: null,
       savedResult: null,
@@ -213,9 +206,8 @@ export class RoomService implements HostPackUpload {
     throw notFound();
   }
 
-  joinScreen(code: RoomCode, key: string): void {
+  joinScreen(code: RoomCode): void {
     const room = this.requireRoom(code);
-    if (!safeEqual(room.screenKey, key)) throw new AppError('screen_key_invalid');
     room.screenSockets += 1;
     this.watchIdle(room);
   }
@@ -542,7 +534,6 @@ export class RoomService implements HostPackUpload {
       addresses: room.addresses,
       selected: room.selected,
       joinUrl: `http://${room.selected}:${this.deps.publicPort}/join/${code}`,
-      screenKey: room.screenKey,
     };
   }
 
@@ -554,15 +545,10 @@ export class RoomService implements HostPackUpload {
 
   private uniqueCode(): RoomCode {
     for (;;) {
-      const code = this.randomCode(ROOM_CODE_LENGTH);
+      let code = '';
+      for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += ROOM_CODE_ALPHABET[this.deps.random.int(ROOM_CODE_ALPHABET.length)];
       if (!this.rooms.has(code)) return code;
     }
-  }
-
-  private randomCode(length: number): string {
-    let code = '';
-    for (let i = 0; i < length; i++) code += ROOM_CODE_ALPHABET[this.deps.random.int(ROOM_CODE_ALPHABET.length)];
-    return code;
   }
 
   private findPlayerByToken(room: Room, token: string): string | undefined {
@@ -632,7 +618,6 @@ export class RoomService implements HostPackUpload {
       hostToken: room.hostToken,
       playerTokens: [...room.playerTokens],
       selected: room.selected,
-      screenKey: room.screenKey,
       savedAt: this.deps.now(),
     });
   }

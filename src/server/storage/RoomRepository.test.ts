@@ -10,7 +10,7 @@ let repo: RoomRepository;
 const logger = { error: vi.fn() };
 
 const room = (code: string, hostToken = 'h'): SavedRoom => ({
-  state: createLobby(code), hostToken, playerTokens: [['t', 'p']], selected: '10.0.0.2', screenKey: 'KEYKEY12', savedAt: 5,
+  state: createLobby(code), hostToken, playerTokens: [['t', 'p']], selected: '10.0.0.2', savedAt: 5,
 });
 
 beforeEach(async () => {

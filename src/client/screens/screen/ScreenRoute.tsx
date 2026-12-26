@@ -1,6 +1,6 @@
 import { m } from '@/i18n';
 import { VolumeX } from 'lucide-react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { CodeForm } from '@/features/lobby/CodeForm';
 import { ConnectionBanner } from '@/features/lobby/ConnectionBanner';
 import { HostGoneOverlay } from '@/features/lobby/HostGone';
@@ -14,7 +14,7 @@ import { ScreenGame } from './ScreenGame';
 import { ScreenLobby } from './ScreenLobby';
 
 /** Вход на общий экран (Screen-Code): «Buzzr» со ссылкой на главную, по центру форма кода. */
-function ScreenGate({ error, initialCode }: { error?: 'closed' | 'forbidden'; initialCode?: string }) {
+function ScreenGate({ error, initialCode }: { error?: boolean; initialCode?: string }) {
   const navigate = useNavigate();
   return (
     <div className="relative flex min-h-dvh flex-col gap-8 overflow-hidden px-16 py-12">
@@ -24,25 +24,25 @@ function ScreenGate({ error, initialCode }: { error?: 'closed' | 'forbidden'; in
         <h1 className="sr-only">{m.screen_title()}</h1>
         <CodeForm
           variant="tv"
-          invalid={Boolean(error)}
+          invalid={error}
           initialCode={initialCode}
           hint={m.screen_code_hint()}
           alert={error && (
             <div role="alert" className="flex flex-col items-center gap-2.5 text-center">
               <p className="font-title text-[40px] font-bold text-destructive">
-                {error === 'forbidden' ? m.screen_key_title() : m.screen_not_found_title()}
+                {m.screen_not_found_title()}
               </p>
-              <p className="text-[26px] text-haze">{error === 'forbidden' ? m.screen_key_message() : m.screen_not_found_message()}</p>
+              <p className="text-[26px] text-haze">{m.screen_not_found_message()}</p>
             </div>
           )}
-          onSubmit={(code) => void navigate(`/screen/${code}`)}
+          onSubmit={(code) => void navigate(`/tv/${code}`)}
         />
       </main>
     </div>
   );
 }
 
-/** `/screen` без кода: ввод кода комнаты. */
+/** `/tv` без кода: ввод кода комнаты. */
 export function ScreenEntry() {
   return <ScreenGate />;
 }
@@ -62,15 +62,15 @@ function SoundButton({ onEnable }: { onEnable: () => void }) {
 }
 
 /** Лобби до старта игры, дальше экран игры по `phase.kind`. Подключение к комнате одно на оба. */
-function ScreenStage({ code, screenKey }: { code: string; screenKey: string }) {
-  const session = useScreenSession(code, screenKey);
+function ScreenStage({ code }: { code: string }) {
+  const session = useScreenSession(code);
   const stored = useGameStore((s) => s.screen);
   // После перезапуска сервера в store остаётся view пропавшей комнаты.
   const view = session.status !== 'closed' && stored?.code === code ? stored : null;
   const media = useScreenPlayback(view?.mediaContext ?? null, view?.phase.kind === 'question' ? view.phase.step.kind : null);
   const sounds = useGameSounds(view?.phase ?? null);
   // Комнаты с этим кодом нет (неверный код или сервер перезапускался).
-  if (session.status === 'closed' || session.status === 'forbidden') return <ScreenGate error={session.status} initialCode={code} />;
+  if (session.status === 'closed') return <ScreenGate error initialCode={code} />;
 
   const needsSound = (sounds.supported && !sounds.enabled) || Boolean(media.context && !media.soundOn);
 
@@ -90,16 +90,15 @@ function ScreenStage({ code, screenKey }: { code: string; screenKey: string }) {
   );
 }
 
-/** `/screen/:code`: общий экран комнаты. */
+/** `/tv/:code`: общий экран комнаты. */
 export function ScreenRoute() {
   const { code } = useParams();
-  const [search] = useSearchParams();
-  if (!code) return <Navigate to="/screen" replace />;
+  if (!code) return <Navigate to="/tv" replace />;
   const normalizedCode = normalizeCode(code);
   return (
     <>
       <ConnectionBanner role="screen" />
-      <ScreenStage key={normalizedCode} code={normalizedCode} screenKey={search.get('key') ?? ''} />
+      <ScreenStage key={normalizedCode} code={normalizedCode} />
     </>
   );
 }

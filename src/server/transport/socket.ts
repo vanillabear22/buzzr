@@ -142,8 +142,8 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       return {};
     });
 
-    on('screen:join', ({ code, key }) => {
-      rooms.joinScreen(code, key);
+    on('screen:join', ({ code }) => {
+      rooms.joinScreen(code);
       enter({ code, role: 'screen' }, roomNames.screen(code));
       socket.emit('view:screen', rooms.screenView(code));
       socket.emit('screen:joinUrl', { joinUrl: rooms.joinUrl(code) });

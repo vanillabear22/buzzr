@@ -11,6 +11,9 @@ export const router = createBrowserRouter([
   { path: '/editor', element: <Library /> },
   { path: '/editor/:id', element: <EditorScreen /> },
   { path: '/host', element: <HostScreen /> },
+  { path: '/tv', element: <ScreenEntry /> },
+  { path: '/tv/:code', element: <ScreenRoute /> },
+  // прежний адрес экрана: ссылки на него продолжают работать
   { path: '/screen', element: <ScreenEntry /> },
   { path: '/screen/:code', element: <ScreenRoute /> },
   { path: '/play', element: <PlayEntry /> },

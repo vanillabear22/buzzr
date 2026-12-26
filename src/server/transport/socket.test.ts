@@ -80,8 +80,6 @@ function call(socket: ClientSocket, event: keyof ClientToServerEvents, payload: 
   return new Promise((resolve) => loose.emit(event, payload, resolve));
 }
 
-const screenKey = (code: unknown) => rooms.hostAddresses(code as string).screenKey;
-
 function once<E extends keyof ServerToClientEvents>(socket: ClientSocket, event: E): Promise<Parameters<ServerToClientEvents[E]>[0]> {
   return new Promise((resolve) => {
     const loose = socket as unknown as { once(e: string, cb: (payload: never) => void): void };
@@ -123,7 +121,7 @@ describe('socket transport', () => {
     const created = await call(host, 'room:create', {});
     if (!created.ok) throw new Error('create failed');
     const code = created.data['code'];
-    await call(screen, 'screen:join', { code, key: screenKey(code) });
+    await call(screen, 'screen:join', { code });
     const joined = await Promise.all([call(first, 'player:join', { code, name: 'Аня' }), call(second, 'player:join', { code, name: 'Вера' })]);
     const ids = joined.map(ack => {
       if (!ack.ok) throw new Error('join failed');
@@ -226,7 +224,7 @@ describe('socket transport', () => {
     if (!created.ok) throw new Error('create failed');
     const screen = await client();
     const first = once(screen, 'screen:joinUrl');
-    await call(screen, 'screen:join', { code: created.data['code'], key: screenKey(created.data['code']) });
+    await call(screen, 'screen:join', { code: created.data['code'] });
     expect(await first).toEqual({ joinUrl: `http://192.168.1.5:3000/join/${created.data['code']}` });
     // в тестовом списке один адрес: выбор того же адреса тоже рассылает ссылку
     const again = once(screen, 'screen:joinUrl');
@@ -243,9 +241,9 @@ describe('socket transport', () => {
     if (!created.ok || !otherRoom.ok) throw new Error('Комнаты не созданы');
     const code = String(created.data['code']);
     const otherCode = String(otherRoom.data['code']);
-    await call(screen, 'screen:join', { code, key: screenKey(code) });
-    await call(secondScreen, 'screen:join', { code, key: screenKey(code) });
-    await call(otherScreen, 'screen:join', { code: otherCode, key: screenKey(otherCode) });
+    await call(screen, 'screen:join', { code });
+    await call(secondScreen, 'screen:join', { code });
+    await call(otherScreen, 'screen:join', { code: otherCode });
     await call(phone, 'player:join', { code, name: 'Аня' });
     await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
     await call(host, 'host:action', { type: 'start' });

@@ -48,11 +48,10 @@ test('пульт управляет звуком вопроса и раскры�
     const screen = await screenContext.newPage();
     const phone = await phoneContext.newPage();
     const screenLink = await createRoom(host);
-    await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/screen\/[A-Z0-9]{4}\?key=[A-Z0-9]{8}$/);
+    await expect(screenLink).toHaveAttribute('href', /^http:\/\/.+\/tv\/[A-Z0-9]{4}$/);
     const screenUrl = new URL((await screenLink.getAttribute('href')) ?? '');
-    const screenPath = screenUrl.pathname + screenUrl.search;
-    await screen.goto(screenPath);
-    await phone.goto(screenUrl.pathname.replace('/screen/', '/join/'));
+    await screen.goto(screenUrl.pathname);
+    await phone.goto(screenUrl.pathname.replace('/tv/', '/join/'));
     await phone.getByLabel('Как вас зовут?').fill('Аня');
     await phone.getByRole('button', { name: 'Войти' }).click();
     await host.getByLabel('Файл пакета .siq').setInputFiles(makeMediaPack());

@@ -27,7 +27,7 @@ test('автор создаёт пакет, скачивает, открывае
   const link = await createRoom(page);
   await page.getByLabel('Файл пакета .siq').setInputFiles(await file.path());
   await expect(page.getByText('Столицы', { exact: true })).toBeVisible();
-  await expect(link).toHaveAttribute('href', /screen\/[A-Z0-9]{4}/);
+  await expect(link).toHaveAttribute('href', /tv\/[A-Z0-9]{4}/);
   const code = new URL((await link.getAttribute('href'))!).pathname.split('/').at(-1);
   const phone = await context.newPage();
   await phone.goto('/join/' + code);

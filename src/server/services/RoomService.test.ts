@@ -174,10 +174,8 @@ describe('RoomService', () => {
 
   it('неизвестная комната → room_not_found', () => {
     const { rooms } = setup();
-    expect(() => rooms.joinScreen('ZZZZ', 'K')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
-    const { code } = rooms.createRoom();
-    expect(() => rooms.joinScreen(code, '')).toThrowError(expect.objectContaining({ code: 'screen_key_invalid' }));
-    expect(() => rooms.joinScreen(code, rooms.hostAddresses(code).screenKey)).not.toThrow();
+    expect(() => rooms.joinScreen('ZZZZ')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
+    rooms.createRoom();
     expect(() => rooms.joinPlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
     expect(() => rooms.resumeHost('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));
     expect(() => rooms.resumePlayer('ZZZZ', 'x')).toThrowError(expect.objectContaining({ code: 'room_not_found' }));

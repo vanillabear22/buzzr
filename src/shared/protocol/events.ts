@@ -107,8 +107,6 @@ export const HostAddresses = z.object({
   selected: z.string(),
   /** `http://<selected>:<PUBLIC_PORT>/join/<code>` */
   joinUrl: z.string(),
-  /** Ключ общего экрана: экран входит только с ним (`/screen/<code>?key=<screenKey>`). */
-  screenKey: z.string(),
 });
 export type HostAddresses = z.infer<typeof HostAddresses>;
 
@@ -129,8 +127,8 @@ export const clientEvents = {
   'host:listRooms': { payload: Empty, ack: z.object({ rooms: z.array(RoomSummary) }) },
   /** Взять комнату (только loopback): новый токен ведущего, прежние пульты вытесняются (`host:replaced`). */
   'host:takeOver': { payload: z.object({ code: RoomCodeInput }), ack: z.object({ code: RoomCode, hostToken: Token }) },
-  /** Общий экран подключается по коду и ключу экрана с пульта; получает `view:screen`. Без ключа — `screen_key_invalid`. */
-  'screen:join': { payload: z.object({ code: RoomCodeInput, key: z.string().trim().toUpperCase().max(64) }), ack: Empty },
+  /** Общий экран подключается по коду комнаты; получает `view:screen`. */
+  'screen:join': { payload: z.object({ code: RoomCodeInput }), ack: Empty },
   'screen:packPreview': { payload: Empty, ack: z.object({ preview: ScreenPackPreview.nullable() }) },
   /** Вход игрока. Комната полна → ack-ошибка `room_full`. */
   'player:join': {

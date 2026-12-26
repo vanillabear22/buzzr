@@ -54,7 +54,6 @@ const MESSAGES: Record<CallErrorCode, () => string> = {
   room_not_found: m.error_room_not_found,
   forbidden: m.error_forbidden,
   claim_pending: m.error_claim_pending,
-  screen_key_invalid: m.error_screen_key_invalid,
   // коды импорта для совместимости со старым сервером
   not_zip: m.upload_not_zip,
   too_large: m.upload_too_large,
