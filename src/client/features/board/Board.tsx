@@ -24,6 +24,12 @@ export function Board({
   // Размер один на всё табло: самая длинная цена помещается в ячейку (цифра Unbounded — около 0,8em).
   const digits = Math.max(1, ...board.themes.flatMap((theme) => theme.cells.map((cell) => String(cell.price).length)));
   const priceSize = `min(45cqh, ${115 / digits}cqw)`;
+  // 110 px макета; если вопросов так много, что они не влезают, — поровну всё, что осталось от темы (16%) и отступов gap-2.
+  const minCell = `min(var(--u) * 110, 84% / ${columns} - var(--u) * 8)`;
+  // Потолок кегля темы в долях высоты плитки: две строки входят; при 1–3 темах плитки высокие, поэтому доля меньше (около 90 px макета).
+  const themeScale = Math.min(0.4, board.themes.length / 10);
+  // Он же в CSS: высота плитки без gap-2 и py-1.
+  const themeSize = `calc(((100cqh + var(--u) * 8) / ${board.themes.length} - var(--u) * 16) * ${themeScale})`;
   return (
     <section aria-label={m.game_board_aria({ round })} className="flex h-full w-full flex-col gap-8">
       <header className="flex shrink-0 items-center h-12 gap-[calc(var(--u)*18)]">
@@ -37,14 +43,17 @@ export function Board({
           </p>
         )}
       </header>
+      {/* Колонка тем — по самой длинной теме, но не шире 34%; ещё уже, только когда ячейкам не хватает minCell. */}
       <div
-        style={{ gridTemplateColumns: `minmax(16%, 1.6fr) repeat(${columns}, minmax(0, 1fr))` }}
-        className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-3.5"
+        style={{ gridTemplateColumns: `fit-content(34%) repeat(${columns}, minmax(${minCell}, 1fr))` }}
+        className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-2 [container-type:size]"
       >
         {board.themes.map((theme, themeIndex) => (
           <div key={themeIndex} className="contents">
-            <h2 className="flex min-h-0 min-w-0 rounded-3xl bg-stage px-6 py-1 leading-tight font-semibold">
-              <FitBox maxHeight={0.4} maxWidth={0.15} className="flex-1">{theme.name}</FitBox>
+            <h2 className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] rounded-3xl bg-stage px-6 py-1 leading-tight font-semibold">
+              {/* Ширину колонки задаёт эта невидимая строка, а не FitBox: его кегль сам зависит от ширины. pr — запас на округление. */}
+              <span aria-hidden="true" style={{ fontSize: themeSize }} className="invisible h-0 overflow-hidden pr-[0.2em] whitespace-nowrap [grid-area:1/1]">{theme.name}</span>
+              <FitBox oneLine maxHeight={themeScale} maxWidth={1} className="[contain:inline-size] [grid-area:1/1]">{theme.name}</FitBox>
             </h2>
             {theme.cells.map((cell) => (
               <motion.div
@@ -56,7 +65,7 @@ export function Board({
                 className={
                   cell.played
                     ? 'bg-bar rounded-3xl'
-                    : 'flex items-center justify-center bg-stage px-1 font-title font-bold tabular-nums [container-type:size] rounded-3xl'
+                    : 'flex items-center justify-center bg-muted px-1 font-title font-bold tabular-nums [container-type:size] rounded-3xl'
                 }
               >
                 {!cell.played && <span style={{ fontSize: priceSize }}>{cell.price}</span>}
