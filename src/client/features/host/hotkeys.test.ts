@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyTarget, finalHotkeyState, finalNextState, firstUnjudged, intentForKey, type HotkeyContext, type KeyPress } from './hotkeys.ts';
+import { classifyTarget, finalHotkeyState, finalNextState, firstUnjudged, groupHotkeyState, intentForKey, type HotkeyContext, type KeyPress } from './hotkeys.ts';
 
 const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   code,
@@ -12,6 +12,24 @@ const press = (code: string, extra: Partial<KeyPress> = {}): KeyPress => ({
 });
 
 const question = (step: HotkeyContext['step'], canUndo = true): HotkeyContext => ({ phase: 'question', step, canUndo, online: true });
+
+describe('проверка группового вопроса', () => {
+  const ctx = (verdicts: (boolean | null)[]): HotkeyContext => ({
+    ...question('groupJudge'),
+    final: groupHotkeyState({ step: { kind: 'groupJudge', reason: null }, entries: verdicts.map((verdict, i) => ({ playerId: `p${i + 1}`, answer: '', verdict })) }),
+  });
+
+  it('Y и N — первому без вердикта, пробел раскрывает, только когда вердикты у всех', () => {
+    expect(intentForKey(press('KeyY'), ctx([true, null, null]), 'free')).toEqual({ type: 'groupJudge', playerId: 'p2', correct: true });
+    expect(intentForKey(press('Space'), ctx([true, null]), 'free')).toBeNull();
+    expect(intentForKey(press('Space'), ctx([true, false]), 'free')).toEqual({ type: 'next' });
+    expect(intentForKey(press('KeyN'), ctx([true, false]), 'free')).toBeNull();
+  });
+
+  it('пока отвечают, пробел молчит', () => {
+    expect(intentForKey(press('Space'), question('groupAnswer'), 'free')).toBeNull();
+  });
+});
 
 describe('intentForKey', () => {
   it('пробел — главное действие шага: на reading открывает кнопки, на open и answering показывает ответ', () => {
@@ -134,8 +152,8 @@ describe('финал', () => {
   it('Y и N судят первого непроверенного', () => {
     const final = finalHotkeyState(phase('judge', [true, null, null]));
     expect(final.judgeId).toBe('p2');
-    expect(intentForKey(press('KeyY'), ctx(final), 'free')).toEqual({ type: 'finalJudge', playerId: 'p2', correct: true });
-    expect(intentForKey(press('KeyN'), ctx(final), 'control')).toEqual({ type: 'finalJudge', playerId: 'p2', correct: false });
+    expect(intentForKey(press('KeyY'), ctx(final), 'free')).toEqual({ type: 'groupJudge', playerId: 'p2', correct: true });
+    expect(intentForKey(press('KeyN'), ctx(final), 'control')).toEqual({ type: 'groupJudge', playerId: 'p2', correct: false });
   });
 
   it('Y и N молчат вне шага проверки и когда все проверены', () => {

@@ -15,7 +15,7 @@ export const BUZZ_WINDOW_MS = 30;
 export const QUESTION_INTRO_MS = 1500;
 /** Фальстарт: кнопка игрока не принимается столько после активации. */
 export const FALSE_START_PENALTY_MS = 1000;
-/** Максимальная длина текстового ответа игрока в финале. */
+/** Максимальная длина письменного ответа игрока (финал, групповой вопрос). */
 export const FINAL_ANSWER_MAX_LENGTH = 200;
 /** Глубина истории для undo. */
 export const UNDO_HISTORY_DEPTH = 50;

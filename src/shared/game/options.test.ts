@@ -145,13 +145,13 @@ describe('кто видит варианты', () => {
 });
 
 describe('финал с вариантами', () => {
-  const answer = (playerId: string, value: string): Action => ({ type: 'finalAnswer', at: 6000, playerId, text: value });
+  const answer = (playerId: string, value: string): Action => ({ type: 'groupAnswer', at: 6000, playerId, text: value });
   /** Шаг ответов: участники p1 и p2 со ставками. */
   function final(): State {
     return run(picked({}, {}, 2),
       ...['p1', 'p2'].map((playerId): Action => ({ type: 'adjustScore', at: 3, playerId, score: 500 })),
       { type: 'skipRound', at: 5000 },
-      ...['p1', 'p2'].map((playerId): Action => ({ type: 'finalStake', at: 5001, playerId, amount: 100 })));
+      ...['p1', 'p2'].map((playerId): Action => ({ type: 'groupStake', at: 5001, playerId, amount: 100 })));
   }
 
   it('ответ — только метка варианта; когда ответили все, вердикты выставляет система', () => {
@@ -167,7 +167,7 @@ describe('финал с вариантами', () => {
     const judged = run(final(), answer('p1', 'A'), { type: 'timeout', at: 5001 + DEFAULT_SETTINGS.finalAnswerSec * 1000, random: 0 });
     expect(judged.phase).toMatchObject({ step: { kind: 'judge' }, verdicts: { p1: false, p2: false }, answers: { p2: '' } });
     const at = 60000;
-    const done = run(judged, { type: 'finalJudge', at, playerId: 'p1', correct: true }, { type: 'next', at }, { type: 'next', at });
+    const done = run(judged, { type: 'groupJudge', at, playerId: 'p1', correct: true }, { type: 'next', at }, { type: 'next', at });
     expect(done.players.map((player) => player.score)).toEqual([600, 400]);
     expect(done.game?.answers).toMatchObject([{ text: 'A. Фейк', correct: true }, { text: '', correct: false }]);
   });

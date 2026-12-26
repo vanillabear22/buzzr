@@ -422,7 +422,7 @@ export class RoomService implements HostPackUpload {
   playerAction(code: RoomCode, playerId: string, intent: PlayerIntent): void {
     const room = this.requireRoom(code);
     const at = this.deps.now();
-    if (intent.type === 'finalStake' || intent.type === 'finalAnswer') {
+    if (intent.type === 'groupStake' || intent.type === 'groupAnswer') {
       this.dispatch(room, { ...intent, playerId, at });
     } else {
       this.dispatch(room, { ...intent, by: playerId, at });

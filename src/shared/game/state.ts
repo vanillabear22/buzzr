@@ -72,6 +72,8 @@ export const GameSettings = z.object({
   /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от появления вопроса (0 — сразу). */
   openButtons: z.enum(['host', 'auto']).default('host'),
   openDelaySec: z.int().min(0).max(60).default(3),
+  /** Обычные вопросы с вариантами играют все (как `forAll`), а не первый нажавший. */
+  optionsForAll: z.boolean().default(false),
 });
 export type GameSettings = z.infer<typeof GameSettings>;
 
@@ -90,6 +92,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showQuestionIntro: true,
   openButtons: 'host',
   openDelaySec: 3,
+  optionsForAll: false,
 };
 
 /** Шаг вопроса. */
@@ -134,6 +137,10 @@ export const Step = z.discriminatedUnion('kind', [
     bid: z.object({ playerId: ParticipantId, amount: z.int().nonnegative(), allIn: z.boolean() }).nullable(),
     passed: z.array(ParticipantId),
   }),
+  /** Групповой вопрос: участники отвечают с телефонов. */
+  z.object({ kind: z.literal('groupAnswer'), startedAt: z.number() }),
+  /** Групповой вопрос: ведущий проверяет ответы. */
+  z.object({ kind: z.literal('groupJudge') }),
 ]);
 export type Step = z.infer<typeof Step>;
 
@@ -169,14 +176,25 @@ export const FinalPhase = z.object({
 });
 export type FinalPhase = z.infer<typeof FinalPhase>;
 
+/** Групповой вопрос: отвечают все участники сразу. Поля — как в `FinalPhase`. */
+const Group = z.object({
+  participants: z.array(ParticipantId),
+  answers: z.record(ParticipantId, z.string()),
+  /** Когда отправлен ответ: ход получает автор самого раннего верного. */
+  answeredAt: z.record(ParticipantId, z.number()),
+  verdicts: z.record(ParticipantId, z.boolean()),
+});
+export type Group = z.infer<typeof Group>;
+
 /** Итог одного ответа в вопросе (публичный): кто отвечал, верно ли, на сколько изменился счёт. */
 export const AnswerResult = z.object({
   playerId: ParticipantId,
   correct: z.boolean(),
   delta: z.int(),
-  /** Метка варианта, выбранного на телефоне; нет — отвечали вслух. */
+  /** Ответ с телефона: метка варианта или текст (групповой вопрос); нет — отвечали вслух. */
   answer: z.string().optional(),
 });
+export type AnswerResult = z.infer<typeof AnswerResult>;
 
 /** Фаза игры. */
 export const Phase = z.discriminatedUnion('kind', [
@@ -193,6 +211,8 @@ export const Phase = z.discriminatedUnion('kind', [
     excluded: z.array(ParticipantId),
     /** Отвечает один игрок (`noRisk`, `secret`, `stake`): выигрыш и штраф. `null` — обычный вопрос. */
     solo: z.object({ playerId: ParticipantId, win: z.int().nonnegative(), lose: z.int().nonnegative() }).nullable().default(null),
+    /** Групповой вопрос; `null` — отвечает один. */
+    group: Group.nullable().default(null),
     /** Итоги ответов в этом вопросе по порядку (публичные данные). */
     results: z.array(AnswerResult).default([]),
     step: Step,

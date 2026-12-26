@@ -1,9 +1,9 @@
 import { Check, Clock, X } from 'lucide-react';
 import { useState } from 'react';
-import { FINAL_ANSWER_MAX_LENGTH, type PlayerPhaseView, type PlayerView } from '../../../shared/game/index.ts';
+import type { PlayerPhaseView, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { TimerBar } from '@/features/buzzer/TimerBar';
-import { OptionForm } from '@/features/question/OptionForm';
+import { AnswerForm } from '@/features/question/AnswerForm';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
 import { formatDelta, formatScore } from '@/lib/format';
@@ -134,7 +134,7 @@ function Stake({ phase, color, busy, send }: { phase: Final; color: number; busy
     <form className="flex flex-1 flex-col gap-4" onSubmit={(event) => {
       event.preventDefault();
       if (!valid) return;
-      send({ type: 'finalStake', amount });
+      send({ type: 'groupStake', amount });
       setEditing(false);
     }}>
       <div className="flex flex-col gap-2.5 px-1.5 pt-1">
@@ -150,62 +150,6 @@ function Stake({ phase, color, busy, send }: { phase: Final; color: number; busy
           className={cn(field, 'h-20 text-center font-title text-[40px] font-bold')} />
       </label>
       <button disabled={busy || !valid} className={cn(main, playerText(color))}>{m.game_stake_place()}</button>
-    </form>
-  );
-}
-
-/** Ответ (Fin-Phone-Answer, Fin-Phone-Answer-Done). */
-function Answer({ phase, color, busy, send }: { phase: Final; color: number; busy: boolean; send: Send }) {
-  const [editing, setEditing] = useState(phase.me.answer === null);
-  const [text, setText] = useState(phase.me.answer ?? '');
-  if (!editing && phase.me.answer !== null) {
-    return (
-      <>
-        <div role="status" className="flex flex-1 flex-col justify-center gap-3 px-1.5">
-          <p className="text-lg font-medium">{m.play_answer_accepted()}</p>
-          <p className={cn(title, 'text-[44px]')}>{phase.me.answerText || m.play_no_answer()}</p>
-          <p className="text-lg leading-[1.4]">{m.play_can_change_answer()}</p>
-          <Countdown phase={phase} />
-        </div>
-        <button type="button" className={secondary} onClick={() => setEditing(true)}>{m.play_change_answer()}</button>
-      </>
-    );
-  }
-  const submit = (answer: string) => {
-    send({ type: 'finalAnswer', text: answer });
-    setEditing(false);
-  };
-  const question = (
-    <section aria-label={m.play_question_text()} className="flex min-h-0 flex-col gap-2.5 overflow-y-auto px-1.5 pt-1">
-      <p className="text-[15px] font-semibold">{phase.themeName} · {m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}</p>
-      {phase.texts.map((t, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{t}</p>)}
-      <Countdown phase={phase} />
-    </section>
-  );
-  if (phase.options.length > 0) {
-    return (
-      <OptionForm options={phase.options} initial={phase.me.answer} color={color} busy={busy} button={m.play_send_answer()} onSubmit={submit}>
-        {question}
-      </OptionForm>
-    );
-  }
-  return (
-    <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={(event) => {
-      event.preventDefault();
-      submit(text);
-    }}>
-      {question}
-      <span className="flex-1" />
-      <label className="flex flex-col gap-2">
-        <span className="flex text-sm font-semibold">
-          {m.play_your_answer()}
-          <span className="flex-1" />
-          <span aria-hidden="true" className="font-mono font-normal">{text.length} / {FINAL_ANSWER_MAX_LENGTH}</span>
-        </span>
-        <textarea rows={2} maxLength={FINAL_ANSWER_MAX_LENGTH} value={text} onChange={(event) => setText(event.target.value)}
-          className={cn(field, 'resize-none rounded-[22px] px-[18px] py-4 text-[22px] font-semibold')} />
-      </label>
-      <button disabled={busy} className={cn(main, playerText(color))}>{m.play_send_answer()}</button>
     </form>
   );
 }
@@ -274,7 +218,9 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
       ) : step === 'stake' ? (
         <Stake phase={phase} color={view.me.color} busy={busy} send={send} />
       ) : step === 'answer' ? (
-        <Answer phase={phase} color={view.me.color} busy={busy} send={send} />
+        <AnswerForm heading={`${phase.themeName} · ${m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}`} texts={phase.texts}
+          options={phase.options} answer={phase.me.answer} answerText={phase.me.answerText} color={view.me.color} busy={busy}
+          countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
       ) : (
         <Result phase={phase} view={view} />
       )}

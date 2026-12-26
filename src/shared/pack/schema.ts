@@ -44,6 +44,7 @@ export const QuestionType = z.enum([
   'secret',
   'secretPublicPrice',
   'secretNoQuestion',
+  'forAll',
 ]);
 export type QuestionType = z.infer<typeof QuestionType>;
 

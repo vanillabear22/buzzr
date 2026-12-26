@@ -67,7 +67,7 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('choosePrice'), price: Amount }),
   z.object({ type: z.literal('stake'), bid: BidInput }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
-  z.object({ type: z.literal('finalJudge'), playerId: Id, correct: z.boolean() }),
+  z.object({ type: z.literal('groupJudge'), playerId: Id, correct: z.boolean() }),
   /** Настройки партии; меняются в любой фазе, идущие отсчёты пересчитываются. */
   z.object({ type: z.literal('updateSettings'), settings: GameSettings }),
   /** «Сыграть ещё»: из итогов в лобби. */
@@ -84,8 +84,8 @@ export const PlayerIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), bid: BidInput }),
   z.object({ type: z.literal('chooseOption'), label: z.string().max(FINAL_ANSWER_MAX_LENGTH) }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
-  z.object({ type: z.literal('finalStake'), amount: Amount }),
-  z.object({ type: z.literal('finalAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),
+  z.object({ type: z.literal('groupStake'), amount: Amount }),
+  z.object({ type: z.literal('groupAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),
   z.object({ type: z.literal('rate'), stars: Stars }),
 ]);
 export type PlayerIntent = z.infer<typeof PlayerIntent>;

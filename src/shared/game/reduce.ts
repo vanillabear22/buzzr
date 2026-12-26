@@ -1,5 +1,6 @@
 import type { Action } from './actions.ts';
 import { enterFinal, playFinal } from './final.ts';
+import { firstCorrect, playGroup, startGroup } from './group.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
 import { answerText, checkAnswer, nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
@@ -13,7 +14,7 @@ import {
 } from './config.ts';
 import type { RuleError } from './errors.ts';
 import { buzzCountdownEnd, readingEnd, roundEnd } from './timers.ts';
-import type { Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
+import type { AnswerResult, Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
 export type { ReduceResult } from './result.ts';
@@ -76,12 +77,12 @@ function apply(state: State, action: Action): ReduceResult {
   if (state.phase.kind === 'final' && state.game) {
     switch (action.type) {
       case 'next':
-      case 'finalJudge':
+      case 'groupJudge':
       case 'removeTheme':
         return playFinal(state, state.phase, pushHistory(state, state.game), action);
       case 'timeout':
-      case 'finalStake':
-      case 'finalAnswer':
+      case 'groupStake':
+      case 'groupAnswer':
         return playFinal(state, state.phase, state.game, action);
       case 'skipRound':
         return ok(withHistory(state, state.game, { kind: 'finished' }));
@@ -124,13 +125,14 @@ function apply(state: State, action: Action): ReduceResult {
       const q = questionOf(state);
       if (!q.ok) return q.result;
       if (q.phase.step.kind !== 'reading') return fail('wrong_phase');
-      return ok(withHistory(state, q.game, { ...q.phase, step: openStep(action.at) }));
+      return ok(withHistory(state, q.game, { ...q.phase, step: openStep(q.phase, action.at) }));
     }
     case 'buzz':
       return buzz(state, action);
     case 'timeout':
       if (state.phase.kind === 'question' && state.phase.step.kind === 'stake' && state.game)
         return playSpecial(state, state.phase, state.game, action);
+      if (state.phase.kind === 'question' && state.phase.step.kind === 'groupAnswer') return group(state, action);
       if (state.phase.kind === 'board' && state.game) {
         const end = roundEnd(state, state.game);
         if (end === null || action.at < end) return ok(state);
@@ -186,10 +188,11 @@ function apply(state: State, action: Action): ReduceResult {
       if (state.phase.kind === 'question' && state.game)
         return playSpecial(state, state.phase, pushHistory(state, state.game), action);
       return fail('wrong_phase');
+    case 'groupAnswer':
+    case 'groupJudge':
+      return group(state, action);
     case 'removeTheme':
-    case 'finalStake':
-    case 'finalAnswer':
-    case 'finalJudge':
+    case 'groupStake':
       return fail('wrong_phase');
     case 'resetToLobby':
       if (state.phase.kind !== 'finished') return fail('wrong_phase');
@@ -336,6 +339,7 @@ function next(state: State, at: number, random: number): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind === 'roundIntro') return ok(withHistory(state, { ...game, roundStartedAt: at }, { kind: 'board' }));
+  if (phase.kind === 'question' && phase.step.kind === 'groupJudge') return revealGroup(state, game, phase);
   if (phase.kind !== 'question' || phase.step.kind !== 'reveal') return fail('wrong_phase');
   const played = [...game.played, cellKey(phase.themeIndex, phase.questionIndex)];
   const round = game.pack.rounds[game.roundIndex];
@@ -364,6 +368,7 @@ function pick(state: State, action: PickAction): ReduceResult {
       questionIndex: action.questionIndex,
       excluded: [],
       solo,
+      group: startGroup(state, question),
       results: [],
       step: solo
         ? { kind: 'answering', playerId: solo.playerId, startedAt: action.at, buzzes: [] }
@@ -377,6 +382,7 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
   if (phase.kind !== 'question') return fail('wrong_phase');
   const { playerId, at } = action;
   if (!state.players.some((player) => player.id === playerId)) return fail('player_not_found');
+  if (phase.group) return fail('wrong_phase');
   if (phase.solo) return fail('single_answerer');
   const { step } = phase;
   switch (step.kind) {
@@ -410,21 +416,24 @@ function buzz(state: State, action: BuzzAction): ReduceResult {
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
+    case 'groupAnswer':
+    case 'groupJudge':
       return fail('wrong_phase');
   }
 }
 
-/** Если срок не наступил или таймера нет — возвращает ту же ссылку на state. */
-function openStep(at: number): Step {
-  return { kind: 'open', openedAt: at, buzzes: [] };
+/** Вопрос прочитан: открываются кнопки, а в групповом вопросе — ответы. */
+function openStep(phase: QuestionPhase, at: number): Step {
+  return phase.group ? { kind: 'groupAnswer', startedAt: at } : { kind: 'open', openedAt: at, buzzes: [] };
 }
 
+/** Если срок не наступил или таймера нет — возвращает ту же ссылку на state. */
 function timeout(state: State, action: TimeoutAction): ReduceResult {
   const { phase } = state;
   if (phase.kind === 'question' && phase.step.kind === 'reading') {
     const end = readingEnd(state, phase.step);
     if (end === null || action.at < end) return ok(state);
-    const step: Step = phase.step.intro ? { kind: 'reading', startedAt: action.at } : openStep(action.at);
+    const step: Step = phase.step.intro ? { kind: 'reading', startedAt: action.at } : openStep(phase, action.at);
     return ok({ ...state, phase: { ...phase, step } });
   }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return ok(state);
@@ -454,6 +463,47 @@ function chooseOption(state: State, { at, by, label }: ChooseOptionAction): Redu
   return judge(state, { at, correct: checkAnswer(question, label) === true }, label);
 }
 
+/** Засчитывает один ответ: счёт, статистика, лог партии и итоги вопроса. */
+function addResult({ players, game, phase }: { players: Player[]; game: Game; phase: QuestionPhase }, result: AnswerResult) {
+  const { playerId, correct, delta, answer } = result;
+  const question = currentQuestion(game, phase);
+  const prev = game.stats[playerId] ?? { correct: 0, wrong: 0 };
+  const key = correct ? 'correct' : 'wrong';
+  const record = {
+    playerId, round: game.roundIndex, theme: game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '',
+    price: question?.price ?? 0, correct, delta,
+    ...(answer !== undefined && { text: answerText(question, answer) }),
+  };
+  return {
+    players: players.map((player) => (player.id === playerId ? { ...player, score: player.score + delta } : player)),
+    game: { ...game, stats: { ...game.stats, [playerId]: { ...prev, [key]: prev[key] + 1 } }, answers: [...game.answers, record] },
+    phase: { ...phase, results: [...phase.results, result] },
+  };
+}
+
+function group(state: State, action: Extract<Action, { type: 'groupAnswer' | 'groupJudge' | 'timeout' }>): ReduceResult {
+  const q = questionOf(state);
+  if (!q.ok) return q.result;
+  if (!q.phase.group) return fail('wrong_phase');
+  const game = action.type === 'groupJudge' ? pushHistory(state, q.game) : q.game;
+  return playGroup(state, q.phase, q.phase.group, game, currentQuestion(q.game, q.phase), action);
+}
+
+/** Раскрытие группового вопроса: ±цена всем сразу, ход — автору самого раннего верного ответа. */
+function revealGroup(state: State, game: Game, phase: QuestionPhase): ReduceResult {
+  const written = phase.group;
+  if (!written || !written.participants.every((id) => written.verdicts[id] !== undefined)) return fail('wrong_phase');
+  const price = currentQuestion(game, phase)?.price ?? 0;
+  let scored = { players: state.players, game: pushHistory(state, game), phase };
+  for (const playerId of written.participants) {
+    const correct = written.verdicts[playerId] === true;
+    // `|| 0`: при цене 0 иначе вышел бы -0
+    scored = addResult(scored, { playerId, correct, delta: correct ? price : -price || 0, answer: written.answers[playerId] ?? '' });
+  }
+  return ok({ ...state, players: scored.players, phase: { ...scored.phase, step: { kind: 'reveal' } },
+    game: { ...scored.game, chooserId: firstCorrect(written) ?? game.chooserId } });
+}
+
 /** Вердикт отвечающему: от ведущего или от системы, тогда `answer` — метка выбранного варианта. */
 function judge(state: State, action: JudgeAction, answer?: string): ReduceResult {
   const q = questionOf(state);
@@ -465,19 +515,8 @@ function judge(state: State, action: JudgeAction, answer?: string): ReduceResult
   const price = question?.price ?? 0;
   // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении
   const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price) || 0;
-  const players = state.players.map((player) => (player.id === who ? { ...player, score: player.score + delta } : player));
-  const prev = game.stats[who] ?? { correct: 0, wrong: 0 };
-  const stats = {
-    ...game.stats,
-    [who]: action.correct ? { ...prev, correct: prev.correct + 1 } : { ...prev, wrong: prev.wrong + 1 },
-  };
-  const record = {
-    playerId: who, round: game.roundIndex, theme: game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '',
-    price, correct: action.correct, delta,
-    ...(answer !== undefined && { text: answerText(question, answer) }),
-  };
-  const base: Game = { ...pushHistory(state, game), stats, answers: [...game.answers, record] };
-  const results = [...phase.results, { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }) }];
+  const { players, game: base, phase: { results } } = addResult({ players: state.players, game: pushHistory(state, game), phase },
+    { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }) });
   if (action.correct) {
     const step: Step = state.settings.revealAfterCorrect === 'host' ? { kind: 'awaitReveal', reason: 'correct' } : { kind: 'reveal' };
     return ok({ ...state, players, phase: { ...phase, results, step }, game: { ...base, chooserId: who } });
@@ -545,7 +584,7 @@ function removePlayer(state: State, id: string): ReduceResult {
   return ok({ ...state, players, game: game.chooserId === id ? { ...game, chooserId: null } : game });
 }
 
-/** Игрок нужен текущему шагу: отвечает, в очереди на ответ, играет вопрос один, в торгах, в финале до раскрытия. */
+/** Игрок нужен текущему шагу: отвечает, в очереди на ответ, играет вопрос один или в группе, в торгах, в финале до раскрытия. */
 function isBusy(state: State, id: string): boolean {
   const { phase } = state;
   if (phase.kind === 'final') {
@@ -555,7 +594,7 @@ function isBusy(state: State, id: string): boolean {
   if (phase.kind !== 'question') return false;
   const { step } = phase;
   if (step.kind === 'reveal') return false;
-  if (phase.solo?.playerId === id) return true;
+  if (phase.solo?.playerId === id || phase.group?.participants.includes(id)) return true;
   switch (step.kind) {
     case 'open':
       return step.buzzes.some((buzz) => buzz.playerId === id);
@@ -584,6 +623,7 @@ function isKnownId(state: State, id: string): boolean {
 function restartTurn(phase: Phase, at: number): Phase {
   if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
   if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
+  if (phase.kind === 'question' && phase.step.kind === 'groupAnswer') return { ...phase, step: { ...phase.step, startedAt: at } };
   // без `intro`: вопрос уже видели, второй раз его не прячем
   if (phase.kind === 'question' && phase.step.kind === 'reading') return { ...phase, step: { kind: 'reading', startedAt: at } };
   return phase;

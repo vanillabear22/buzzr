@@ -37,9 +37,9 @@ function inFinal(): State {
 /** Законченная партия: финал сыгран до конца. */
 function finished(): State {
   return run(inFinal(),
-    { type: 'finalStake', at: 603, playerId: 'p1', amount: 40 },
-    { type: 'finalAnswer', at: 604, playerId: 'p1', text: ' Текст ' },
-    { type: 'finalJudge', at: 605, playerId: 'p1', correct: true },
+    { type: 'groupStake', at: 603, playerId: 'p1', amount: 40 },
+    { type: 'groupAnswer', at: 604, playerId: 'p1', text: ' Текст ' },
+    { type: 'groupJudge', at: 605, playerId: 'p1', correct: true },
     { type: 'next', at: 606 }, { type: 'next', at: 607 });
 }
 

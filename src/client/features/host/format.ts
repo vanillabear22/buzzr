@@ -8,6 +8,7 @@ const TYPE_LABELS: Record<string, () => string> = {
   secret: () => m.host_type_secret(),
   secretPublicPrice: () => m.host_type_secret_public_price(),
   secretNoQuestion: () => m.host_type_secret_no_question(),
+  forAll: () => m.game_for_all(),
 };
 
 /** Неизвестный тип показываем как есть. */

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import type { OptionView } from '../../../shared/game/index.ts';
+import type { OptionView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { ImportWarning } from '../../../shared/protocol/index.ts';
+import { GroupAnswers, Submitted } from '@/features/bids/GroupTiles';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { OptionForm } from '@/features/question/OptionForm';
 import { Content } from '@/features/question/QuestionStage';
@@ -35,12 +36,19 @@ const imageOption = (fill: string, i: number): OptionView => ({
   },
 });
 const LONG = 'Довольно длинный вариант ответа, который не помещается в одну строку на карточке вопроса';
-const optionDemos: { title: string; question: string; options: OptionView[]; results?: { correct: boolean; answer: string }[] }[] = [
+const players: PlayerPublic[] = ['Аня', 'Боря', 'Константин', 'Вика', 'Гоша', 'Даша', 'Егор', 'Жанна']
+  .map((name, i) => ({ id: `p${i}`, name, color: i, score: 0, connected: true }));
+const groupResults = ['Берлин', 'Париж', LONG, '', 'берлин', 'Рим', 'Берлин', 'Бонн']
+  .map((answer, i) => ({ playerId: `p${i}`, answer, correct: /берлин/i.test(answer), delta: 0 }));
+const chose = (labels: string, right: string) => [...labels].map((answer, i) => ({ playerId: `p${i}`, answer, correct: answer === right }));
+const optionDemos: { title: string; question: string; options: OptionView[]; results?: { playerId: string; correct: boolean; answer: string }[]; group?: boolean }[] = [
   { title: '2 варианта', question: 'Земля круглая?', options: ['Правда', 'Ложь'].map(textOption) },
-  { title: '4 варианта: выбран неверный', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption), results: [{ correct: false, answer: 'A' }] },
+  { title: '4 варианта: выбран неверный', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption), results: [{ playerId: 'p0', correct: false, answer: 'A' }] },
   { title: '6 вариантов: показ ответа', question: 'Сколько будет 6 × 7?', options: ['36', '40', '41', '42', '48', '49'].map(textOption).map((o) => (o.label === 'D' ? { ...o, correct: true } : o)) },
   { title: 'Длинный текст', question: `Какой вариант короче? ${LONG}`, options: [LONG, 'Короткий', LONG, 'Средний по длине вариант'].map(textOption) },
   { title: 'Изображения', question: 'Где зелёный?', options: ['#f24d2e', '#58d2a5', '#8176f5', '#f4a826'].map(imageOption) },
+  { title: 'Для всех: кто что выбрал', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption).map((o) => (o.label === 'C' ? { ...o, correct: true } : o)), results: chose('CCACCCCB', 'C'), group: true },
+  { title: 'Для всех: изображения', question: 'Где зелёный?', options: ['#f24d2e', '#58d2a5', '#8176f5', '#f4a826'].map(imageOption).map((o) => (o.label === 'B' ? { ...o, correct: true } : o)), results: chose('BBBBBBBA', 'B'), group: true },
 ];
 
 /** Витрина общих элементов `client/ui` (только dev, `/dev/ui`): всё, из чего собираются экраны, на одной странице. */
@@ -165,7 +173,7 @@ export function Component() {
             <ImportWarningList className="text-sm" warnings={[
               { code: 'final_not_last', location: { round: 'Финал' } },
               ...[100, 200, 600].flatMap((question): ImportWarning[] => [
-                { code: 'unsupported_question_type', params: { type: 'forAll' }, location: { round: '3', theme: 'Кино', question } },
+                { code: 'unsupported_question_type', params: { type: 'stakeAll' }, location: { round: '3', theme: 'Кино', question } },
                 { code: 'unsupported_param', params: { name: 'answerType', reason: 'unsupported' }, location: { round: '3', theme: 'Кино', question } },
               ]),
             ]} />
@@ -182,16 +190,25 @@ export function Component() {
         </Section>
         <Section title="Варианты ответа: общий экран и телефон отвечающего">
           <div className="grid gap-4 lg:grid-cols-2">
-            {optionDemos.map(({ title, question, options, results = [] }) => (
+            {optionDemos.map(({ title, question, options, results = [], group }) => (
               <figure key={title} className="flex min-w-0 flex-col gap-1.5">
                 <figcaption className="text-xs text-haze">{title}</figcaption>
                 <div className="[container-type:inline-size]">
                   <div className="flex aspect-[2/1] w-full rounded-xl bg-ink p-6 [--u:calc(100cqw/1920)]">
-                    <Content items={[{ kind: 'text', text: question, placement: 'screen' }]} media={media} options={options} results={results} />
+                    <Content items={[{ kind: 'text', text: question, placement: 'screen' }]} media={media} options={options} results={results} players={group ? players : undefined} optionsNow={group ?? false} />
                   </div>
                 </div>
               </figure>
             ))}
+            <figure className="flex min-w-0 flex-col gap-1.5">
+              <figcaption className="text-xs text-haze">Для всех: кто сдал и кто что написал</figcaption>
+              <div className="[container-type:inline-size]">
+                <div className="rounded-xl bg-stage p-6 [--spacing:calc(var(--u)*4)] [--u:calc(100cqw/1920)]">
+                  <Submitted participants={players.map(({ id }) => id)} players={players} done={['p0', 'p3']} />
+                  <GroupAnswers results={groupResults} players={players} />
+                </div>
+              </div>
+            </figure>
             <div className={`flex h-[560px] w-[340px] rounded-2xl p-5 text-ink ${playerBg(1)}`}>
               <OptionForm color={1} busy={false} button="Ответить" unavailable={['A']} onSubmit={() => undefined}
                 options={[{ label: 'A', text: 'Париж' }, { label: 'B', text: LONG }, { label: 'C', text: null }]}>

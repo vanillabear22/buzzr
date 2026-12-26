@@ -57,9 +57,10 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), at, by, bid: Bid }),
   /** Вычеркнуть тему финала. */
   z.object({ type: z.literal('removeTheme'), at, by, themeIndex: index }),
-  z.object({ type: z.literal('finalStake'), at, playerId: ParticipantId, amount: z.int() }),
-  z.object({ type: z.literal('finalAnswer'), at, playerId: ParticipantId, text: z.string() }),
-  z.object({ type: z.literal('finalJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
+  /** Ставка — только финал; ответ и вердикт — финал или групповой вопрос раунда. */
+  z.object({ type: z.literal('groupStake'), at, playerId: ParticipantId, amount: z.int() }),
+  z.object({ type: z.literal('groupAnswer'), at, playerId: ParticipantId, text: z.string() }),
+  z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
   /** Только лобби: заменяет настройки партии. */
   z.object({ type: z.literal('updateSettings'), at, settings: GameSettings }),
   /** Только из `finished`: назад в лобби, счёт 0, пакет и игроки сохраняются. */

@@ -32,6 +32,35 @@ function Verdict({ correct }: { correct: boolean }) {
   );
 }
 
+/** Вердикт участнику на проверке: «Верно» / «Неверно», вынесенный можно сменить. `judging` — к нему относятся Y и N. */
+function JudgeControls({ entry, judging, busy, run }: { entry: Pick<Entry, 'playerId' | 'verdict'>; judging: boolean; busy: boolean; run: Run }) {
+  const { playerId, verdict } = entry;
+  if (verdict !== null) {
+    return (
+      <>
+        <Verdict correct={verdict} />
+        <Button type="button" variant="ghost" size="bar" disabled={busy} className="text-haze"
+          onClick={() => void run({ type: 'groupJudge', playerId, correct: !verdict })}>
+          {m.host_final_change()}
+        </Button>
+      </>
+    );
+  }
+  return [true, false].map((correct) => (
+    <Button key={String(correct)} type="button" disabled={busy} variant={correct && judging ? 'default' : 'secondary'}
+      aria-keyshortcuts={judging ? HOTKEY_ARIA[correct ? 'correct' : 'wrong'] : undefined}
+      size="bar"
+      className={cn(!correct && 'text-destructive')}
+      onClick={(event) => {
+        event.currentTarget.blur();
+        void run({ type: 'groupJudge', playerId, correct });
+      }}>
+      {correct ? m.host_action_correct() : m.host_action_wrong()}
+      {judging && <Kbd>{HOTKEY_LABELS[correct ? 'correct' : 'wrong']()}</Kbd>}
+    </Button>
+  ));
+}
+
 /** Вычёркивание на пульте (Fin-Host-Strike): ведущий выбирает тему за того, чей ход, и вычёркивает пробелом. */
 function RemovePanel({ view, phase, busy, run }: { view: HostView; phase: FinalPhase; busy: boolean; run: Run }) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -130,33 +159,10 @@ function EntryRow({ phase, entry, player, judgeId, index, busy, run }: {
         <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>
         <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.host_final_stake({ stake })}</span>
         <span className="flex-1" />
-        {step === 'judge' && entry.verdict === null ? (
-          [true, false].map((correct) => (
-            <Button key={String(correct)} type="button" disabled={busy} variant={correct && judging ? 'default' : 'secondary'}
-              aria-keyshortcuts={judging ? HOTKEY_ARIA[correct ? 'correct' : 'wrong'] : undefined}
-              size="bar"
-              className={cn(!correct && 'text-destructive')}
-              onClick={(event) => {
-                event.currentTarget.blur();
-                void run({ type: 'finalJudge', playerId: entry.playerId, correct });
-              }}>
-              {correct ? m.host_action_correct() : m.host_action_wrong()}
-              {judging && <Kbd>{HOTKEY_LABELS[correct ? 'correct' : 'wrong']()}</Kbd>}
-            </Button>
-          ))
-        ) : entry.verdict === null ? (
-          <span className="text-[13px] text-haze">{m.host_final_no_verdict()}</span>
-        ) : (
+        {step === 'judge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} /> : (
           <>
-            <Verdict correct={entry.verdict} />
-            {step === 'judge' ? (
-              <Button type="button" variant="ghost" size="bar" disabled={busy} className="text-haze"
-                onClick={() => void run({ type: 'finalJudge', playerId: entry.playerId, correct: !entry.verdict })}>
-                {m.host_final_change()}
-              </Button>
-            ) : (
-              <span className="ml-3.5 font-mono text-sm">{formatScore(score - delta)} → {formatScore(score)}</span>
-            )}
+            <Verdict correct={entry.verdict === true} />
+            <span className="ml-3.5 font-mono text-sm">{formatScore(score - delta)} → {formatScore(score)}</span>
           </>
         )}
       </>
@@ -224,9 +230,41 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
   );
 }
 
-/** Финал на пульте: вычёркивание тем или карточка вопроса со списком участников и панелью шага. */
+/** Ответы группового вопроса: кто что сдал, вердикты на проверке. Главное действие — в панели шага. */
+function GroupPanel({ view, phase, busy, run }: { view: HostView; phase: Extract<HostView['phase'], { kind: 'question' }>; busy: boolean; run: Run }) {
+  const step = phase.step.kind;
+  const judgeId = step === 'groupJudge' ? firstUnjudged(phase.entries) : null;
+  return (
+    <section className="shrink-0 rounded-xl bg-stage px-6 py-5">
+      <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
+        {phase.entries.map((entry) => {
+          const player = view.players.find((p) => p.id === entry.playerId);
+          const judging = entry.playerId === judgeId;
+          return (
+            <li key={entry.playerId} className={cn(row, judging && current)}>
+              {player && <PlayerAvatar name={player.name} color={player.color} className="size-7 text-xs" />}
+              <span className="w-[60px] shrink-0 truncate font-semibold">{player?.name ?? m.common_player_fallback()}</span>
+              {entry.answer === null
+                ? <span className="text-[13px] text-haze">{m.host_final_waiting()}</span>
+                : <span className="min-w-0 text-[15px] wrap-anywhere">{entry.answer || m.host_stage_no_answer()}</span>}
+              <span className="flex-1" />
+              {step === 'groupJudge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} />
+                : entry.verdict !== null && <Verdict correct={entry.verdict} />}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Письменные ответы на пульте. Финал: вычёркивание тем или карточка вопроса со списком участников и панелью шага. */
 export function StageControls({ view, run, busy }: { view: HostView; run: Run; busy: boolean }) {
   const { phase } = view;
+  if (phase.kind === 'question') {
+    const shown = phase.step.kind === 'groupAnswer' || phase.step.kind === 'groupJudge' || (phase.step.kind === 'reveal' && phase.results.length > 0);
+    return phase.group && shown ? <GroupPanel view={view} phase={phase} busy={busy} run={run} /> : null;
+  }
   if (phase.kind !== 'final') return null;
   return phase.step.kind === 'remove'
     ? <RemovePanel key={phase.removerId} view={view} phase={phase} busy={busy} run={run} />

@@ -41,11 +41,11 @@ export interface HotkeyContext {
   canUndo: boolean;
   /** Нет связи с сервером: действия не уходят, клавиши молчат. */
   online: boolean;
-  /** Состояние финала; без него клавиши финала молчат. */
+  /** Письменные ответы (финал, проверка группового вопроса); без них клавиши проверки молчат. */
   final?: FinalHotkeyState;
 }
 
-/** Что нужно клавишам финала: шаг, кого проверять следующим и можно ли раскрывать дальше. */
+/** Что нужно клавишам письменных ответов: шаг, кого проверять следующим и можно ли раскрывать дальше. */
 export interface FinalHotkeyState {
   step: FinalStepKind;
   judgeId: string | null;
@@ -82,6 +82,13 @@ export function finalNextState(phase: FinalHostPhase): FinalNextState {
 
 export function finalHotkeyState(phase: FinalHostPhase): FinalHotkeyState {
   return { step: phase.step.kind, judgeId: firstUnjudged(phase.entries), canNext: finalNextState(phase).enabled };
+}
+
+/** То же для проверки группового вопроса; `undefined` — на остальных шагах. */
+export function groupHotkeyState(phase: Pick<Extract<HostPhaseView, { kind: 'question' }>, 'step' | 'entries'>): FinalHotkeyState | undefined {
+  if (phase.step.kind !== 'groupJudge') return undefined;
+  const judgeId = firstUnjudged(phase.entries);
+  return { step: 'judge', judgeId, canNext: judgeId === null };
 }
 
 /**
@@ -122,10 +129,10 @@ export function intentForKey(press: KeyPress, context: HotkeyContext, target: Ho
   if (press.shiftKey) return null;
 
   const { phase, step } = context;
-  const final = phase === 'final' ? context.final : undefined;
+  const { final } = context;
   if (final?.step === 'judge' && final.judgeId) {
-    if (press.code === 'KeyY') return { type: 'finalJudge', playerId: final.judgeId, correct: true };
-    if (press.code === 'KeyN') return { type: 'finalJudge', playerId: final.judgeId, correct: false };
+    if (press.code === 'KeyY') return { type: 'groupJudge', playerId: final.judgeId, correct: true };
+    if (press.code === 'KeyN') return { type: 'groupJudge', playerId: final.judgeId, correct: false };
   }
   if (phase === 'question' && step === 'answering') {
     if (press.code === 'KeyY') return { type: 'judge', correct: true };

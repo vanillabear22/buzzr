@@ -115,8 +115,22 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
           />
           <span className="flex-1" />
           <IntentButton intent={{ type: 'openButtons' }} hotkey="openButtons" {...shared}>
-            {auto ? m.host_action_open_now() : m.host_action_open_buttons()}
+            {phase.group ? m.host_action_start_answers() : auto ? m.host_action_open_now() : m.host_action_open_buttons()}
           </IntentButton>
+        </>
+      );
+    } else if (step === 'groupAnswer' || step === 'groupJudge') {
+      const judging = step === 'groupJudge';
+      const left = phase.entries.filter((entry) => (judging ? entry.verdict : entry.answer) === null);
+      const names = left.map((entry) => byId(entry.playerId)?.name ?? m.common_player_fallback()).join(', ');
+      content = (
+        <>
+          <Status title={!judging ? m.host_final_wait_answers({ names }) : left.length > 0 ? m.host_final_no_verdicts({ names }) : m.host_final_judged()} />
+          {phase.timer && <div className="min-w-24"><StepTimer timer={phase.timer} label={m.host_final_timer()} /></div>}
+          <span className="flex-1" />
+          {judging && (
+            <IntentButton intent={{ type: 'next' }} hotkey="next" run={run} busy={busy || left.length > 0}>{m.host_action_reveal_answers()}</IntentButton>
+          )}
         </>
       );
     } else if (step === 'open') {

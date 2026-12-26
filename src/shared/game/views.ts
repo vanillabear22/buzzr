@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { finalTimer } from './final.ts';
 import { answerText, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
-import type { FinalPhase } from './state.ts';
+import type { FinalPhase, Group } from './state.ts';
 import { buzzCountdownEnd, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
 import { AnswerResult, AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
@@ -21,7 +21,7 @@ type ViewPlayer = z.infer<typeof ViewPlayer>;
 export const PlayerPublic = ViewPlayer.extend({ score: z.number().nullable() });
 export type PlayerPublic = z.infer<typeof PlayerPublic>;
 
-const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake']);
+const StepKind = z.enum(['reading', 'open', 'answering', 'awaitReveal', 'reveal', 'secretGive', 'secretPrice', 'stake', 'groupAnswer', 'groupJudge']);
 export type StepKind = z.infer<typeof StepKind>;
 
 const RoundView = z.object({ index: z.int().nonnegative(), name: z.string() });
@@ -117,6 +117,8 @@ const PlayerControls = z.discriminatedUnion('kind', [
     canAllIn: z.boolean(),
   }),
   z.object({ kind: z.literal('chooseOption'), options: z.array(PhoneOption) }),
+  /** Письменный ответ в групповом вопросе; `options` пусто — текстом. */
+  z.object({ kind: z.literal('groupAnswer'), options: z.array(PhoneOption) }),
 ]);
 type PlayerControls = z.infer<typeof PlayerControls>;
 
@@ -151,6 +153,9 @@ const FinalBase = {
   revealed: z.array(FinalRevealedView),
 };
 
+/** Групповой вопрос для всех ролей: кто играет и кто сдал ответ, без самих ответов. */
+const GroupView = z.object({ participants: z.array(ParticipantId), submitted: z.array(ParticipantId) });
+
 const GameBase = { round: RoundView, board: BoardView, chooserId: ParticipantId.nullable() };
 
 const QuestionBase = {
@@ -172,6 +177,7 @@ const QuestionBase = {
   questionType: QuestionType,
   secret: SecretView.nullable(),
   auction: AuctionView.nullable(),
+  group: GroupView.nullable(),
 };
 
 const LobbyPhase = z.object({ kind: z.literal('lobby') });
@@ -201,6 +207,8 @@ export const HostPhaseView = z.discriminatedUnion('kind', [
     answerContent: z.array(ScreenContentItem),
     comment: z.string().optional(),
     sources: z.array(z.string()),
+    /** Ответы и вердикты группового вопроса; в остальных пусто. */
+    entries: z.array(FinalEntry.omit({ stake: true })),
   }),
   z.object({
     ...FinalBase,
@@ -273,6 +281,9 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     questionType: QuestionType,
     secret: SecretView.nullable(),
     auction: AuctionView.nullable(),
+    group: GroupView.nullable(),
+    /** Свой ответ в групповом вопросе (`answerText` — для показа); `null` — не участвует. */
+    me: z.object({ answer: z.string().nullable(), answerText: z.string().nullable() }).nullable(),
     /** Что этот игрок может сделать сейчас (передать, выбрать цену, ставка). */
     controls: PlayerControls,
     /** Только текст вопроса, без медиа. */
@@ -441,6 +452,7 @@ function questionTimer(phase: QuestionPhase, state: State): TimerView | null {
     return end === null ? null : timerView({ startedAt: step.openedAt, durationMs: end - step.openedAt }, state);
   }
   if (step.kind === 'answering') return timerView({ startedAt: step.startedAt, durationMs: settings.answerSec * 1000 }, state);
+  if (step.kind === 'groupAnswer') return timerView({ startedAt: step.startedAt, durationMs: settings.finalAnswerSec * 1000 }, state);
   if (step.kind === 'stake') return timerView({ startedAt: step.turnStartedAt, durationMs: settings.stakeSec * 1000 }, state);
   return null;
 }
@@ -474,6 +486,8 @@ function controlsFor(state: State, phase: QuestionPhase, question: Question, id?
   // только самому отвечающему: ведущий за него не выбирает, а выносит вердикт
   if (step.kind === 'answering' && question.options && id === step.playerId)
     return { kind: 'chooseOption', options: phoneOptions(question) };
+  if (step.kind === 'groupAnswer' && id !== undefined && phase.group?.participants.includes(id))
+    return { kind: 'groupAnswer', options: phoneOptions(question) };
   return { kind: 'none' };
 }
 
@@ -555,6 +569,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     questionType: host ? question.type : publicType(phase, question),
     secret,
     auction,
+    group: phase.group && { participants: [...phase.group.participants], submitted: Object.keys(phase.group.answers) },
   };
 }
 
@@ -594,7 +609,7 @@ function hostPhase(state: State): HostPhaseView {
         answerContent: withUrls(state, question?.answerContent ?? []),
         ...(question?.comment ? { comment: question.comment } : {}),
         entries: phase.participants.map(playerId => ({ playerId, stake: phase.stakes[playerId] ?? null,
-          answer: finalAnswer(phase, question, playerId), verdict: phase.verdicts[playerId] ?? null })) };
+          answer: writtenAnswer(phase, question, playerId), verdict: phase.verdicts[playerId] ?? null })) };
     }
     case 'question': {
       const { question } = questionOf(state, phase);
@@ -609,14 +624,16 @@ function hostPhase(state: State): HostPhaseView {
         answerContent: withUrls(state, question.answerContent),
         ...(question.comment !== undefined ? { comment: question.comment } : {}),
         sources: [...question.sources],
+        entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId,
+          answer: writtenAnswer(phase.group, question, playerId), verdict: phase.group?.verdicts[playerId] ?? null })),
       };
     }
   }
 }
 
 /** Ответ участника для показа; `null` — ещё не сдан. */
-function finalAnswer(phase: FinalPhase, question: Question | undefined, playerId: string): string | null {
-  const answer = phase.answers[playerId];
+function writtenAnswer(written: Pick<Group, 'answers'> | null, question: Question | undefined, playerId: string): string | null {
+  const answer = written?.answers[playerId];
   return answer === undefined ? null : answerText(question, answer);
 }
 
@@ -747,6 +764,8 @@ function playerButton(phase: QuestionPhase, playerId: string): ButtonState {
     case 'secretGive':
     case 'secretPrice':
     case 'stake':
+    case 'groupAnswer':
+    case 'groupJudge':
       return 'closed';
   }
 }
@@ -768,7 +787,7 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
       return { ...base, texts: texts(content), answers, myTurn: base.removerId === playerId,
         options: question && participant && phase.step.kind === 'answer' ? phoneOptions(question) : [],
         me: { participant, stake: phase.stakes[playerId] ?? null,
-          answer: phase.answers[playerId] ?? null, answerText: finalAnswer(phase, question, playerId),
+          answer: phase.answers[playerId] ?? null, answerText: writtenAnswer(phase, question, playerId),
           maxStake: phase.stakeLimits[playerId] ?? Math.max(0, state.players.find(p => p.id === playerId)?.score ?? 0) } };
     }
     case 'question': {
@@ -792,6 +811,9 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
         questionType: base.questionType,
         secret: base.secret,
         auction: base.auction,
+        group: base.group,
+        me: phase.group?.participants.includes(playerId)
+          ? { answer: phase.group.answers[playerId] ?? null, answerText: writtenAnswer(phase.group, question, playerId) } : null,
         controls: controlsFor(state, phase, question, playerId),
         texts: contentHidden(phase, question) ? [] : texts(publicTextSource(question.content, phase.step.kind === 'reading')),
         button: playerButton(phase, playerId),

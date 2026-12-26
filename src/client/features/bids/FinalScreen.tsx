@@ -10,6 +10,7 @@ import { gridColumns } from '@/lib/ranking';
 import { cn } from '@/lib/utils';
 import { FitBox } from '@/ui/fit-box';
 import { PlayerAvatar } from '@/ui/player-avatar';
+import { Submitted } from './GroupTiles.tsx';
 
 type Phase = Extract<ScreenPhaseView, { kind: 'final' }>;
 
@@ -47,34 +48,6 @@ function Strike({ phase, players }: { phase: Phase; players: readonly PlayerPubl
         ))}
       </ul>
     </>
-  );
-}
-
-/** Плитки участников: кто уже сдал ставку или ответ (Fin-TV-Bets, Fin-TV-Answers). */
-function Submitted({ phase, players, done }: { phase: Phase; players: readonly PlayerPublic[]; done: readonly string[] }) {
-  return (
-    <ul aria-label={m.game_final_participants()} style={columns(phase.participants.length)} className="grid shrink-0 gap-3">
-      {phase.participants.map((id) => {
-        const player = players.find((p) => p.id === id);
-        const ready = done.includes(id);
-        return (
-          <li key={id} className={cn('flex min-w-0 items-center gap-3 rounded-[calc(var(--u)*20)] px-5 py-3.5', ready ? 'bg-muted' : 'bg-bar')}>
-            {player && <PlayerAvatar name={player.name} color={player.color} className="size-14 text-[length:calc(var(--u)*24)]" />}
-            <div className="flex h-14 min-w-0 flex-1 leading-[1.1] font-semibold">
-              <FitBox maxHeight={0.57} maxWidth={0.2} className="flex-1">{fallback(player)}</FitBox>
-            </div>
-            {ready ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[length:calc(var(--u)*26)]">
-                <Check aria-hidden="true" strokeWidth={2.6} className="size-7" />
-                {m.game_final_submitted()}
-              </span>
-            ) : (
-              <span className="text-haze text-[length:calc(var(--u)*26)]">{m.game_final_waiting()}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -171,14 +144,14 @@ export function FinalScreen({ phase, players, question, answerContent }: {
               <h2 className="font-title leading-none font-bold text-balance">{phase.themeName}</h2>
               <p role="status" className="note-25 text-haze">{m.game_final_staking()}</p>
             </FitBox>
-            <Submitted phase={phase} players={players} done={phase.submitted.stakes} />
+            <Submitted participants={phase.participants} players={players} done={phase.submitted.stakes} />
           </>
         )}
         {(step === 'answer' || step === 'judge') && (
           <>
             <div className="flex min-h-0 flex-1 gap-7">{question}</div>
             {step === 'answer'
-              ? <Submitted phase={phase} players={players} done={phase.submitted.answers} />
+              ? <Submitted participants={phase.participants} players={players} done={phase.submitted.answers} />
               : <p role="status" className="shrink-0 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>}
           </>
         )}

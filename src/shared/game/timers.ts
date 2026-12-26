@@ -51,6 +51,9 @@ export function nextDeadline(state: State): Deadline | null {
   if (phase.kind === 'question' && phase.step.kind === 'stake') {
     return { at: phase.step.turnStartedAt + settings.stakeSec * 1000 };
   }
+  if (phase.kind === 'question' && phase.step.kind === 'groupAnswer') {
+    return { at: phase.step.startedAt + settings.finalAnswerSec * 1000 };
+  }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return null;
   const { step } = phase;
   const first = step.buzzes[0];

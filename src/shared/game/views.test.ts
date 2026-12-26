@@ -120,13 +120,13 @@ describe('views в игре', () => {
       { type: 'adjustScore', at: 1, playerId: 'p1', score: 100 }, { type: 'next', at: 2 },
       { type: 'pick', at: 3, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 4 }, { type: 'next', at: 5 });
     expectPublicText(stake, []);
-    const answer = run(stake, { type: 'finalStake', at: 6, playerId: 'p1', amount: 10 });
+    const answer = run(stake, { type: 'groupStake', at: 6, playerId: 'p1', amount: 10 });
     expectPublicText(answer, [firstText, laterText]);
     expect(toScreenView(answer, NOW).phase).toMatchObject({ content: stagedContent });
     expect(toHostView(answer, NOW).phase).toMatchObject({ content: stagedContent });
-    const judge = run(answer, { type: 'finalAnswer', at: 7, playerId: 'p1', text: 'Ответ' });
+    const judge = run(answer, { type: 'groupAnswer', at: 7, playerId: 'p1', text: 'Ответ' });
     expectPublicText(judge, [firstText, laterText]);
-    const reveal = run(judge, { type: 'finalJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
+    const reveal = run(judge, { type: 'groupJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
     expectPublicText(reveal, [firstText, laterText]);
   });
 
@@ -336,9 +336,9 @@ describe('контекст воспроизведения', () => {
     const stake = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
       { type: 'adjustScore', at: 1, playerId: 'p1', score: 100 }, { type: 'next', at: 2 },
       { type: 'pick', at: 3, themeIndex: 0, questionIndex: 0 }, { type: 'reveal', at: 4 }, { type: 'next', at: 5 });
-    const answer = run(stake, { type: 'finalStake', at: 6, playerId: 'p1', amount: 10 });
-    const reveal = run(answer, { type: 'finalAnswer', at: 7, playerId: 'p1', text: 'Ответ' },
-      { type: 'finalJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
+    const answer = run(stake, { type: 'groupStake', at: 6, playerId: 'p1', amount: 10 });
+    const reveal = run(answer, { type: 'groupAnswer', at: 7, playerId: 'p1', text: 'Ответ' },
+      { type: 'groupJudge', at: 8, playerId: 'p1', correct: true }, { type: 'next', at: 9 });
     const answerView = toScreenView(answer, NOW);
     const revealView = toScreenView(reveal, NOW);
 

@@ -66,8 +66,10 @@ describe('пауза без ведущего', () => {
     expect(s.phase).toMatchObject({ kind: 'final', step: { kind: 'stake', startedAt: 5 } });
     s = pause(s, 10);
     expect(reduce(s, { type: 'removeTheme', at: 15, by: 'p1', themeIndex: 0 })).toMatchObject({ ok: false, error: { code: 'host_disconnected' } });
-    s = run(s, { type: 'finalStake', at: 20, playerId: 'p1', amount: 50 }, { type: 'finalStake', at: 30, playerId: 'p2', amount: 50 });
+    s = run(s, { type: 'groupStake', at: 20, playerId: 'p1', amount: 50 }, { type: 'groupStake', at: 30, playerId: 'p2', amount: 50 });
     expect(s.phase).toMatchObject({ kind: 'final', step: { kind: 'answer', startedAt: 30 } });
+    // отсчёт стоит: ответ проходит и позже исходного срока
+    expect(reduce(s, { type: 'groupAnswer', at: 9_000_000, playerId: 'p1', text: 'а' }).ok).toBe(true);
     s = resume(s, 100);
     expect(s.phase).toMatchObject({ step: { kind: 'answer', startedAt: 100 } });
   });

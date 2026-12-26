@@ -2,7 +2,7 @@ import { Check, Clock, LayoutGrid, Users, X } from 'lucide-react';
 import { m } from '@/i18n';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
-import { useScoreResult } from '@/features/buzzer/score-result';
+import { describeScoreResult, useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCountdown } from '@/lib/hooks/use-countdown';
@@ -158,23 +158,40 @@ interface QuestionBodyProps {
 function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const { me, players } = view;
   const countdown = useCountdown(phase.timer);
-  const scoreResult = useScoreResult(phase.results, me.id);
+  const flash = useScoreResult(phase.results, me.id);
   const step = phase.step.kind;
   const revealed = step === 'reveal';
+  // в групповом вопросе вердикт приходит вместе с показом ответа: плашка остаётся
+  const mine = phase.group && phase.results.find((result) => result.playerId === me.id);
+  const scoreResult = mine ? describeScoreResult(mine) : flash;
+  const answering = phase.controls.kind === 'groupAnswer';
   const special = step === 'secretGive' || step === 'secretPrice' || step === 'stake';
   const answerer = phase.answeringId && phase.answeringId !== me.id ? players.find((p) => p.id === phase.answeringId) : undefined;
   const score = <GameScore view={view} />;
 
   const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
-  if (special || soloScreen || phase.controls.kind === 'chooseOption') {
+  if (special || soloScreen || phase.controls.kind === 'chooseOption' || answering) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {score}
-        {!view.hostConnected && <HostGoneNote />}
-        {/* без ведущего ход кота и аукциона и выбор варианта ждут его: fieldset гасит все кнопки разом */}
-        <fieldset disabled={!view.hostConnected} className="contents">
+        {!view.hostConnected && !answering && <HostGoneNote />}
+        {/* без ведущего ход кота и аукциона и выбор варианта ждут его: fieldset гасит все кнопки разом; письменный ответ принимается */}
+        <fieldset disabled={!view.hostConnected && !answering} className="contents">
           <PhoneSpecial phase={phase} view={view} />
         </fieldset>
+      </div>
+    );
+  }
+
+  if (step === 'groupJudge' && phase.me) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+        {score}
+        <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+          <Clock aria-hidden="true" strokeWidth={1.8} className="size-12" />
+          <p className="font-title text-[30px] font-bold">{m.play_checking()}</p>
+          <p className="text-xl font-medium wrap-anywhere">{phase.me.answerText || m.play_no_answer()}</p>
+        </div>
       </div>
     );
   }
@@ -220,6 +237,9 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
             ))}
           </section>
         )}
+        {phase.group && !revealed && (
+          <p className="text-center text-3xl font-black" role="status">{phase.me ? m.play_for_all() : m.play_not_in_group()}</p>
+        )}
         {phase.solo && !revealed && (
           <p className="text-center text-4xl font-black" role="status">
             {phase.solo.playerId === me.id ? m.play_answer_now() : m.play_answering({ name: nameOf(phase.solo.playerId) })}
@@ -234,7 +254,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           </p>
         </section>
       ) : (
-        !phase.solo && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} reading={step === 'reading'} />
+        !phase.solo && !phase.group && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} reading={step === 'reading'} />
       )}
     </>
   );

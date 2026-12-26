@@ -7,6 +7,7 @@ import { Content, QuestionStage } from '@/features/question/QuestionStage';
 import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
+import { GroupAnswers, Submitted } from '@/features/bids/GroupTiles';
 import { SpecialStage } from '@/features/bids/SpecialStage';
 import { activePlayer } from '@/features/scoreboard/active-player';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
@@ -93,8 +94,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   price={auction || cat ? null : question.price}
                   badge={auction
                     ? <>{m.game_auction_badge()} <span className="font-mono">{question.price}</span></>
-                    : cat ? m.game_cat_badge() : null}
-                  lock={question.step.kind === 'reading'}
+                    : cat ? m.game_cat_badge() : question.group ? m.game_for_all() : null}
+                  lock={question.step.kind === 'reading' && !question.group}
                   timer={question.timer}
                   answerer={answering}
                   queue={question.buzzes.filter(({ playerId }) => playerId !== question.answeringId && !question.excluded.includes(playerId))}
@@ -110,11 +111,21 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   options={question.options}
                   optionsNow={question.step.kind !== 'reading'}
                   results={question.results}
+                  players={question.group ? view.players : undefined}
                   media={media}
-                  timer={question.step.kind === 'open' || question.step.kind === 'answering' ? question.timer : null}
+                  timer={auction ? null : question.timer}
                   answererColor={answererColor}
                   cover={special}
                 >
+                  {question.group && step === 'groupAnswer' && (
+                    <Submitted participants={question.group.participants} players={view.players} done={question.group.submitted} />
+                  )}
+                  {step === 'groupJudge' && (
+                    <p role="status" className="shrink-0 pt-4 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>
+                  )}
+                  {question.group && step === 'reveal' && question.options.length === 0 && question.results.length > 0 && (
+                    <GroupAnswers results={question.results} players={view.players} />
+                  )}
                   {question.solo && question.step.kind === 'answering' && (
                     <p role="status" className="shrink-0 pt-4 text-center font-semibold text-[length:calc(var(--u)*30)]">
                       {m.screen_answering({ name: answering?.name ?? '', win: question.solo.win })}

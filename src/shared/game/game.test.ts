@@ -120,6 +120,7 @@ describe('next / pick', () => {
       questionIndex: 1,
       excluded: [],
       solo: null,
+      group: null,
       results: [],
       step: { kind: 'reading', startedAt: 2, intro: true },
     });
@@ -385,7 +386,7 @@ describe('finishGame', () => {
       { type: 'startGame', at: 0, pack: { ...pack, rounds: pack.rounds.slice(0, 2) }, random: 0 },
       { type: 'adjustScore', at: 1, playerId: 'p1', score: 300 },
       { type: 'skipRound', at: 2 },
-      { type: 'finalStake', at: 3, playerId: 'p1', amount: 200 },
+      { type: 'groupStake', at: 3, playerId: 'p1', amount: 200 },
     );
     expect(final.phase).toMatchObject({ kind: 'final', stakes: { p1: 200 } });
     const finished = run(final, finish);

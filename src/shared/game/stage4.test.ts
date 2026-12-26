@@ -118,7 +118,7 @@ describe('финал', () => {
     const bidding = run(second, clock(due + FINAL_REMOVE_MS));
     const deadline = nextDeadline(bidding)?.at ?? 0;
     expect(deadline).toBe(due + FINAL_REMOVE_MS + FINAL_STAKE_MS);
-    reject(bidding, { type: 'finalStake', at: deadline, playerId: 'p2', amount: 50 }, 'wrong_phase');
+    reject(bidding, { type: 'groupStake', at: deadline, playerId: 'p2', amount: 50 }, 'wrong_phase');
     const judging = run(bidding, clock(deadline), clock(deadline + FINAL_ANSWER_MS));
     expect(judging.phase).toMatchObject({ stakes: { p2: 1, p3: 1 }, answers: { p2: '', p3: '' }, step: { kind: 'judge' } });
     expect(nextDeadline(judging)).toBeNull();
@@ -127,18 +127,18 @@ describe('финал', () => {
   it('правка счёта в финале сохраняет исходный предел ставки и состав участников', () => {
     const s = run(stake(), { type: 'adjustScore', playerId: 'p2', score: -100, at: 13 });
     expect(toPlayerView(s, 'p2', 13)?.phase).toMatchObject({ me: { maxStake: 300, participant: true } });
-    expect(run(s, { type: 'finalStake', at: 14, playerId: 'p2', amount: 300 }).phase).toMatchObject({ stakes: { p2: 300 } });
+    expect(run(s, { type: 'groupStake', at: 14, playerId: 'p2', amount: 300 }).phase).toMatchObject({ stakes: { p2: 300 } });
   });
   it('тайна ставок и ответов, повторная отправка, вердикты, поочерёдное раскрытие, undo и итоги', () => {
     let s = stake();
     expect(toScreenView(s, 12).phase).toMatchObject({ themeName: 'Б', content: [], answers: null });
-    reject(s, { type: 'finalStake', at: 13, playerId: 'p1', amount: 1 }, 'not_participant');
-    reject(s, { type: 'finalStake', at: 13, playerId: 'p2', amount: 301 }, 'invalid_stake');
-    s = run(s, { type: 'finalStake', at: 13, playerId: 'p2', amount: 1 },
-      { type: 'finalStake', at: 14, playerId: 'p2', amount: 227 }, { type: 'finalStake', at: 15, playerId: 'p3', amount: 412 });
+    reject(s, { type: 'groupStake', at: 13, playerId: 'p1', amount: 1 }, 'not_participant');
+    reject(s, { type: 'groupStake', at: 13, playerId: 'p2', amount: 301 }, 'invalid_stake');
+    s = run(s, { type: 'groupStake', at: 13, playerId: 'p2', amount: 1 },
+      { type: 'groupStake', at: 14, playerId: 'p2', amount: 227 }, { type: 'groupStake', at: 15, playerId: 'p3', amount: 412 });
     expect(toScreenView(s, 15).phase).toMatchObject({ step: { kind: 'answer' }, content: [{ kind: 'image' }, { kind: 'text' }] });
-    s = run(s, { type: 'finalAnswer', at: 16, playerId: 'p3', text: 'Тайна третьего' },
-      { type: 'finalAnswer', at: 17, playerId: 'p2', text: 'Ответ второго' });
+    s = run(s, { type: 'groupAnswer', at: 16, playerId: 'p3', text: 'Тайна третьего' },
+      { type: 'groupAnswer', at: 17, playerId: 'p2', text: 'Ответ второго' });
     expect(HostView.parse(toHostView(s, 17)).phase).toMatchObject({ entries: [{ stake: 227 }, { answer: 'Тайна третьего', stake: 412 }] });
     const phone = PlayerView.parse(toPlayerView(s, 'p2', 17));
     expect(phone.phase).toMatchObject({ me: { stake: 227, answer: 'Ответ второго' } });
@@ -146,8 +146,8 @@ describe('финал', () => {
       expect(JSON.stringify(v)).not.toMatch(/Тайна третьего|412|Эталон/);
     }
     expect(JSON.stringify(phone)).not.toContain('Images/');
-    s = run(s, { type: 'finalJudge', at: 18, playerId: 'p2', correct: false },
-      { type: 'finalJudge', at: 19, playerId: 'p3', correct: true }, { type: 'next', at: 20 });
+    s = run(s, { type: 'groupJudge', at: 18, playerId: 'p2', correct: false },
+      { type: 'groupJudge', at: 19, playerId: 'p3', correct: true }, { type: 'next', at: 20 });
     expect(points(s)).toEqual([0, 73, 500]);
     // правильный ответ — только после последнего участника (У6)
     expect(toScreenView(s, 20).phase).toMatchObject({ answers: null, answerContent: null, revealed: [{ playerId: 'p2', correct: false }] });

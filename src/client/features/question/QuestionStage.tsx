@@ -3,7 +3,7 @@ import { StageText } from '@/ui/stage-text';
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import type { AnswerResultView, OptionView, ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
+import type { AnswerResultView, OptionView, PlayerPublic, ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
@@ -18,7 +18,9 @@ type ContentProps = {
   /** Правильные ответы, которые уже видны рядом: их текст в контенте не повторяется. */
   answers?: readonly string[] | null;
   options?: readonly OptionView[];
-  results?: readonly Pick<AnswerResultView, 'correct' | 'answer'>[];
+  results?: readonly Pick<AnswerResultView, 'playerId' | 'correct' | 'answer'>[];
+  /** Групповой вопрос: показать у вариантов, кто их выбрал. */
+  players?: readonly PlayerPublic[] | undefined;
   /** Варианты видны сразу, а не по одному после вопроса. */
   optionsNow?: boolean;
   /** Правильный ответ над контентом: тексты контента становятся мелким пояснением. */
@@ -30,13 +32,13 @@ export function Content(props: ContentProps) {
   return <ContentPlayback key={JSON.stringify([props.media.context, props.items])} {...props} />;
 }
 
-function ContentPlayback({ items, media, answers, options = [], results = [], optionsNow = false, children }: ContentProps) {
+function ContentPlayback({ items, media, answers, options = [], results = [], players, optionsNow = false, children }: ContentProps) {
   const [start, setStart] = useState(0);
   const [aspects, setAspects] = useState<Readonly<Record<number, number>>>({});
   const { end, waitingIndex } = contentSequence(items, start);
   const shown = optionsShown(items, start, optionsNow);
   const optionsBlock = options.length > 0 && shown !== 'hidden'
-    ? <Options options={options} results={results} stagger={shown === 'stagger'} />
+    ? <Options options={options} results={results} players={players} stagger={shown === 'stagger'} />
     : null;
   const rightOption = options.flatMap(({ item, correct }) => (correct && item.kind === 'text' ? [item.text] : []));
   const layout = layoutContent(items.slice(0, end), start, [...(answers ?? []), ...rightOption]);
@@ -141,7 +143,9 @@ export interface QuestionStageProps {
   answers: readonly string[] | null;
   options: readonly OptionView[];
   optionsNow: boolean;
-  results: readonly Pick<AnswerResultView, 'correct' | 'answer'>[];
+  results: readonly Pick<AnswerResultView, 'playerId' | 'correct' | 'answer'>[];
+  /** Групповой вопрос: показать у вариантов, кто их выбрал. */
+  players?: readonly PlayerPublic[] | undefined;
   media: ScreenPlayback;
   /** Полоса времени сверху карточки (окно кнопки или ответ). */
   timer: TimerView | null;
@@ -166,7 +170,8 @@ export function QuestionStage(props: QuestionStageProps) {
   if (results.length !== verdict.count) {
     setVerdict({
       count: results.length,
-      correct: results.length > verdict.count ? results.at(-1)?.correct ?? null : null,
+      // несколько сразу — раскрыт групповой вопрос, общего вердикта у него нет
+      correct: results.length === verdict.count + 1 ? results.at(-1)?.correct ?? null : null,
     });
   }
   // Вопрос — одно видео: кадр на всю карточку, без полей (макет TV-Video).
@@ -213,7 +218,7 @@ export function QuestionStage(props: QuestionStageProps) {
             transition={{ duration: 0.25 }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            {options.length > 0 ? <Content items={items} media={media} answers={answers} options={options} results={results} optionsNow /> : (
+            {options.length > 0 ? <Content items={items} media={media} answers={answers} options={options} results={results} players={props.players} optionsNow /> : (
               <Content items={items} media={media} answers={answers}>
                 <p className="max-w-full shrink-0 font-title leading-[1.1] font-bold text-balance">{mainAnswer}</p>
                 {otherAnswers.length > 0 && <StageText compact>{otherAnswers.join(' · ')}</StageText>}

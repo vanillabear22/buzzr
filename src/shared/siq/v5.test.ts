@@ -325,6 +325,12 @@ describe('parseV5: правила', () => {
     expect(pack.rounds[0]?.themes[0]?.questions[0]?.sources).toEqual(['Книга (Автор), стр. 5', 'missing']);
   });
 
+  it('forAll — свой тип, с вариантами и текстом, без предупреждений', () => {
+    const { pack, report } = single('<item>?</item>', ' type="forAll"');
+    expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('forAll');
+    expect(report.warnings).toEqual([]);
+  });
+
   it('stakeAll даёт simple и unsupported_question_type', () => {
     const { pack, report } = single('<item>?</item>', ' type="stakeAll"');
     expect(pack.rounds[0]?.themes[0]?.questions[0]?.type).toBe('simple');

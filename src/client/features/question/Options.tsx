@@ -1,8 +1,9 @@
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
-import type { AnswerResultView, OptionView } from '../../../shared/game/index.ts';
+import type { AnswerResultView, OptionView, PlayerPublic } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { PlayerAvatar } from '@/ui/player-avatar';
 import { ImageBlock } from './Media.tsx';
 
 /** Пауза, чтобы прочитать вопрос, и шаг между вариантами. */
@@ -12,9 +13,11 @@ const NEXT_DELAY_MS = 250;
 const noop = () => undefined;
 
 /** Варианты ответа на общем экране; кегль задаёт `FitBox` вокруг, поэтому он общий с вопросом. */
-export function Options({ options, results, stagger }: {
+export function Options({ options, results, stagger, players = [] }: {
   options: readonly OptionView[];
-  results: readonly Pick<AnswerResultView, 'correct' | 'answer'>[];
+  results: readonly Pick<AnswerResultView, 'playerId' | 'correct' | 'answer'>[];
+  /** Групповой вопрос: у варианта — аватары тех, кто его выбрал. */
+  players?: readonly PlayerPublic[] | undefined;
   /** Появляются по одному; иначе видны сразу. */
   stagger: boolean;
 }) {
@@ -35,6 +38,7 @@ export function Options({ options, results, stagger }: {
         const right = correct || chosen?.correct;
         const wrong = !right && chosen !== undefined;
         const Icon = right ? Check : X;
+        const chosenBy = players.filter(({ id }) => results.some((result) => result.playerId === id && result.answer === label));
         return (
           <li
             key={label}
@@ -44,6 +48,7 @@ export function Options({ options, results, stagger }: {
               stagger && 'animate-in fill-mode-backwards fade-in zoom-in-95 duration-300',
               right && 'ring-[calc(var(--u)*6)] ring-emerald-400 ring-inset',
               wrong && 'text-haze',
+              images && chosenBy.length > 0 && 'grid-rows-[minmax(0,1fr)_auto]',
             )}
           >
             <span className={cn('font-title font-bold', !right && 'text-haze')}>{label}</span>
@@ -60,6 +65,12 @@ export function Options({ options, results, stagger }: {
             {(right || wrong) && (
               <Icon role="img" aria-label={right ? m.game_correct_sr() : m.game_wrong_sr()} strokeWidth={3}
                 className={cn('size-[1em]', right ? 'text-emerald-400' : 'text-destructive')} />
+            )}
+            {chosenBy.length > 0 && (
+              <span className={cn('flex', images ? 'col-span-full justify-center' : 'col-start-2 col-end-4')}>
+                <span className="sr-only">{chosenBy.map(({ name }) => name).join(', ')}</span>
+                {chosenBy.map(({ id, name, color }) => <PlayerAvatar key={id} name={name} color={color} className="mr-[0.15em] size-[2em] text-[0.55em]" />)}
+              </span>
             )}
           </li>
         );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { TimerBar } from '@/features/buzzer/TimerBar';
+import { AnswerForm } from '@/features/question/AnswerForm';
 import { OptionForm } from '@/features/question/OptionForm';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
@@ -180,7 +181,7 @@ function Stake({ phase, view, controls, busy, send }: {
 }
 
 /**
- * Особые шаги на телефоне (Sp-Phone-*): выбор варианта, кот в мешке, торги, ответ одного игрока, кот без вопроса.
+ * Особые шаги на телефоне (Sp-Phone-*): выбор варианта, ответ в групповом вопросе, кот в мешке, торги, ответ одного игрока, кот без вопроса.
  * `null` — обычный экран вопроса.
  */
 export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerView }) {
@@ -200,6 +201,12 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         {phase.texts.map((text, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{text}</p>)}
         <Countdown phase={phase} />
       </OptionForm>
+    );
+  } else if (controls.kind === 'groupAnswer') {
+    body = (
+      <AnswerForm heading={m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })} texts={phase.texts}
+        options={controls.options} answer={phase.me?.answer ?? null} answerText={phase.me?.answerText ?? null} color={me.color} busy={busy}
+        countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
     );
   } else if (step === 'secretGive') {
     body = controls.kind === 'giveSecret'

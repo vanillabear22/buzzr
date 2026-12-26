@@ -25,6 +25,17 @@ describe('звуки общего экрана', () => {
     expect(cues(board, run(board, { type: 'skipRound', at: 6 }))).toEqual(['round']);
   });
 
+  it('групповой вопрос: на раскрытие всех ответов — один сигнал', () => {
+    const pack = samplePack();
+    pack.rounds[0]!.themes[0]!.questions[0] = question(100, 'Q', { type: 'forAll' });
+    const ids = ['p1', 'p2'];
+    const judged = run(lobbyWith(2), { type: 'startGame', at: 0, pack, random: 0 }, { type: 'next', at: 1 },
+      { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 }, introOver, { type: 'openButtons', at: 2000 },
+      ...ids.map((playerId) => ({ type: 'groupAnswer' as const, at: 2100, playerId, text: 'а' })),
+      ...ids.map((playerId) => ({ type: 'groupJudge' as const, at: 2200, playerId, correct: true })));
+    expect(cues(judged, run(judged, { type: 'next', at: 2300 }))).toEqual(['reveal']);
+  });
+
   it('не озвучивает фальстарт; озвучивает открытие кнопок и первое нажатие в каждом окне', () => {
     const { board, title, reading } = playFirstQuestion();
     const falseStart = run(reading, { type: 'buzz', at: 10, playerId: 'p1' });
@@ -86,11 +97,11 @@ describe('звуки общего экрана', () => {
     const before = run(started(2), { type: 'adjustScore', at: 1, playerId: 'p1', score: 400 },
       { type: 'adjustScore', at: 2, playerId: 'p2', score: 500 });
     const final = run(before, { type: 'skipRound', at: 10 });
-    const questionShown = run(final, { type: 'finalStake', at: 11, playerId: 'p1', amount: 25 },
-      { type: 'finalStake', at: 12, playerId: 'p2', amount: 25 });
-    const judged = run(questionShown, { type: 'finalAnswer', at: 13, playerId: 'p1', text: 'Один' },
-      { type: 'finalAnswer', at: 14, playerId: 'p2', text: 'Два' },
-      { type: 'finalJudge', at: 15, playerId: 'p1', correct: false }, { type: 'finalJudge', at: 16, playerId: 'p2', correct: true });
+    const questionShown = run(final, { type: 'groupStake', at: 11, playerId: 'p1', amount: 25 },
+      { type: 'groupStake', at: 12, playerId: 'p2', amount: 25 });
+    const judged = run(questionShown, { type: 'groupAnswer', at: 13, playerId: 'p1', text: 'Один' },
+      { type: 'groupAnswer', at: 14, playerId: 'p2', text: 'Два' },
+      { type: 'groupJudge', at: 15, playerId: 'p1', correct: false }, { type: 'groupJudge', at: 16, playerId: 'p2', correct: true });
     const first = run(judged, { type: 'next', at: 17 });
     const second = run(first, { type: 'next', at: 18 });
     const finished = run(second, { type: 'next', at: 19 });

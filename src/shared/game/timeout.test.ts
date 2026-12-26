@@ -29,9 +29,9 @@ function gameStates(): State[] {
   const noRisk = trail(pick(4));
   const finalStart = run(board, { type: 'skipRound', at: 5, random: 0 });
   const finalSteps = trail(finalStart, { type: 'removeTheme', at: 6, themeIndex: 0 }, { type: 'removeTheme', at: 7, themeIndex: 1 },
-    { type: 'finalStake', at: 8, playerId: 'p1', amount: 1 }, { type: 'finalStake', at: 8, playerId: 'p2', amount: 1 },
-    { type: 'finalAnswer', at: 9, playerId: 'p1', text: 'а' }, { type: 'finalAnswer', at: 9, playerId: 'p2', text: 'б' },
-    { type: 'finalJudge', at: 10, playerId: 'p1', correct: true }, { type: 'finalJudge', at: 10, playerId: 'p2', correct: false },
+    { type: 'groupStake', at: 8, playerId: 'p1', amount: 1 }, { type: 'groupStake', at: 8, playerId: 'p2', amount: 1 },
+    { type: 'groupAnswer', at: 9, playerId: 'p1', text: 'а' }, { type: 'groupAnswer', at: 9, playerId: 'p2', text: 'б' },
+    { type: 'groupJudge', at: 10, playerId: 'p1', correct: true }, { type: 'groupJudge', at: 10, playerId: 'p2', correct: false },
     { type: 'next', at: 11 }, { type: 'next', at: 12 }, { type: 'next', at: 13 });
   const paused = run(simple[1]!, { type: 'setHostConnected', at: 20, connected: false });
   // испорченное состояние: вопрос, которого нет в раунде

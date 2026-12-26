@@ -118,6 +118,8 @@
   "play_answer_accepted": "Ответ принят",
   "play_can_change_answer": "Можно изменить, пока ответили не все",
   "play_change_answer": "Изменить ответ",
+  "play_for_all": "Отвечают все",
+  "play_not_in_group": "Вы не участвуете в этом вопросе",
   "play_checking": "Проверка",
   "play_checking_hint": "Ведущий проверяет ответы. Результаты раскроют по одному, по возрастанию счёта",
   "play_info_stake": "Ваша ставка",

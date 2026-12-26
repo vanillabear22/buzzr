@@ -24,8 +24,8 @@ export function questionJournal(phase: QuestionPhase, players: readonly PlayerPu
   rows.push(phase.chooserId ? [...who(phase.chooserId), { text: m.host_journal_pick(cell) }] : [{ text: m.host_journal_question(cell) }]);
 
   const step = phase.step.kind;
-  const opened =
-    step === 'open' || step === 'answering' || phase.step.reason === 'noBuzz' || (phase.solo === null && phase.results.length > 0);
+  const opened = !phase.group &&
+    (step === 'open' || step === 'answering' || phase.step.reason === 'noBuzz' || (phase.solo === null && phase.results.length > 0));
   if (opened) rows.push([{ text: m.host_journal_opened() }]);
 
   for (const result of phase.results) {

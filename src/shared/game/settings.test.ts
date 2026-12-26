@@ -369,7 +369,7 @@ describe('нестандартные таймеры', () => {
     expect(state.phase).toMatchObject({ kind: 'final', step: { kind: 'stake', startedAt: 100 } });
     expect(nextDeadline(state)).toEqual({ at: 15100 });
     expect(toScreenView(state, 0).phase).toMatchObject({ timer: { startedAt: 100, durationMs: 15000 } });
-    state = run(state, { type: 'finalStake', at: 200, playerId: 'p1', amount: 10 });
+    state = run(state, { type: 'groupStake', at: 200, playerId: 'p1', amount: 10 });
     expect(nextDeadline(state)).toEqual({ at: 20200 });
     expect(toHostView(state, 0).phase).toMatchObject({ timer: { startedAt: 200, durationMs: 20000 } });
   });
