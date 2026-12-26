@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { finalTimer } from './final.ts';
-import { secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
+import { nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase } from './state.ts';
 import { buzzCountdownEnd, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
@@ -215,6 +215,8 @@ export const ScreenPhaseView = z.discriminatedUnion('kind', [
     ...QuestionBase,
     /** Отсчёт закончился до первого нажатия. Сигнал играет на переходе к этому состоянию. */
     buzzTimedOut: z.literal(true).optional(),
+    /** Кто ответит, если текущий ошибётся; `null` — не режим очереди или больше никто не нажал. */
+    nextId: ParticipantId.nullable(),
     content: z.array(ScreenContentItem),
     /** Только на шаге reveal, иначе `null`. */
     answers: z.array(z.string()).nullable(),
@@ -629,6 +631,7 @@ function screenPhase(state: State): ScreenPhaseView {
   return {
     ...questionBase(state, phase),
     ...(buzzTimedOut && { buzzTimedOut: true }),
+    nextId: step.kind === 'answering' ? nextInQueue(state.settings, step.buzzes, [...phase.excluded, step.playerId]) : null,
     content: contentHidden(phase, question) ? [] : withUrl(state, question.content),
     answers: reveal ? [...question.answers] : null,
     answerContent: reveal ? withUrl(state, question.answerContent) : null,

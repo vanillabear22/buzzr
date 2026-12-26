@@ -1,6 +1,7 @@
 import type { Action } from './actions.ts';
 import { enterFinal, playFinal } from './final.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
+import { nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Round } from '../pack/index.ts';
 import {
@@ -469,12 +470,9 @@ function judge(state: State, action: JudgeAction): ReduceResult {
   }
   const excluded = [...phase.excluded, who];
   const everyoneOut = players.every((player) => excluded.includes(player.id));
-  // buzzes идут по порядку прихода, поздние нажатия во время ответа — в конце: это и есть очередь
-  const next = state.settings.answerOrder === 'queue'
-    ? phase.step.buzzes.find((item) => !excluded.includes(item.playerId))
-    : undefined;
+  const next = nextInQueue(state.settings, phase.step.buzzes, excluded);
   const step: Step = next
-    ? { kind: 'answering', playerId: next.playerId, startedAt: action.at, buzzes: phase.step.buzzes }
+    ? { kind: 'answering', playerId: next, startedAt: action.at, buzzes: phase.step.buzzes }
     : everyoneOut
       ? { kind: 'awaitReveal', reason: 'allWrong' }
       : { kind: 'open', openedAt: action.at, buzzes: [] };

@@ -4,6 +4,7 @@ import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { formatLag } from '@/lib/format';
+import { playerHex } from '@/lib/player-colors';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
 interface TvTopBarProps {
@@ -16,15 +17,15 @@ interface TvTopBarProps {
   /** Кнопки закрыты (чтение): замок справа. */
   lock?: boolean;
   timer?: TimerView | null;
-  /** Цвет таймера: акцент или цвет отвечающего. */
-  timerColor?: string | undefined;
+  /** Кто отвечает: имя у таймера, таймер его цветом. */
+  answerer?: PlayerPublic | undefined;
   /** Опоздавшие во время ответа: аватар и отставание от первого. */
   queue?: readonly BuzzView[];
   players: readonly PlayerPublic[];
 }
 
-/** Верх общего экрана (TvTopBar): раунд · тема · цена, очередь нажатий, замок или таймер. */
-export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = null, timerColor, queue = [], players }: TvTopBarProps) {
+/** Верх общего экрана (TvTopBar): раунд · тема · цена, очередь нажатий, отвечающий, замок или таймер. */
+export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = null, answerer, queue = [], players }: TvTopBarProps) {
   const countdown = useCountdown(timer);
   return (
     <header className="relative flex h-[30px] shrink-0 items-center gap-3 lg:h-12 lg:gap-5">
@@ -53,12 +54,18 @@ export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = nu
           <Lock role="img" aria-label={m.game_buttons_closed()} className="size-[18px] text-haze lg:size-7" />
         </span>
       )}
+      {answerer && (
+        <span className="flex max-w-[35%] shrink-0 items-center gap-2 lg:gap-3">
+          <PlayerAvatar name={answerer.name} color={answerer.color} className="lg:size-11 lg:text-[19px]" />
+          <span className="truncate text-base font-semibold lg:text-[30px]">{answerer.name}</span>
+        </span>
+      )}
       {countdown && (
         <span
           role="timer"
           aria-label={m.game_timer_aria()}
           className="font-mono text-lg font-semibold text-primary lg:text-[32px]"
-          style={timerColor ? { color: timerColor } : undefined}
+          style={answerer ? { color: playerHex(answerer.color) } : undefined}
         >
           {formatClock(countdown.remainingMs)}
         </span>

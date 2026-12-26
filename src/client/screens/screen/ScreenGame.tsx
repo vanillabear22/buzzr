@@ -8,6 +8,7 @@ import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen } from '@/features/bids/FinalScreen';
 import { SpecialStage } from '@/features/bids/SpecialStage';
+import { activePlayer } from '@/features/scoreboard/active-player';
 import { FinalStandings } from '@/features/scoreboard/FinalStandings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { playerHex } from '@/lib/player-colors';
@@ -26,7 +27,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const chooser = view.players.find((p) => p.id === chooserId) ?? null;
   const question = phase.kind === 'question' ? phase : null;
   const answering = question ? view.players.find((p) => p.id === question.answeringId) : undefined;
-  const answererColor = answering && question?.step.kind === 'answering' ? playerHex(answering.color) : undefined;
+  const answererColor = answering && playerHex(answering.color);
   const step = question?.step.kind;
   const auction = step === 'stake';
   const cat = step === 'secretGive' || step === 'secretPrice';
@@ -94,8 +95,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                     : cat ? m.game_cat_badge() : null}
                   lock={question.step.kind === 'reading'}
                   timer={question.timer}
-                  timerColor={answererColor}
-                  queue={question.buzzes.filter((buzz) => buzz.playerId !== question.answeringId)}
+                  answerer={answering}
+                  queue={question.buzzes.filter(({ playerId }) => playerId !== question.answeringId && !question.excluded.includes(playerId))}
                   players={view.players}
                 />
                 <QuestionStage
@@ -123,8 +124,9 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
           <Scoreboard
             hideScores={!view.showPlayerScores}
             players={view.players}
-            chooserId={phase.kind === 'board' ? null : chooserId}
-            activeId={phase.kind === 'board' ? chooserId : question?.step.kind === 'answering' ? question.answeringId : null}
+            chooserId={chooserId}
+            active={activePlayer(phase)}
+            nextId={question?.nextId ?? null}
             deltas={question ? questionDeltas(question.results) : phase.kind === 'final' ? finalDeltas(phase.revealed) : undefined}
           />
         )}

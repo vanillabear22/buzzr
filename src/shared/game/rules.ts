@@ -1,5 +1,5 @@
 import type { Question } from '../pack/index.ts';
-import type { Player, Step } from './state.ts';
+import type { GameSettings, Player, Step } from './state.ts';
 
 /**
  * Общие правила спецвопросов: ими пользуются и reducer (валидация), и views (подсказки игроку).
@@ -28,6 +28,15 @@ export function secretTargets(players: readonly Player[], question: Question, ch
   if ((question.selectionMode ?? 'exceptCurrent') === 'any') return all;
   const others = all.filter((id) => id !== chooserId);
   return others.length > 0 ? others : all.filter((id) => id === chooserId);
+}
+
+/**
+ * Кто отвечает после неверного ответа в режиме очереди. `buzzes` идут по порядку прихода, поздние нажатия
+ * во время ответа — в конце: это и есть очередь.
+ */
+export function nextInQueue(settings: GameSettings, buzzes: readonly { playerId: string }[], excluded: readonly string[]): string | null {
+  if (settings.answerOrder !== 'queue') return null;
+  return buzzes.find((buzz) => !excluded.includes(buzz.playerId))?.playerId ?? null;
 }
 
 type StakeStep = Extract<Step, { kind: 'stake' }>;

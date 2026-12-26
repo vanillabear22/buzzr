@@ -220,7 +220,8 @@ describe('answerOrder: queue', () => {
   it('после неверного отвечает следующий нажавший, кнопки не открываются', () => {
     const state = run(queued(), { type: 'judge', at: 2000, correct: false });
     expect(step(state)).toMatchObject({ kind: 'answering', playerId: 'p2', startedAt: 2000 });
-    expect(toScreenView(state, 2000).phase).toMatchObject({ answeringId: 'p2', buzzes: [{ playerId: 'p1' }, { playerId: 'p2' }] });
+    expect(toScreenView(queued(), 1500).phase).toMatchObject({ answeringId: 'p1', nextId: 'p2' });
+    expect(toScreenView(state, 2000).phase).toMatchObject({ answeringId: 'p2', nextId: null, buzzes: [{ playerId: 'p1' }, { playerId: 'p2' }] });
   });
 
   it('нажатие во время чужого ответа встаёт в конец очереди', () => {
