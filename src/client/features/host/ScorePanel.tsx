@@ -34,15 +34,15 @@ interface ScorePanelProps {
 /** Панель «Счёт» справа (HostScorePanel): отметка отвечающего и выбирающего, дельта за вопрос, правка по клику. */
 export function ScorePanel({ players, chooserId, answeringId, deltas, canSetChooser, busy, run, hint, remove, children }: ScorePanelProps) {
   return (
-    <aside aria-label={m.host_score_title()} className="flex w-[300px] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-xl bg-stage p-4">
-      <h2 className="mb-1.5 text-[13px] font-semibold text-haze">{m.host_score_title()}</h2>
+    <aside aria-label={m.common_score()} className="flex w-[300px] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-xl bg-stage p-4">
+      <h2 className="mb-1.5 text-[13px] font-semibold text-haze">{m.common_score()}</h2>
       {children}
       <ul className="flex flex-col gap-1.5">
         {players.map((player) => (
           <ScoreRow
             key={player.id}
             player={player}
-            mark={player.id === answeringId ? m.host_score_answering() : player.id === chooserId ? m.host_score_choosing() : null}
+            mark={player.id === answeringId ? m.common_answering().toLowerCase() : player.id === chooserId ? m.common_choosing() : null}
             active={player.id === (answeringId ?? chooserId)}
             delta={deltas.get(player.id) ?? 0}
             canAssign={canSetChooser && player.id !== chooserId}

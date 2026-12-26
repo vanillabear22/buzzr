@@ -27,7 +27,7 @@ function Verdict({ correct }: { correct: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-[13px]', correct ? 'text-paper' : 'text-destructive')}>
       <Icon aria-hidden="true" strokeWidth={2.6} className="size-4" />
-      {correct ? m.host_final_correct() : m.host_final_wrong()}
+      {correct ? m.common_correct().toLowerCase() : m.common_wrong().toLowerCase()}
     </span>
   );
 }
@@ -41,7 +41,7 @@ function JudgeControls({ entry, judging, busy, run }: { entry: Pick<Entry, 'play
         <Verdict correct={verdict} />
         <Button type="button" variant="ghost" size="bar" disabled={busy} className="text-haze"
           onClick={() => void run({ type: 'groupJudge', playerId, correct: !verdict })}>
-          {m.host_final_change()}
+          {m.common_change()}
         </Button>
       </>
     );
@@ -55,7 +55,7 @@ function JudgeControls({ entry, judging, busy, run }: { entry: Pick<Entry, 'play
         event.currentTarget.blur();
         void run({ type: 'groupJudge', playerId, correct });
       }}>
-      {correct ? m.host_action_correct() : m.host_action_wrong()}
+      {correct ? m.common_correct() : m.common_wrong()}
       {judging && <Kbd>{HOTKEY_LABELS[correct ? 'correct' : 'wrong']()}</Kbd>}
     </Button>
   ));
@@ -77,7 +77,7 @@ function RemovePanel({ view, phase, busy, run }: { view: HostView; phase: FinalP
           <span className="flex-1" />
           {phase.timer && <StepTimer timer={phase.timer} label={m.host_final_timer()} />}
         </header>
-        <ul aria-label={m.host_final_themes()} className="flex flex-col gap-2">
+        <ul aria-label={m.common_final_themes()} className="flex flex-col gap-2">
           {phase.themes.map((t) => (
             <li key={t.index}>
               {t.removed ? (
@@ -111,11 +111,11 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
   entry: Entry; player: PlayerPublic | undefined; judgeId: string | null; index: number; busy: boolean; run: Run;
 }) {
   const stake = entry.stake === null ? '—' : formatScore(entry.stake);
-  const answer = entry.answer || m.host_stage_no_answer();
+  const answer = entry.answer || m.common_no_answer();
   const revealed = index < shown;
   const next = step === 'reveal' && index === shown;
   const judging = step === 'judge' && entry.playerId === judgeId;
-  const waiting = <span className="text-[13px] text-haze">{m.host_final_waiting()}</span>;
+  const waiting = <span className="text-[13px] text-haze">{m.common_waiting()}</span>;
   let body: React.ReactNode;
   if (step === 'stake') {
     body = (
@@ -124,7 +124,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
         <span className="flex-1" />
         {entry.stake === null ? waiting : (
           <>
-            <span className="text-[13px] text-haze">{m.host_final_submitted()}</span>
+            <span className="text-[13px] text-haze">{m.common_submitted()}</span>
             <span className="ml-3 font-mono text-base font-semibold">{stake}</span>
           </>
         )}
@@ -137,7 +137,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
         <span className="flex-1" />
         {entry.answer === null ? waiting : entry.stake !== null && (
           <>
-            <span className="text-[13px] text-haze">{m.host_final_stake_word()}</span>
+            <span className="text-[13px] text-haze">{m.common_stake().toLowerCase()}</span>
             <span className="ml-2 font-mono text-sm">{stake}</span>
           </>
         )}
@@ -146,7 +146,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
   } else if (step === 'reveal' && !revealed) {
     body = (
       <>
-        <span className="min-w-0 text-[15px] text-haze wrap-anywhere">{answer} · {m.host_final_stake({ stake })}</span>
+        <span className="min-w-0 text-[15px] text-haze wrap-anywhere">{answer} · {m.common_stake_value({ stake })}</span>
         <span className="flex-1" />
         {entry.verdict !== null && <Verdict correct={entry.verdict} />}
         <span className="ml-3.5 text-xs text-haze">{next ? m.host_final_next() : m.host_final_hidden()}</span>
@@ -159,7 +159,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
     body = (
       <>
         <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>
-        {entry.stake !== null && <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.host_final_stake({ stake })}</span>}
+        {entry.stake !== null && <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.common_stake_value({ stake })}</span>}
         <span className="flex-1" />
         {step === 'judge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} /> : (
           <>
@@ -218,7 +218,7 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
           <span className="flex-1" />
           {phase.timer && <StepTimer timer={phase.timer} label={m.host_final_timer()} />}
         </header>
-        <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
+        <ul aria-label={m.common_player_answers()} className="flex flex-col gap-2">
           {phase.entries.map((entry, index) => (
             <EntryRow key={entry.playerId} step={step} shown={phase.revealed.length} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
               index={index} busy={busy} run={run} />
@@ -243,7 +243,7 @@ function GroupPanel({ view, phase, step, busy, run }: {
 }) {
   return (
     <section className="shrink-0 rounded-xl bg-stage px-6 py-5">
-      <ul aria-label={m.host_stage_answers_label()} className="flex flex-col gap-2">
+      <ul aria-label={m.common_player_answers()} className="flex flex-col gap-2">
         {phase.entries.map((entry, index) => (
           <EntryRow key={entry.playerId} step={step} shown={phase.results.length} entry={entry} player={view.players.find((p) => p.id === entry.playerId)}
             judgeId={step === 'judge' ? firstUnjudged(phase.entries) : null} index={index} busy={busy} run={run} />

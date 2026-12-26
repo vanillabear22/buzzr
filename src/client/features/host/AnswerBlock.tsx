@@ -22,7 +22,7 @@ export function AnswerBlock({ answers, wrongAnswers = [], comment, sources = [],
   const shownSources = nonEmpty(sources);
   const shownComment = comment?.trim();
   return (
-    <section aria-label={m.host_answer_section()} className="flex shrink-0 flex-col gap-1 rounded-[10px] bg-bar px-4 py-3.5">
+    <section aria-label={m.common_answer()} className="flex shrink-0 flex-col gap-1 rounded-[10px] bg-bar px-4 py-3.5">
       <h3 className="text-xs text-haze">{m.host_answer_title()}</h3>
       {shownAnswers.length > 0 ? (
         <ul className="flex flex-col gap-0.5">
@@ -44,7 +44,7 @@ export function AnswerBlock({ answers, wrongAnswers = [], comment, sources = [],
       )}
       {shownWrong.length > 0 && (
         <p className="text-[13px] text-haze">
-          {m.host_answer_wrong_label()}
+          {m.common_wrong_answers()}:{' '}
           {shownWrong.join(', ')}
         </p>
       )}

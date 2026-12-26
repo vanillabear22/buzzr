@@ -38,7 +38,7 @@ export function EditorScreen() {
 function EditorBar() {
   return <TopBar title={m.ed_editor()}>
     <BarDivider />
-    <Button asChild variant="ghost" size="bar" className="-mx-1.5 text-haze"><Link to="/editor">{m.ed_library()}</Link></Button>
+    <Button asChild variant="ghost" size="bar" className="-mx-1.5 text-haze"><Link to="/editor">{m.common_my_packs()}</Link></Button>
   </TopBar>;
 }
 
@@ -142,7 +142,7 @@ function Workspace({ initial }: { initial: DraftDocument }) {
       {work.conflict ? <>
         <Button size="bar" onClick={() => void perform('copy')} disabled={busy}>{m.ed_copy()}</Button>
         <Button size="bar" variant="secondary" onClick={() => location.reload()}>{m.ed_reload()}</Button>
-      </> : work.error && <Button size="bar" onClick={() => void perform('retry')}>{m.ed_retry()}</Button>}
+      </> : work.error && <Button size="bar" onClick={() => void perform('retry')}>{m.common_retry()}</Button>}
       {issues.length
         ? <Button variant="secondary" size="bar" className="text-destructive" title={m.ed_next_issue()} onClick={() => {
           focus(issues[next % issues.length]!);
@@ -187,8 +187,8 @@ function Workspace({ initial }: { initial: DraftDocument }) {
         </div>
         <Field title={m.ed_description()} value={draft.comment ?? ''} set={(v) => change((d) => { d.comment = v; })} />
         <Field title={m.ed_tags()} value={draft.tags.join(',')} set={(v) => change((d) => { d.tags = v ? v.split(',') : []; })} />
-        <Lines title={m.ed_authors()} value={draft.authors} set={(v) => change((d) => { d.authors = v; })} />
-        <Lines title={m.ed_sources()} value={draft.sources} set={(v) => change((d) => { d.sources = v; })} />
+        <Lines title={m.common_authors()} value={draft.authors} set={(v) => change((d) => { d.authors = v; })} />
+        <Lines title={m.common_sources()} value={draft.sources} set={(v) => change((d) => { d.sources = v; })} />
       </fieldset>
     </Panel>
     <ConfirmDialog open={work.blocker.state === 'blocked'} onOpenChange={(open) => { if (!open) work.blocker.reset?.(); }}

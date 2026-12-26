@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ScreenContentItem } from '../../../shared/game/index.ts';
 
 const MEDIA = {
-  image: { label: () => m.host_media_image(), Icon: ImageIcon },
+  image: { label: () => m.common_image(), Icon: ImageIcon },
   audio: { label: () => m.host_media_audio(), Icon: Volume2 },
   video: { label: () => m.host_media_video(), Icon: Film },
   html: { label: () => m.host_media_html(), Icon: FileCode2 },

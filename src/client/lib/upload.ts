@@ -34,7 +34,7 @@ const UPLOAD_MESSAGES: Record<UploadErrorCode, () => string> = {
   not_found: m.upload_not_found,
   internal: m.upload_internal,
   network: m.upload_network,
-  bad_response: m.upload_bad_response,
+  bad_response: m.error_bad_response,
 };
 
 export function uploadErrorMessage(code: UploadErrorCode): string {

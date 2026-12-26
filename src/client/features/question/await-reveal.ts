@@ -5,13 +5,13 @@ import { m } from '../../i18n/index.ts';
 export function awaitRevealText(reason: AwaitRevealReason | null): string {
   switch (reason) {
     case 'noBuzz':
-      return m.game_await_no_buzz();
+      return m.common_no_answer();
     case 'allWrong':
-      return m.game_await_all_wrong();
+      return m.common_all_wrong();
     case 'correct':
-      return m.game_await_correct();
+      return m.common_correct();
     case 'wrong':
-      return m.game_await_wrong();
+      return m.common_wrong();
     case null:
       return '';
   }

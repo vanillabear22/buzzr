@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import { RANDOM_SPECIALS_PERCENT, RandomSpecialType, type RandomSpecials as Choice } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
+import { questionTypeLabel } from '@/lib/format';
 import { Button } from '@/ui/button';
 import { Panel } from '@/ui/panel';
-import { questionTypeLabel } from './format.ts';
 import { Segmented, Slider, Switch } from './SettingsForm.tsx';
 
 const TYPES = RandomSpecialType.options;
@@ -32,7 +32,7 @@ export function RandomSpecials({ value, onChange }: { value: Choice | null; onCh
             footer={
               <>
                 <span className="flex-1" />
-                <Button type="button" size="main" onClick={() => setOpen(false)}>{m.host_settings_done()}</Button>
+                <Button type="button" size="main" onClick={() => setOpen(false)}>{m.common_done()}</Button>
               </>
             }
           >

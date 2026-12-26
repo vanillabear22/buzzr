@@ -12,7 +12,7 @@ export function PhoneShell({ code, children }: { code?: string; children: React.
         <span className="flex-1" />
         {code && (
           <p className="text-sm">
-            <span className="text-haze">{m.play_room_label()}</span>
+            <span className="text-haze">{m.common_room()}</span>
             <span className="ml-2 font-mono font-semibold">{code}</span>
           </p>
         )}

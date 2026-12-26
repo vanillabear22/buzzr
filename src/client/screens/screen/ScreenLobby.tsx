@@ -91,24 +91,24 @@ export function ScreenLobby({ code, session, view }: { code: string; session: Sc
             </div>
           )}
           <p className="font-mono text-[length:calc(var(--u)*120)] leading-none font-semibold tracking-[0.12em]">
-            <span className="sr-only">{m.screen_room_code()}{' '}</span>{code}
+            <span className="sr-only">{m.common_room_code()}{' '}</span>{code}
           </p>
           {joinUrl && <p className="text-[length:calc(var(--u)*30)] text-haze">{m.screen_scan()}</p>}
         </section>
 
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-[calc(var(--u)*40)]">
-          <section aria-label={m.screen_pack_aria()} className="flex flex-col gap-[calc(var(--u)*14)]">
+          <section aria-label={m.common_pack()} className="flex flex-col gap-[calc(var(--u)*14)]">
             {view?.pack ? (
               <>
                 <p className="text-[length:calc(var(--u)*24)] text-haze">{m.screen_today()}</p>
                 <PackTitle key={view.pack.id} pack={view.pack} session={session} />
               </>
             ) : (
-              <p className="text-[length:calc(var(--u)*26)] text-haze">{m.screen_no_pack()}</p>
+              <p className="text-[length:calc(var(--u)*26)] text-haze">{m.common_no_pack()}</p>
             )}
           </section>
 
-          <ul aria-label={m.screen_players()} className="grid auto-rows-[calc(var(--u)*120)] grid-cols-4 gap-[calc(var(--u)*18)]">
+          <ul aria-label={m.common_players()} className="grid auto-rows-[calc(var(--u)*120)] grid-cols-4 gap-[calc(var(--u)*18)]">
             {players.map((player) => <PlayerTile key={player.id} player={player} />)}
             {Array.from({ length: empty }, (_, i) => (
               <li key={`empty-${i}`} aria-hidden="true" className="rounded-[calc(var(--u)*28)] bg-bar" />

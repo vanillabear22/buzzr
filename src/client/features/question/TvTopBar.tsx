@@ -44,7 +44,7 @@ export function TvTopBar({ kicker, theme, price, badge, lock = false, timer = nu
             return (
               <li key={buzz.playerId} className={index > 0 ? 'ml-1.5 flex items-center gap-2' : 'flex items-center gap-2'}>
                 {player && <PlayerAvatar name={player.name} color={player.color} className="size-10 text-[length:calc(var(--u)*16)]" />}
-                <span className="sr-only">{player?.name ?? m.game_player_fallback()}</span>
+                <span className="sr-only">{player?.name ?? m.common_role_player()}</span>
                 <span className="font-mono text-haze text-[length:calc(var(--u)*24)]">{formatLag(buzz.lagMs)}</span>
               </li>
             );

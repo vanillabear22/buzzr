@@ -26,7 +26,7 @@ export function OwnPacks({ packs, disabled, onPick }: { packs: OwnPack[]; disabl
           <span className="shrink-0 text-xs text-destructive">{m.packs_own_issues({ count: pack.issues })}</span>
           <Button asChild variant="ghost" size="bar" className="text-haze"><Link to={'/editor/' + pack.id}>{m.packs_own_fix()}</Link></Button>
         </>
-        : <Button size="bar" disabled={disabled} onClick={() => onPick(pack)}>{m.packs_own_pick()}</Button>}
+        : <Button size="bar" disabled={disabled} onClick={() => onPick(pack)}>{m.common_pick()}</Button>}
     </li>)}
   </ul>;
 }

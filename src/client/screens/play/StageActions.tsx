@@ -47,10 +47,10 @@ function Info({ rows }: { rows: readonly (readonly [string, string])[] }) {
 
 function stepLabel(step: Final['step']['kind']): string {
   return {
-    remove: m.play_final_step_remove,
+    remove: () => m.common_final_striking().toLowerCase(),
     stake: m.play_final_step_stake,
     answer: m.play_final_step_answer,
-    judge: m.play_final_step_judge,
+    judge: () => m.common_checking().toLowerCase(),
     reveal: m.play_final_step_reveal,
   }[step]();
 }
@@ -64,7 +64,7 @@ function Strike({ phase, view, color, busy, send }: { phase: Final; view: Player
           <h1 className={cn(title, 'text-[30px]')}>{m.play_remove_theme_turn()}</h1>
           <Countdown phase={phase} />
         </div>
-        <ul aria-label={m.game_final_themes_aria()} className="flex flex-1 flex-col justify-end gap-2">
+        <ul aria-label={m.common_final_themes()} className="flex flex-1 flex-col justify-end gap-2">
           {phase.themes.map((theme) => (
             <li key={theme.index}>
               {theme.removed ? (
@@ -92,10 +92,10 @@ function Strike({ phase, view, color, busy, send }: { phase: Final; view: Player
     <>
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
         {remover && <PlayerAvatar name={remover.name} color={remover.color} className="size-[120px] text-[52px]" />}
-        <p className={cn(title, 'text-[30px]')}>{m.play_final_remover({ name: remover?.name ?? m.game_player_fallback() })}</p>
+        <p className={cn(title, 'text-[30px]')}>{m.play_final_remover({ name: remover?.name ?? m.common_role_player() })}</p>
         <div className="w-[220px]"><Countdown phase={phase} /></div>
       </div>
-      <ul aria-label={m.game_final_themes_aria()} className="flex shrink-0 flex-wrap justify-center gap-2">
+      <ul aria-label={m.common_final_themes()} className="flex shrink-0 flex-wrap justify-center gap-2">
         {phase.themes.map((theme) => (
           <li key={theme.index} className={cn('rounded-full px-3 py-1.5 text-sm', theme.removed ? 'bg-ink/8 text-ink/75 line-through' : 'bg-ink/14 font-semibold')}>
             {theme.name}
@@ -117,8 +117,8 @@ export function StakeResult({ stake, answer, correct, answers, me }: {
   me: PlayerView['me'];
 }) {
   const rows: [string, string][] = [
-    [m.play_info_stake(), formatScore(stake)],
-    [m.play_info_answer(), answer || m.play_no_answer()],
+    [m.common_your_stake(), formatScore(stake)],
+    [m.common_your_answer(), answer || m.common_no_answer()],
   ];
   if (correct === null) {
     return (
@@ -127,7 +127,7 @@ export function StakeResult({ stake, answer, correct, answers, me }: {
           <span className="flex size-16 items-center justify-center rounded-full bg-ink/12">
             <Clock aria-hidden="true" strokeWidth={1.8} className="size-8" />
           </span>
-          <h1 className={cn(title, 'text-[44px]')}>{m.play_checking()}</h1>
+          <h1 className={cn(title, 'text-[44px]')}>{m.common_checking()}</h1>
           <p className="text-lg leading-[1.4]">{m.play_checking_hint()}</p>
         </div>
         <Info rows={rows} />
@@ -136,7 +136,7 @@ export function StakeResult({ stake, answer, correct, answers, me }: {
   }
   const delta = correct ? stake : -stake;
   const Icon = correct ? Check : X;
-  const verdict = correct ? m.game_correct_sr() : m.game_wrong_sr();
+  const verdict = correct ? m.common_correct() : m.common_wrong();
   return (
     <>
       <div role="status" aria-label={`${verdict}, ${formatDelta(delta)}`} className="flex flex-1 flex-col items-center justify-center gap-3">
@@ -156,7 +156,7 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
   const { run, busy, error } = useAsyncAction();
   const send: Send = (intent) => void run(() => call('player:action', intent));
   const step = phase.step.kind;
-  const names = phase.participants.map((id) => view.players.find((p) => p.id === id)?.name ?? m.game_player_fallback()).join(', ');
+  const names = phase.participants.map((id) => view.players.find((p) => p.id === id)?.name ?? m.common_role_player()).join(', ');
   return (
     <>
       {error && <p role="alert" className="px-1.5 font-semibold">{error}</p>}
@@ -166,7 +166,7 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
             <h1 className={cn(title, 'text-[34px]')}>{m.play_not_in_final()}</h1>
             <p className="text-lg leading-[1.4]">{m.play_not_in_final_hint()}</p>
           </div>
-          <Info rows={[[m.play_final_now(), stepLabel(step)], [m.play_final_participants(), names]]} />
+          <Info rows={[[m.play_final_now(), stepLabel(step)], [m.common_participants(), names]]} />
         </>
       ) : step === 'remove' ? (
         <>
@@ -174,10 +174,10 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
           <Strike phase={phase} view={view} color={view.me.color} busy={busy || !view.hostConnected} send={send} />
         </>
       ) : step === 'stake' ? (
-        <SecretStake kicker={m.play_final_theme()} themeName={phase.themeName ?? ''} stake={phase.me.stake} min={1} max={Math.max(1, phase.me.maxStake)}
+        <SecretStake kicker={m.common_final_theme()} themeName={phase.themeName ?? ''} stake={phase.me.stake} min={1} max={Math.max(1, phase.me.maxStake)}
           color={view.me.color} busy={busy} countdown={<Countdown phase={phase} />} onStake={(amount) => send({ type: 'groupStake', amount })} />
       ) : step === 'answer' ? (
-        <AnswerForm heading={`${phase.themeName} · ${m.play_final_stake({ stake: formatScore(phase.me.stake ?? 0) })}`} texts={phase.texts}
+        <AnswerForm heading={`${phase.themeName} · ${m.common_stake_value({ stake: formatScore(phase.me.stake ?? 0) })}`} texts={phase.texts}
           options={phase.options} answer={phase.me.answer} answerText={phase.me.answerText} color={view.me.color} busy={busy}
           countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
       ) : (

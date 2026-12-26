@@ -16,7 +16,7 @@ type Phase = Extract<ScreenPhaseView, { kind: 'final' }>;
 
 const columns = (count: number) => ({ gridTemplateColumns: `repeat(${gridColumns(count)}, minmax(0, 1fr))` });
 
-const fallback = (player: PlayerPublic | undefined) => player?.name ?? m.game_player_fallback();
+const fallback = (player: PlayerPublic | undefined) => player?.name ?? m.common_role_player();
 
 /** Вычёркивание (Screen-Final-Strike): кто вычёркивает, отсчёт и сетка тем. */
 function Strike({ phase, players }: { phase: Phase; players: readonly PlayerPublic[] }) {
@@ -36,7 +36,7 @@ function Strike({ phase, players }: { phase: Phase; players: readonly PlayerPubl
           </span>
         )}
       </div>
-      <ul aria-label={m.game_final_themes_aria()} style={columns(phase.themes.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-3.5">
+      <ul aria-label={m.common_final_themes()} style={columns(phase.themes.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-3.5">
         {phase.themes.map((theme) => (
           <li key={theme.index} className={cn(
             'flex min-w-0 rounded-[calc(var(--u)*20)] p-4 text-center leading-tight',
@@ -63,7 +63,7 @@ export function Reveal({ participants, revealed, answers, players, answerContent
   const crowded = participants.length > 5;
   return (
     <>
-      <ul aria-label={m.game_answers_aria()} style={columns(participants.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-4">
+      <ul aria-label={m.common_player_answers()} style={columns(participants.length)} className="grid min-h-0 flex-1 auto-rows-[minmax(0,1fr)] gap-4">
         {participants.map((id) => {
           const player = players.find((p) => p.id === id);
           const r = revealed.find((item) => item.playerId === id);
@@ -99,14 +99,14 @@ export function Reveal({ participants, revealed, answers, players, answerContent
                   <FitBox maxHeight={0.6} maxWidth={0.16} className="flex-1">{fallback(player)}</FitBox>
                 </div>
                 <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-ink/14', crowded ? 'size-10' : 'size-16')}>
-                  <Icon role="img" aria-label={r.correct ? m.game_correct_sr() : m.game_wrong_sr()} strokeWidth={3} className={crowded ? 'size-7' : 'size-11'} />
+                  <Icon role="img" aria-label={r.correct ? m.common_correct() : m.common_wrong()} strokeWidth={3} className={crowded ? 'size-7' : 'size-11'} />
                 </span>
               </div>
-              <span className={crowded ? 'sr-only' : 'font-semibold text-[length:calc(var(--u)*20)]'}>{m.game_final_answer()}</span>
-              <FitBox maxHeight={0.45} maxWidth={0.14} className="flex-1 justify-start leading-[1.2] font-semibold">{r.answer || m.game_no_answer()}</FitBox>
+              <span className={crowded ? 'sr-only' : 'font-semibold text-[length:calc(var(--u)*20)]'}>{m.common_answer()}</span>
+              <FitBox maxHeight={0.45} maxWidth={0.14} className="flex-1 justify-start leading-[1.2] font-semibold">{r.answer || m.common_no_answer()}</FitBox>
               <div className={cn('flex shrink-0', crowded ? 'items-baseline justify-between' : 'flex-col gap-2')}>
                 <span className={cn('flex items-baseline gap-2 font-semibold', crowded ? 'text-[length:min(calc(var(--u)*18),4.5cqw)]' : 'text-[length:min(calc(var(--u)*22),9cqw)]')}>
-                  {m.game_final_stake()} <span className={cn('font-mono', crowded ? 'text-[1em]' : 'text-[length:min(calc(var(--u)*30),11cqw)]')}>{formatScore(r.stake)}</span>
+                  {m.common_stake()} <span className={cn('font-mono', crowded ? 'text-[1em]' : 'text-[length:min(calc(var(--u)*30),11cqw)]')}>{formatScore(r.stake)}</span>
                 </span>
                 <span className={cn('font-mono font-semibold whitespace-nowrap', crowded ? 'text-[length:min(calc(var(--u)*20),5cqw)]' : 'text-[length:min(calc(var(--u)*44),9cqw)]')}>{score === null ? formatDelta(delta) : `${formatScore(score - delta)} → ${formatScore(score)}`}</span>
               </div>
@@ -116,7 +116,7 @@ export function Reveal({ participants, revealed, answers, players, answerContent
       </ul>
       {answers && (
         <div className="flex h-32 shrink-0 items-center gap-5 has-[img,video,p,[role=img]]:h-[calc(var(--u)*240)] rounded-[calc(var(--u)*20)] bg-muted py-3 pr-4 pl-7">
-          <span className="text-haze text-[length:calc(var(--u)*24)]">{m.game_correct_answer()}</span>
+          <span className="text-haze text-[length:calc(var(--u)*24)]">{m.common_correct_answer()}</span>
           <FitBox maxHeight={0.45} maxWidth={0.08} className="h-full flex-1 font-title leading-[1.1] font-bold">{answers.join(', ')}</FitBox>
           {answerContent && <div className="hidden h-full w-[45%] shrink-0 has-[img,video,p,[role=img]]:flex">{answerContent}</div>}
         </div>
@@ -146,7 +146,7 @@ export function FinalScreen({ phase, players, question, answerContent }: {
         {step === 'stake' && (
           <>
             <FitBox maxHeight={0.3} maxWidth={0.09} className="flex-1 items-center gap-[0.25em] text-center">
-              <span className="font-title note-20 font-medium tracking-[0.16em] text-haze uppercase">{m.game_final_theme()}</span>
+              <span className="font-title note-20 font-medium tracking-[0.16em] text-haze uppercase">{m.common_final_theme()}</span>
               <h2 className="font-title leading-none font-bold text-balance">{phase.themeName}</h2>
               <p role="status" className="note-25 text-haze">{m.game_final_staking()}</p>
             </FitBox>

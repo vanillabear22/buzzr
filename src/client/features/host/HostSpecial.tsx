@@ -3,7 +3,7 @@ import type { HostView, PlayerPublic } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
-import { formatScore } from '@/lib/format';
+import { formatScore, questionTypeLabel } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerHex } from '@/lib/player-colors';
 import { priceOptions } from '@/lib/price-options';
@@ -13,7 +13,6 @@ import { Kbd } from '@/ui/kbd';
 import { PlayerAvatar } from '@/ui/player-avatar';
 import { HOTKEY_ARIA, HOTKEY_LABELS } from './hotkeys.ts';
 import { useSpace } from './use-space.ts';
-import { questionTypeLabel } from './format.ts';
 import type { QuestionPhase } from './QuestionCard.tsx';
 
 type Run = (intent: HostIntent) => Promise<boolean>;
@@ -106,14 +105,14 @@ function CatPanel({ view, phase, busy, run }: HostSpecialProps) {
     <>
       <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl bg-stage p-6">
         <header className="flex flex-wrap items-center gap-2.5">
-          <span className={pill}>{m.host_special_cat()}</span>
+          <span className={pill}>{questionTypeLabel('secret')}</span>
           <h2 className="text-[17px] font-semibold">{title}</h2>
         </header>
         <dl className="flex gap-2.5">
           {[
             [m.host_special_cell(), `${cell?.name ?? ''} · ${formatScore(cellPrice)}`],
-            [m.host_special_cat_theme(), phase.secret?.theme ?? phase.themeName],
-            [m.host_special_price(), range ? priceText(range) : '—'],
+            [m.common_cat_theme(), phase.secret?.theme ?? phase.themeName],
+            [m.common_price(), range ? priceText(range) : '—'],
             [m.host_special_type(), questionTypeLabel(phase.type)],
           ].map(([label, value]) => (
             <div key={label} className={cn('flex min-w-0 flex-1 flex-col gap-1 px-4 py-3', tile)}>
@@ -148,11 +147,11 @@ function CatPanel({ view, phase, busy, run }: HostSpecialProps) {
       <Bar
         title={giving
           ? target ? m.host_special_receiver({ name: byId(target)?.name ?? '' }) : m.host_special_pick_receiver()
-          : chosenPrice !== null ? m.host_special_price_value({ price: formatScore(chosenPrice) }) : m.host_special_pick_price()}
+          : chosenPrice !== null ? m.host_special_price_value({ price: formatScore(chosenPrice) }) : m.common_choose_price()}
         hint={giving ? m.host_special_give_hint() : m.host_special_price_hint({ name: receiver?.name ?? m.common_player_fallback() })}
       >
         {!giving && !prices && range && (
-          <input aria-label={m.host_special_price()} type="number" inputMode="numeric" min={range.min} max={range.max}
+          <input aria-label={m.common_price()} type="number" inputMode="numeric" min={range.min} max={range.max}
             value={typedPrice} onChange={(event) => setPriceText(event.target.value)}
             className="h-11 w-[110px] rounded-lg bg-muted text-center font-mono text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
         )}
@@ -185,13 +184,13 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
     <>
       <section className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto rounded-xl bg-stage p-6">
         <header className="flex flex-wrap items-center gap-2.5">
-          <span className={pill}>{m.host_type_stake()}</span>
+          <span className={pill}>{questionTypeLabel('stake')}</span>
           <span className={pill}>{phase.themeName}</span>
           <span className="text-[15px] text-haze">
             {m.host_special_nominal()} <span className="font-mono text-paper">{formatScore(phase.price)}</span>
           </span>
         </header>
-        <ol aria-label={m.host_special_order()} className="flex gap-2">
+        <ol aria-label={m.common_auction_order()} className="flex gap-2">
           {auction.order.map((id) => {
             const player = byId(id);
             if (!player) return null;
@@ -214,13 +213,13 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
           })}
         </ol>
         <div role="status" className={cn('flex items-center gap-3.5 px-5 py-4', tile)}>
-          <span className="text-[13px] text-haze">{m.host_special_current_bid()}</span>
+          <span className="text-[13px] text-haze">{m.common_current_bid()}</span>
           {bidder && auction.bid ? (
             <>
               <PlayerAvatar name={bidder.name} color={bidder.color} className="size-8 text-[13px]" />
               <span className="font-title text-[26px] font-bold">
                 {bidder.name} · <span className="font-mono">{formatScore(auction.bid.amount)}</span>
-                {auction.bid.allIn && <span className="ml-3 text-base text-haze">{m.game_all_in()}</span>}
+                {auction.bid.allIn && <span className="ml-3 text-base text-haze">{m.common_all_in()}</span>}
               </span>
             </>
           ) : (
@@ -251,7 +250,7 @@ function AuctionPanel({ view, phase, busy, run }: HostSpecialProps) {
             {controls.canAllIn && (
               <Button type="button" variant="secondary" size="main" disabled={busy}
                 onClick={() => void run({ type: 'stake', bid: { kind: 'allIn' } })}>
-                {m.game_all_in()} · <span className="font-mono">{formatScore(turn?.score ?? 0)}</span>
+                {m.common_all_in()} · <span className="font-mono">{formatScore(turn?.score ?? 0)}</span>
               </Button>
             )}
             {canRaise && <MainButton busy={busy || !raise} onClick={() => raise?.()}>{m.game_stake_place()}</MainButton>}

@@ -11,7 +11,7 @@ const columns = (count: number) => ({ gridTemplateColumns: `repeat(${gridColumns
 /** Плитки участников: кто уже сдал ставку или ответ (Fin-TV-Bets, Fin-TV-Answers). */
 export function Submitted({ participants, players, done }: { participants: readonly string[]; players: readonly PlayerPublic[]; done: readonly string[] }) {
   return (
-    <ul aria-label={m.game_final_participants()} style={columns(participants.length)} className="grid shrink-0 gap-3">
+    <ul aria-label={m.common_participants()} style={columns(participants.length)} className="grid shrink-0 gap-3">
       {participants.map((id) => {
         const player = players.find((p) => p.id === id);
         const ready = done.includes(id);
@@ -19,15 +19,15 @@ export function Submitted({ participants, players, done }: { participants: reado
           <li key={id} className={cn('flex min-w-0 items-center gap-3 rounded-[calc(var(--u)*20)] px-5 py-3.5', ready ? 'bg-muted' : 'bg-bar')}>
             {player && <PlayerAvatar name={player.name} color={player.color} className="size-14 text-[length:calc(var(--u)*24)]" />}
             <div className="flex h-14 min-w-0 flex-1 leading-[1.1] font-semibold">
-              <FitBox maxHeight={0.57} maxWidth={0.2} className="flex-1">{player?.name ?? m.game_player_fallback()}</FitBox>
+              <FitBox maxHeight={0.57} maxWidth={0.2} className="flex-1">{player?.name ?? m.common_role_player()}</FitBox>
             </div>
             {ready ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-[length:calc(var(--u)*26)]">
                 <Check aria-hidden="true" strokeWidth={2.6} className="size-7" />
-                {m.game_final_submitted()}
+                {m.common_submitted()}
               </span>
             ) : (
-              <span className="text-haze text-[length:calc(var(--u)*26)]">{m.game_final_waiting()}</span>
+              <span className="text-haze text-[length:calc(var(--u)*26)]">{m.common_waiting()}</span>
             )}
           </li>
         );
@@ -39,7 +39,7 @@ export function Submitted({ participants, players, done }: { participants: reado
 /** Кто что написал в групповом вопросе без вариантов: на показе ответа, под правильным. */
 export function GroupAnswers({ results, players }: { results: readonly AnswerResultView[]; players: readonly PlayerPublic[] }) {
   return (
-    <ul aria-label={m.game_answers_aria()} style={columns(results.length)} className="grid shrink-0 gap-3 pt-6">
+    <ul aria-label={m.common_player_answers()} style={columns(results.length)} className="grid shrink-0 gap-3 pt-6">
       {results.map(({ playerId, correct, answer }) => {
         const player = players.find((p) => p.id === playerId);
         const Icon = correct ? Check : X;
@@ -47,10 +47,10 @@ export function GroupAnswers({ results, players }: { results: readonly AnswerRes
           <li key={playerId} className="flex h-[calc(var(--u)*110)] min-w-0 items-center gap-3 rounded-[calc(var(--u)*20)] bg-muted px-5 py-2.5">
             {player && <PlayerAvatar name={player.name} color={player.color} className="size-14 text-[length:calc(var(--u)*24)]" />}
             <FitBox maxHeight={0.36} maxWidth={0.16} className="h-full flex-1 leading-[1.15]">
-              <span className="text-[0.7em] text-haze">{player?.name ?? m.game_player_fallback()}</span>
-              <span className="font-semibold">{answer || m.game_no_answer()}</span>
+              <span className="text-[0.7em] text-haze">{player?.name ?? m.common_role_player()}</span>
+              <span className="font-semibold">{answer || m.common_no_answer()}</span>
             </FitBox>
-            <Icon role="img" aria-label={correct ? m.game_correct_sr() : m.game_wrong_sr()} strokeWidth={3}
+            <Icon role="img" aria-label={correct ? m.common_correct() : m.common_wrong()} strokeWidth={3}
               className={cn('size-9 shrink-0', correct ? 'text-emerald-400' : 'text-destructive')} />
           </li>
         );

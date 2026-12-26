@@ -84,7 +84,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
   if (phase.kind === 'roundIntro') {
     content = (
       <>
-        <Status title={m.host_phase_round_intro()} />
+        <Status title={m.common_round_themes()} />
         <span className="flex-1" />
         <IntentButton intent={{ type: 'next' }} hotkey="next" {...shared}>{m.host_action_start_round()}</IntentButton>
       </>
@@ -92,7 +92,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
   } else if (phase.kind === 'finished') {
     content = (
       <>
-        <Status title={m.host_phase_finished()} />
+        <Status title={m.common_results()} />
         <span className="flex-1" />
         <IntentButton intent={{ type: 'playAgain' }} hotkey="playAgain" {...shared}>{m.host_action_play_again()}</IntentButton>
       </>
@@ -175,7 +175,7 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
       content = (
         <>
           <div role="status" className={cn('flex h-11 min-w-40 items-center gap-2 rounded-[10px] px-3 text-ink', player ? playerBg(player.color) : 'bg-haze')}>
-            <span className="shrink-0 text-xs font-medium">{m.host_panel_answering()}</span>
+            <span className="shrink-0 text-xs font-medium">{m.common_answering()}</span>
             <span title={player?.name} className="truncate font-title text-base font-bold">{player?.name ?? m.common_player_fallback()}</span>
           </div>
           {phase.solo && (
@@ -191,8 +191,8 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
           <span className="flex-1" />
           {frameButtons('quiet')}
           {reveal('quiet')}
-          <IntentButton intent={{ type: 'judge', correct: true }} hotkey="correct" {...shared}>{m.host_action_correct()}</IntentButton>
-          <IntentButton intent={{ type: 'judge', correct: false }} hotkey="wrong" look="wrong" {...shared}>{m.host_action_wrong()}</IntentButton>
+          <IntentButton intent={{ type: 'judge', correct: true }} hotkey="correct" {...shared}>{m.common_correct()}</IntentButton>
+          <IntentButton intent={{ type: 'judge', correct: false }} hotkey="wrong" look="wrong" {...shared}>{m.common_wrong()}</IntentButton>
         </>
       );
     } else if (step === 'awaitReveal') {
@@ -211,10 +211,10 @@ export function ActionBar({ view, busy, run, playing }: ActionBarProps) {
             title={
               verdict ? (
                 <>
-                  {(reason === 'correct' ? m.host_panel_await_correct : m.host_panel_await_wrong)({ name: player?.name ?? m.common_player_fallback() })}{' '}
+                  {(reason === 'correct' ? m.common_correct_name : m.common_wrong_name)({ name: player?.name ?? m.common_player_fallback() })}{' '}
                   {last.delta !== 0 && signed(last.delta)}
                 </>
-              ) : reason === 'noBuzz' ? m.host_panel_await_no_buzz() : m.host_panel_await_all_wrong()
+              ) : reason === 'noBuzz' ? m.common_no_answer() : m.common_all_wrong()
             }
           />
           <span className="flex-1" />

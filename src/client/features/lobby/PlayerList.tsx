@@ -15,7 +15,7 @@ interface PlayerListProps {
 export function PlayerList({ players, renderAction }: PlayerListProps) {
   return (
     <Section
-      title={m.host_lobby_players_title()}
+      title={m.common_players()}
       aside={<span className="font-mono text-xs text-haze">{players.length} / {MAX_PLAYERS}</span>}
       className="min-h-[200px] flex-1"
     >

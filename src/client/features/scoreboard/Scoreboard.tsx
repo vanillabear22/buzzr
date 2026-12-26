@@ -37,7 +37,7 @@ export function Scoreboard({ players, chooserId, active, nextId = null, deltas =
         const isNext = nextId === player.id;
         const mark = isActive ? active.label
           : isNext ? m.game_status_next()
-            : chooserId === player.id ? m.game_status_choosing() : null;
+            : chooserId === player.id ? m.common_choosing() : null;
         const delta = deltas.get(player.id) ?? 0;
         return (
           <li

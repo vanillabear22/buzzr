@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 export function FinalStandings({ players, stats }: { players: readonly PlayerPublic[]; stats: Record<string, PlayerStats> }) {
   return (
     <section aria-labelledby="final-standings" className="flex min-h-0 flex-1 flex-col gap-8">
-      <h1 id="final-standings" className="font-title font-bold text-[length:calc(var(--u)*56)]">{m.game_results_title()}</h1>
+      <h1 id="final-standings" className="font-title font-bold text-[length:calc(var(--u)*56)]">{m.common_results()}</h1>
       <ol className="flex min-h-0 flex-1 flex-col justify-center gap-[calc(var(--u)*22)]">
         {sortStandings(players).map(({ player, rank }) => {
           const first = rank === 1;

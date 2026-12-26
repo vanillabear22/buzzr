@@ -15,6 +15,7 @@ import {
   packStatsLine,
   packStatsParts,
   parseScoreInput,
+  questionTypeLabel,
   resolveJoinUrl,
   roundOverline,
   roundTitle,
@@ -46,6 +47,11 @@ describe('format', () => {
     expect(packStatsLine({ questions: 5 })).toBe('5 вопросов');
     expect(packStatsLine({})).toBe('');
     expect(packStatsParts({ rounds: 3, questions: 75 })).toEqual(['3 раунда', '75 вопросов']);
+  });
+
+  it('тип вопроса: известный по-русски, неизвестный как есть', () => {
+    expect(questionTypeLabel('stake')).toBe('Аукцион');
+    expect(questionTypeLabel('weird')).toBe('weird');
   });
 
   it('код комнаты и ссылка входа', () => {

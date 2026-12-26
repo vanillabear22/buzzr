@@ -14,7 +14,7 @@ import { FinalStandings } from '@/features/scoreboard/FinalStandings';
 import { Scoreboard } from '@/features/scoreboard/Scoreboard';
 import { playerHex } from '@/lib/player-colors';
 import { finalDeltas, questionDeltas } from '@/lib/question-deltas';
-import { roundOverline, roundTitle } from '@/lib/format';
+import { questionTypeLabel, roundOverline, roundTitle } from '@/lib/format';
 
 type GamePhase = Exclude<ScreenView['phase'], { kind: 'lobby' }>;
 
@@ -82,8 +82,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
             {phase.kind === 'final' && (
               <>
                 <TvTopBar
-                  kicker={m.game_final_title()}
-                  theme={phase.themeName ?? m.game_final_striking()}
+                  kicker={m.common_final()}
+                  theme={phase.themeName ?? m.common_final_striking()}
                   price={null}
                   timer={phase.step.kind === 'remove' ? null : phase.timer}
                   players={view.players}
@@ -103,8 +103,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   theme={question.themeName}
                   price={auction || cat ? null : question.price}
                   badge={auction
-                    ? <>{m.game_auction_badge()} <span className="font-mono">{question.price}</span></>
-                    : cat ? m.game_cat_badge() : question.group ? (question.group.staked ? m.game_stake_all() : m.game_for_all()) : null}
+                    ? <>{m.game_auction_badge({ type: questionTypeLabel('stake') })} <span className="font-mono">{question.price}</span></>
+                    : cat ? questionTypeLabel(question.questionType) : question.group ? questionTypeLabel(question.group.staked ? 'stakeAll' : 'forAll') : null}
                   lock={question.step.kind === 'reading' && !question.group}
                   timer={question.timer}
                   answerer={answering}

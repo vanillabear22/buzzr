@@ -6,8 +6,8 @@ import { Button } from '@/ui/button';
 import { Section } from '@/ui/section';
 
 function phaseLabel(phase: string): string {
-  if (phase === 'lobby') return m.host_rooms_phase_lobby();
-  if (phase === 'finished') return m.host_rooms_phase_finished();
+  if (phase === 'lobby') return m.common_lobby().toLowerCase();
+  if (phase === 'finished') return m.common_results().toLowerCase();
   return m.host_rooms_phase_playing();
 }
 

@@ -42,13 +42,13 @@ export function StakeForm({ min, max, initial, allIn, pass, color, busy, onStake
   const extra = (pass || allIn) && (
     <div className="flex gap-2.5">
       {pass && <button type="button" className={chip} disabled={busy || pass.disabled} onClick={pass.onClick}>{m.game_pass()}</button>}
-      {allIn && <button type="button" className={chip} disabled={busy} onClick={allIn.onClick}>{m.game_all_in()} · {formatScore(allIn.amount)}</button>}
+      {allIn && <button type="button" className={chip} disabled={busy} onClick={allIn.onClick}>{m.common_all_in()} · {formatScore(allIn.amount)}</button>}
     </div>
   );
   if (min > max) return extra;
   return (
     <AmountForm
-      label={<>{m.game_stake_label()} <span className="font-normal">· {m.game_stake_range({ min: formatScore(min), max: formatScore(max) })}</span></>}
+      label={<>{m.common_your_stake()} <span className="font-normal">· {m.game_stake_range({ min: formatScore(min), max: formatScore(max) })}</span></>}
       min={min} max={max} initial={initial} color={color} busy={busy} button={m.game_stake_place()} onSubmit={onStake}>
       {extra}
     </AmountForm>
@@ -67,7 +67,7 @@ export function SecretStake({ kicker, themeName, stake, min, max, color, busy, c
     return (
       <>
         <div role="status" className="flex flex-1 flex-col justify-center gap-3 px-1.5">
-          <p className="text-lg font-medium">{m.game_stake_label()}</p>
+          <p className="text-lg font-medium">{m.common_your_stake()}</p>
           <p className="font-title text-[88px] leading-none font-bold">{formatScore(stake)}</p>
           <p className="text-lg leading-[1.4]">{m.play_can_change_stake()}</p>
           {countdown}

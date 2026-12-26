@@ -46,7 +46,7 @@ export function PlayerRoom({ code }: { code: string }) {
             initialCode={code}
             alert={
               <div role="alert" className="flex flex-col gap-1.5">
-                <h1 className="font-title text-2xl font-bold text-destructive">{m.play_room_closed()}</h1>
+                <h1 className="font-title text-2xl font-bold text-destructive">{m.common_room_not_found()}</h1>
                 <p className="text-[15px] leading-normal text-haze">{m.play_room_closed_hint()}</p>
               </div>
             }

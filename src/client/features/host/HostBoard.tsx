@@ -49,7 +49,7 @@ export function HostBoard({ board, chooser, disabled, onPick }: HostBoardProps) 
                   key={cell.questionIndex}
                   type="button"
                   disabled={disabled}
-                  aria-label={m.host_board_cell({ theme: theme.name, price: cell.price })}
+                  aria-label={m.common_cell({ theme: theme.name, price: cell.price })}
                   onClick={() => onPick(themeIndex, cell.questionIndex)}
                   className="rounded-lg bg-muted font-title text-lg font-bold text-paper outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 disabled:hover:bg-muted"
                 >

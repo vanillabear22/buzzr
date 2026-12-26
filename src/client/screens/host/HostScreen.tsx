@@ -41,7 +41,7 @@ export function HostScreen() {
         <ProcessStatus
           error
           size={inGame ? 'inline' : 'page'}
-          action={<Button type="button" size="bar" variant="secondary" onClick={retry}>{m.host_screen_retry()}</Button>}
+          action={<Button type="button" size="bar" variant="secondary" onClick={retry}>{m.common_retry()}</Button>}
         >
           {m.host_screen_error_retrying({ message: session.message })}
         </ProcessStatus>

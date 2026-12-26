@@ -44,7 +44,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, action, 
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-3 flex-row justify-end gap-2.5">
           <AlertDialogCancel variant="ghost" size="main" className="text-haze">
-            {m.host_dialog_cancel()}
+            {m.common_cancel()}
             <Kbd>Esc</Kbd>
           </AlertDialogCancel>
           <AlertDialogAction ref={actionRef} variant={destructive ? 'destructive' : 'default'} size="main" disabled={disabled} onClick={onAction}>

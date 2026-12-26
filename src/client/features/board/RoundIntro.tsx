@@ -22,7 +22,7 @@ export function RoundIntro({ name, index, themes }: { name: string; index: numbe
           {roundTitle(name, index)}
         </h1>
         {themes.length > 0 && (
-          <ul aria-label={m.game_round_themes_aria()} className="flex max-w-full flex-wrap justify-center gap-[0.5em] note-22">
+          <ul aria-label={m.common_round_themes()} className="flex max-w-full flex-wrap justify-center gap-[0.5em] note-22">
             {themes.map((theme, i) => (
               <li key={i} className="max-w-full rounded-[1.8em] bg-stage px-[1.1em] py-[0.55em] font-medium">
                 {theme}

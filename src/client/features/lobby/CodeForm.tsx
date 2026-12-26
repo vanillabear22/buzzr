@@ -46,7 +46,7 @@ export function CodeForm({ onSubmit, variant, invalid = false, hint, initialCode
             tv ? 'text-5xl' : !invalid && 'text-[26px]',
           )}
         >
-          {m.game_room_code()}
+          {m.common_room_code()}
         </label>
         <input
           id="room-code"

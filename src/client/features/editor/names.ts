@@ -2,13 +2,6 @@ import { m } from '../../i18n/index.ts';
 import type { z } from 'zod';
 import type { DraftIssue, PackDraft } from '../../../shared/pack/draft.ts';
 
-export const names = {
-  simple: m.ed_simple(), stake: m.ed_stake(), noRisk: m.ed_no_risk(),
-  secret: m.common_type_secret(), secretPublicPrice: m.common_type_secret_public_price(),
-  secretNoQuestion: m.common_type_secret_no_question(),
-  forAll: m.game_for_all(), stakeAll: m.game_stake_all(),
-};
-
 export type Issue = z.infer<typeof DraftIssue>;
 const issueText = {
   required: m.ed_required(), invalid_price: m.ed_bad_price(),

@@ -194,7 +194,7 @@ export function QuestionStage(props: QuestionStageProps) {
     >
       <div role="status" className="sr-only">
         {verdict.correct !== null && (
-          <span key={verdict.count}>{verdict.correct ? m.game_correct_sr() : m.game_wrong_sr()}</span>
+          <span key={verdict.count}>{verdict.correct ? m.common_correct() : m.common_wrong()}</span>
         )}
       </div>
       {verdict.correct !== null && (

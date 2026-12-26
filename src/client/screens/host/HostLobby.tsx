@@ -51,7 +51,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
     : !hostReady
       ? m.host_lobby_hint_connecting()
       : uploading
-        ? m.host_lobby_hint_uploading()
+        ? m.error_pack_importing()
         : !view.pack
           ? m.host_lobby_hint_no_pack()
           : view.players.length === 0
@@ -92,7 +92,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
               </div>
             )}
             <div className="flex min-w-0 flex-col gap-2">
-              <span className="text-[13px] text-haze">{m.host_lobby_room_code()}</span>
+              <span className="text-[13px] text-haze">{m.common_room_code()}</span>
               <span
                 aria-label={m.host_lobby_room_code_aria({ code: view.code.split('').join(' ') })}
                 className="font-mono text-[40px] leading-none font-semibold tracking-[0.08em]"

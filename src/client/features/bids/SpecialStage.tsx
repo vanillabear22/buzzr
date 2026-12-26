@@ -2,7 +2,7 @@ import { Lock } from 'lucide-react';
 import type { PlayerPublic, ScreenPhaseView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
-import { formatDelta, formatScore } from '@/lib/format';
+import { formatDelta, formatScore, questionTypeLabel } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerHex } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
@@ -16,14 +16,14 @@ const kicker = 'font-title note-30 font-medium tracking-[0.16em] text-haze upper
 const note = 'note-40';
 
 function Name({ player }: { player: PlayerPublic | undefined }) {
-  return <span style={player ? { color: playerHex(player.color) } : undefined}>{player?.name ?? m.game_player_fallback()}</span>;
+  return <span style={player ? { color: playerHex(player.color) } : undefined}>{player?.name ?? m.common_role_player()}</span>;
 }
 
 /** Цена кота: одна или диапазон «от … до …». */
 export function CatPrice({ range: { min, max }, className }: { range: { min: number; max: number }; className?: string }) {
   return (
     <p className={className}>
-      {min === max ? m.game_cat_price() : m.game_cat_price_from()} <span className="font-mono">{formatScore(min)}</span>
+      {min === max ? m.common_price() : m.game_cat_price_from()} <span className="font-mono">{formatScore(min)}</span>
       {min !== max && <> {m.game_cat_price_to()} <span className="font-mono">{formatScore(max)}</span></>}
     </p>
   );
@@ -37,7 +37,7 @@ function AuctionStage({ phase, players }: { phase: Question; players: readonly P
   const bidder = byId(auction.bid?.playerId);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <ol aria-label={m.game_auction_order()} className="flex gap-3">
+      <ol aria-label={m.common_auction_order()} className="flex gap-3">
         {auction.order.map((id) => {
           const player = byId(id);
           if (!player) return null;
@@ -69,7 +69,7 @@ function AuctionStage({ phase, players }: { phase: Question; players: readonly P
             auction.bid.allIn ? (
               <>
                 <span className="font-title leading-none font-bold tracking-[0.02em] uppercase" style={{ color: playerHex(bidder.color) }}>
-                  {m.game_all_in_title()}
+                  {m.common_all_in()}
                 </span>
                 <span className={cn(note, 'font-title font-bold')}>
                   {bidder.name} · <span className="font-mono">{formatScore(auction.bid.amount)}</span>
@@ -77,7 +77,7 @@ function AuctionStage({ phase, players }: { phase: Question; players: readonly P
               </>
             ) : (
               <>
-                <span className={cn(note, 'text-haze')}>{m.game_current_bid()}</span>
+                <span className={cn(note, 'text-haze')}>{m.common_current_bid()}</span>
                 <span className="font-title leading-none font-bold" style={{ color: playerHex(bidder.color) }}>
                   {bidder.name} · <span className="font-mono">{formatScore(auction.bid.amount)}</span>
                 </span>
@@ -107,7 +107,7 @@ export function SpecialStage({ phase, players }: { phase: Question; players: rea
     return (
       <div role="status" className="flex min-h-0 flex-1">
         <FitBox maxHeight={0.18} maxWidth={0.07} className={center}>
-          <span className={kicker}>{m.game_cat()}</span>
+          <span className={kicker}>{questionTypeLabel(phase.questionType)}</span>
           <div className="flex flex-col items-center gap-[0.25em]">
             {chooser && <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[2em] text-[0.6em]" />}
             <span className="font-title leading-[1.1] font-bold text-balance">{m.game_cat_gives({ name: chooser?.name ?? '' })}</span>
@@ -130,7 +130,7 @@ export function SpecialStage({ phase, players }: { phase: Question; players: rea
     return (
       <div role="status" className="flex min-h-0 flex-1">
         <FitBox maxHeight={0.18} maxWidth={0.07} className={center}>
-          <span className={kicker}>{m.game_cat_theme()}</span>
+          <span className={kicker}>{m.common_cat_theme()}</span>
           <p className="font-title leading-[1.05] font-bold text-balance">{phase.secret?.theme ?? phase.themeName}</p>
           {range && <CatPrice range={range} className={cn(note, 'text-haze [&>span]:text-paper')} />}
           <div className={cn(note, 'flex items-center gap-[0.5em]')}>

@@ -7,7 +7,7 @@ import { AnswerForm } from '@/features/question/AnswerForm';
 import { OptionForm } from '@/features/question/OptionForm';
 import { m } from '@/i18n';
 import { formatClock } from '@/lib/clock';
-import { formatDelta, formatScore } from '@/lib/format';
+import { formatDelta, formatScore, questionTypeLabel } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerBg, playerText } from '@/lib/player-colors';
@@ -21,12 +21,6 @@ type Send = (intent: PlayerIntent) => void;
 
 const title = 'font-title font-bold leading-[1.1] wrap-anywhere';
 const center = 'flex flex-1 flex-col items-center justify-center gap-[18px] text-center';
-
-function typeLabel(type: Question['questionType']): string {
-  if (type === 'stake') return m.play_type_stake();
-  if (type === 'noRisk') return m.play_type_no_risk();
-  return m.game_cat();
-}
 
 function Countdown({ phase }: { phase: Question }) {
   const countdown = useCountdown(phase.timer);
@@ -55,7 +49,7 @@ function GiveSecret({ phase, view, targets, busy, send }: { phase: Question; vie
   return (
     <>
       <div className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
-        <p className="text-[15px] font-semibold">{m.game_cat()} · {phase.themeName}</p>
+        <p className="text-[15px] font-semibold">{questionTypeLabel(phase.questionType)} · {phase.themeName}</p>
         <h1 className={cn(title, 'text-[34px]')}>{m.game_give_secret()}</h1>
         {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
         {!targets.includes(view.me.id) && <p className="text-lg leading-[1.4]">{m.play_cat_not_self()}</p>}
@@ -88,7 +82,7 @@ function ChoosePrice({ phase, range, color, busy, send }: {
       <div className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
         <p className="text-[15px] font-semibold">{m.play_cat_yours()}</p>
         <h1 className={cn(title, 'text-[40px]')}>{phase.secret?.theme ?? phase.themeName}</h1>
-        <p className="text-lg leading-[1.4]">{m.game_choose_price()}</p>
+        <p className="text-lg leading-[1.4]">{m.common_choose_price()}</p>
       </div>
       {prices ? (
         <div className="grid grid-cols-2 gap-2.5">
@@ -102,7 +96,7 @@ function ChoosePrice({ phase, range, color, busy, send }: {
         </div>
       ) : (
         <AmountForm label={m.game_price_range({ min: range.min, max: range.max, step: range.step })} min={range.min} max={range.max}
-          color={color} busy={busy} button={m.game_choose()} onSubmit={(price) => send({ type: 'choosePrice', price })} />
+          color={color} busy={busy} button={m.common_pick()} onSubmit={(price) => send({ type: 'choosePrice', price })} />
       )}
     </>
   );
@@ -116,10 +110,10 @@ function Stake({ phase, view, controls, busy, send }: {
   return (
     <>
       <div className="flex flex-col gap-2.5 px-1.5 pt-1">
-        <p className="text-[15px] font-semibold">{m.play_auction_my_turn({ price: formatScore(phase.price) })}</p>
+        <p className="text-[15px] font-semibold">{m.play_auction_my_turn({ type: questionTypeLabel('stake'), price: formatScore(phase.price) })}</p>
         {bid && bidder ? (
           <p className="flex items-center gap-2.5">
-            <span className="text-lg">{m.play_auction_bid_now()}</span>
+            <span className="text-lg">{m.common_current_bid()}</span>
             <PlayerAvatar name={bidder.name} color={bidder.color} className="size-7 text-xs" />
             <span className="font-title text-[26px] font-bold">{bidder.name} · {formatScore(bid.amount)}</span>
           </p>
@@ -161,7 +155,7 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
     );
   } else if (controls.kind === 'groupStake') {
     body = (
-      <SecretStake kicker={m.play_stake_all_price({ price: formatScore(phase.price) })} themeName={phase.themeName} stake={phase.me?.stake ?? null}
+      <SecretStake kicker={m.play_stake_all_price({ type: questionTypeLabel('stakeAll'), price: formatScore(phase.price) })} themeName={phase.themeName} stake={phase.me?.stake ?? null}
         min={controls.min} max={controls.max} color={me.color} busy={busy} countdown={<Countdown phase={phase} />}
         onStake={(amount) => send({ type: 'groupStake', amount })} />
     );
@@ -169,32 +163,32 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
     body = (
       <AnswerForm texts={phase.texts} heading={phase.me?.stake == null
         ? m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })
-        : `${phase.themeName} · ${m.play_final_stake({ stake: formatScore(phase.me.stake) })}`}
+        : `${phase.themeName} · ${m.common_stake_value({ stake: formatScore(phase.me.stake) })}`}
         options={controls.options} answer={phase.me?.answer ?? null} answerText={phase.me?.answerText ?? null} color={me.color} busy={busy}
         countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
     );
   } else if (step === 'secretGive') {
     body = controls.kind === 'giveSecret'
       ? <GiveSecret phase={phase} view={view} targets={controls.targets} busy={busy} send={send} />
-      : <OtherTurn kicker={`${m.game_cat()} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })}>
+      : <OtherTurn kicker={`${questionTypeLabel(phase.questionType)} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })}>
           {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
         </OtherTurn>;
   } else if (step === 'secretPrice') {
     const receiver = byId(phase.secret?.targetId);
     body = controls.kind === 'choosePrice'
       ? <ChoosePrice phase={phase} range={controls.range} color={me.color} busy={busy} send={send} />
-      : <OtherTurn kicker={`${m.game_cat()} · ${phase.themeName}`} player={receiver} text={`${receiver?.name ?? ''} ${m.game_cat_chooses_price()}`} />;
+      : <OtherTurn kicker={`${questionTypeLabel(phase.questionType)} · ${phase.themeName}`} player={receiver} text={`${receiver?.name ?? ''} ${m.game_cat_chooses_price()}`} />;
   } else if (step === 'stake' && phase.auction) {
     const bid = phase.auction.bid;
     const bidder = byId(bid?.playerId);
     body = controls.kind === 'stake'
       ? <Stake key={controls.minRaise} phase={phase} view={view} controls={controls} busy={busy} send={send} />
       : (
-        <OtherTurn kicker={m.play_auction_nominal({ price: formatScore(phase.price) })} player={byId(phase.auction.turnId)}
+        <OtherTurn kicker={m.play_auction_nominal({ type: questionTypeLabel('stake'), price: formatScore(phase.price) })} player={byId(phase.auction.turnId)}
           text={m.play_answering_turn({ name: byId(phase.auction.turnId)?.name ?? '' })}>
           {bid && bidder && (
             <p className="flex items-center gap-2 text-lg">
-              {m.play_auction_bid()}
+              {m.common_stake().toLowerCase()}
               <PlayerAvatar name={bidder.name} color={bidder.color} className="size-6 text-[10px]" />
               {bidder.name} · <span className="font-mono font-semibold">{formatScore(bid.amount)}</span>
             </p>
@@ -206,7 +200,7 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
     const stake = <p className="text-[22px]">{m.play_at_stake()} <span className="font-mono font-semibold">{formatScore(phase.solo.win)}</span></p>;
     body = phase.solo.playerId === me.id ? (
       <div role="status" className="flex flex-1 flex-col justify-center gap-4 px-1.5">
-        <p className="text-[15px] font-semibold">{typeLabel(phase.questionType)} · {phase.themeName}</p>
+        <p className="text-[15px] font-semibold">{questionTypeLabel(phase.questionType)} · {phase.themeName}</p>
         <h1 className={cn(title, 'text-[60px]')}>{m.play_answer_now()}</h1>
         {stake}
         <Countdown phase={phase} />
@@ -224,10 +218,10 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
     body = phase.solo.playerId === me.id ? (
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3">
         <p className="font-title text-[clamp(4rem,27vw,6.5rem)] leading-none font-bold">{delta}</p>
-        <p className="text-lg font-medium">{m.common_type_secret_no_question()}</p>
+        <p className="text-lg font-medium">{questionTypeLabel('secretNoQuestion')}</p>
       </div>
     ) : (
-      <OtherTurn kicker={m.common_type_secret_no_question()} player={winner} text={`${winner?.name ?? ''} ${delta}`} />
+      <OtherTurn kicker={questionTypeLabel('secretNoQuestion')} player={winner} text={`${winner?.name ?? ''} ${delta}`} />
     );
   }
 

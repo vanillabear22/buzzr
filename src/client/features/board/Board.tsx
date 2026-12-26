@@ -36,7 +36,7 @@ export function Board({
         <h1 className="min-w-0 truncate font-title font-medium text-haze text-[length:calc(var(--u)*26)]">{round}</h1>
         <span className="flex-1" />
         {chooser && (
-          <p role="img" aria-label={m.game_chooser_aria({ name: chooser.name })} className="flex min-w-0 items-center gap-3.5">
+          <p role="img" aria-label={m.common_choosing_name({ name: chooser.name })} className="flex min-w-0 items-center gap-3.5">
             <LayoutGrid aria-hidden="true" className="shrink-0 text-haze size-[calc(var(--u)*30)]" />
             <PlayerAvatar name={chooser.name} color={chooser.color} className="size-11 text-[length:calc(var(--u)*19)]" />
             <span className="truncate font-semibold text-[length:calc(var(--u)*30)]">{chooser.name}</span>
@@ -61,7 +61,7 @@ export function Board({
                 layoutId={reduced ? undefined : cellId(themeIndex, cell.questionIndex)}
                 transition={{ duration: 0.3 }}
                 role="img"
-                aria-label={cell.played ? m.game_cell_played({ theme: theme.name, price: cell.price }) : m.game_cell({ theme: theme.name, price: cell.price })}
+                aria-label={cell.played ? m.game_cell_played({ theme: theme.name, price: cell.price }) : m.common_cell({ theme: theme.name, price: cell.price })}
                 className={
                   cell.played
                     ? 'bg-bar rounded-3xl'

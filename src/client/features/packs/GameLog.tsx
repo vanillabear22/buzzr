@@ -34,7 +34,7 @@ export function GameLog({ game, ready }: { game: GameSummary; ready: boolean }) 
         <section key={index} className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 rounded-md bg-bar px-2.5 py-1.5">
             <h3 className="font-semibold">
-              {questions.every((question) => question.final) ? m.packs_final() : m.common_round_number({ number: round + 1 })}
+              {questions.every((question) => question.final) ? m.common_final() : m.common_round_number({ number: round + 1 })}
             </h3>
             {pointsByPlayer(questions).map(({ playerId, points }) => (
               <span key={playerId}>
@@ -54,7 +54,7 @@ export function GameLog({ game, ready }: { game: GameSummary; ready: boolean }) 
                   {question.answers.map((answer) => (
                     <li key={answer.playerId} className="wrap-anywhere">
                       <PlayerName player={game.players.find((player) => player.id === answer.playerId)} />{' '}
-                      <span className="sr-only">{answer.correct ? m.game_correct_sr() : m.game_wrong_sr()}</span>{' '}
+                      <span className="sr-only">{answer.correct ? m.common_correct() : m.common_wrong()}</span>{' '}
                       <span aria-hidden className="text-haze">{answer.correct ? '✓' : '✗'}</span>{' '}
                       <span className="font-mono text-xs">{signed(answer.delta)}</span>
                       {answer.text && <span className="text-haze"> «{answer.text}»</span>}

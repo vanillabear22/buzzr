@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
 import type { HostIntent } from '../../../shared/protocol/index.ts';
 import { m } from '@/i18n';
-import { roundTitle } from '@/lib/format';
+import { questionTypeLabel, roundTitle } from '@/lib/format';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Button } from '@/ui/button';
@@ -31,7 +31,7 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
         <>
           <BarDivider />
           <p className="flex items-center gap-2">
-            <span className="text-[13px] text-haze">{game ? m.host_top_room() : m.host_lobby_room_code()}</span>
+            <span className="text-[13px] text-haze">{game ? m.common_room() : m.common_room_code()}</span>
             <span aria-label={m.host_lobby_room_code_aria({ code: code.split('').join(' ') })} className="font-mono text-sm font-semibold">
               {code}
             </span>
@@ -40,10 +40,10 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
             <GameBar screenHref={screenHref} {...game} />
           ) : (
             <>
-              <span className={barPill}>{m.host_screen_lobby()}</span>
+              <span className={barPill}>{m.common_lobby()}</span>
               <span className="flex-1" />
               <Button asChild variant="ghost" size="bar" className="text-haze">
-                <Link to="/editor">{m.ed_library()}</Link>
+                <Link to="/editor">{m.common_my_packs()}</Link>
               </Button>
               <Button asChild variant="secondary" size="bar">
                 <a href={screenHref} title={screenHref} target="_blank" rel="noreferrer">{m.host_screen_open_screen()}</a>
@@ -59,9 +59,9 @@ export function HostTopBar({ code, game }: { code: string | null; game?: HostTop
 function phaseLabel(phase: HostView['phase']): string {
   switch (phase.kind) {
     case 'lobby':
-      return m.host_screen_lobby();
+      return m.common_lobby();
     case 'roundIntro':
-      return m.host_phase_round_intro();
+      return m.common_round_themes();
     case 'board':
       return m.host_phase_board();
     case 'final':
@@ -73,7 +73,7 @@ function phaseLabel(phase: HostView['phase']): string {
         reveal: m.host_phase_final_reveal,
       }[phase.step.kind]();
     case 'finished':
-      return m.host_phase_finished();
+      return m.common_results();
     case 'question':
       switch (phase.step.kind) {
         case 'reading':
@@ -85,21 +85,21 @@ function phaseLabel(phase: HostView['phase']): string {
         case 'awaitReveal':
           return m.host_phase_await();
         case 'reveal':
-          return m.host_phase_reveal();
+          return m.common_reveal();
         case 'groupStake':
-          return m.host_phase_group_stake();
+          return m.host_phase_group_stake({ type: questionTypeLabel('stakeAll') });
         case 'groupAnswer':
-          return m.host_phase_group_answer();
+          return m.common_all_answer();
         case 'groupJudge':
           return m.host_phase_group_judge();
         case 'groupReveal':
-          return m.host_phase_group_reveal();
+          return m.host_phase_group_reveal({ type: questionTypeLabel('stakeAll') });
         case 'stake':
-          return m.host_status_stake();
+          return questionTypeLabel('stake');
         case 'secretGive':
-          return m.host_status_secret_give();
+          return m.host_status_secret_give({ type: questionTypeLabel('secret') });
         case 'secretPrice':
-          return m.host_status_secret_price();
+          return m.host_status_secret_price({ type: questionTypeLabel('secret') });
       }
   }
 }

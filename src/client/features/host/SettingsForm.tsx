@@ -35,8 +35,8 @@ const SLIDERS: readonly { key: NumericSettingKey; label: () => string; hint?: ()
 
 const FINAL_FIELDS: readonly { key: NumericSettingKey; label: () => string }[] = [
   { key: 'finalRemoveSec', label: () => m.host_settings_final_remove() },
-  { key: 'finalStakeSec', label: () => m.host_settings_final_stake() },
-  { key: 'finalAnswerSec', label: () => m.host_settings_final_answer() },
+  { key: 'finalStakeSec', label: () => m.common_stake().toLowerCase() },
+  { key: 'finalAnswerSec', label: () => m.common_answer().toLowerCase() },
 ];
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
@@ -227,7 +227,7 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
           <span className="flex-1" />
           <Button type="button" size="main" onClick={() => close(false)}>
-            {m.host_settings_done()}
+            {m.common_done()}
             <Kbd>Enter</Kbd>
           </Button>
         </>
@@ -275,7 +275,7 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
           value={settings.openButtons}
           disabled={disabled}
           options={[
-            { value: 'host', label: m.host_settings_open_host(), hint: m.host_settings_open_host_hint() },
+            { value: 'host', label: m.common_role_host(), hint: m.host_settings_open_host_hint() },
             { value: 'auto', label: m.host_settings_open_auto(), hint: m.host_settings_open_auto_hint() },
           ]}
           onChange={(openButtons) => send({ ...settings, openButtons })}

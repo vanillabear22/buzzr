@@ -73,7 +73,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
                   {roundTitle(phase.round.name, phase.round.index)}
                 </h2>
                 {phase.board.themes.length > 0 && (
-                  <ul aria-label={m.host_game_themes()} className="flex flex-wrap gap-2">
+                  <ul aria-label={m.common_round_themes()} className="flex flex-wrap gap-2">
                     {phase.board.themes.map((theme, index) => (
                       <li key={index} className="rounded-md bg-muted px-2 py-[3px] text-xs font-medium text-haze wrap-anywhere">
                         {theme.name}

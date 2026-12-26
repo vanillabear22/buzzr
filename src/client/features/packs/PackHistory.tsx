@@ -74,10 +74,10 @@ function Standings({ game }: { game: GameSummary }) {
     <table className="w-full text-sm">
       <thead>
         <tr>
-          <th scope="col" className="w-full"><span className="sr-only">{m.packs_history_player()}</span></th>
-          <th scope="col" className={head}>{m.game_correct_sr()}</th>
-          <th scope="col" className={head}>{m.game_wrong_sr()}</th>
-          <th scope="col" className={cn(head, 'whitespace-nowrap')}>{withFinal ? m.packs_history_before_final() : m.packs_history_score()}</th>
+          <th scope="col" className="w-full"><span className="sr-only">{m.common_role_player()}</span></th>
+          <th scope="col" className={head}>{m.common_correct()}</th>
+          <th scope="col" className={head}>{m.common_wrong()}</th>
+          <th scope="col" className={cn(head, 'whitespace-nowrap')}>{withFinal ? m.packs_history_before_final() : m.common_score()}</th>
           {withFinal && <th scope="col" className={head}>{m.packs_history_total()}</th>}
         </tr>
       </thead>

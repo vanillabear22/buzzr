@@ -36,12 +36,12 @@ export function HomeScreen() {
         <p className="text-xl text-haze">{m.home_title()}</p>
       </div>
       <div className="relative grid gap-5 md:grid-cols-3 xl:min-h-[280px]">
-        <RoleCard title={m.home_host_title()} text={session ? m.home_host_return({ code: session.code }) : m.home_host_new()}>
+        <RoleCard title={m.common_role_host()} text={session ? m.home_host_return({ code: session.code }) : m.home_host_new()}>
           <Button asChild size="main">
             <Link to="/host">{session ? m.home_host_open() : m.home_host_create()}</Link>
           </Button>
         </RoleCard>
-        <RoleCard title={m.home_player_title()} text={m.home_player_text()}>
+        <RoleCard title={m.common_role_player()} text={m.home_player_text()}>
           <Button asChild variant="secondary" size="main">
             <Link to="/play">{m.home_player_join()}</Link>
           </Button>
@@ -49,7 +49,7 @@ export function HomeScreen() {
         <RoleCard title={m.home_own_title()} text={m.home_own_text()}>
           <LibraryActions>
             <Button asChild variant="secondary" size="main">
-              <Link to="/editor"><FolderOpen />{m.ed_library()}</Link>
+              <Link to="/editor"><FolderOpen />{m.common_my_packs()}</Link>
             </Button>
           </LibraryActions>
         </RoleCard>

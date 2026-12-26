@@ -76,8 +76,8 @@ function PhoneRating({ mine }: { mine: number | null }) {
   const { run, error } = useAsyncAction();
   return (
     <section className="flex flex-col items-center gap-2 py-2">
-      <h2 className="font-title text-lg font-bold">{m.play_rating_label()}</h2>
-      <StarRating label={m.play_rating_label()} value={mine} starClassName="size-11"
+      <h2 className="font-title text-lg font-bold">{m.common_rate_pack()}</h2>
+      <StarRating label={m.common_rate_pack()} value={mine} starClassName="size-11"
         onChange={(stars) => void run(() => call('player:action', { type: 'rate', stars }))} />
       {error && <p role="alert" className="font-semibold">{error}</p>}
     </section>
@@ -89,7 +89,7 @@ function GameScore({ view, showAll = false }: { view: PlayerView; showAll?: bool
   const players = showAll ? sortStandings(view.players).map(({ player }) => player) : [view.me];
   return (
     <PhoneScoreList
-      header={m.play_score()}
+      header={m.common_score()}
       rows={players.map((player) => ({ player, score: formatScore(player.score ?? 0) }))}
       meId={view.me.id}
       showHeading={false}
@@ -124,7 +124,7 @@ function BoardBody({ phase, players, color }: { phase: Phase<'board'>; players: 
   const chooser = players.find((player) => player.id === phase.chooserId);
   if (!chooser) return <p className="font-title text-[32px] leading-tight font-bold">{m.play_choosing()}</p>;
   return (
-    <div role="img" aria-label={m.play_chooser({ name: chooser.name })} className="flex flex-col items-center gap-[18px]">
+    <div role="img" aria-label={m.common_choosing_name({ name: chooser.name })} className="flex flex-col items-center gap-[18px]">
       <span className="relative inline-flex">
         <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[150px] text-[64px]" />
         <span className="absolute right-[-6px] bottom-1 flex size-[52px] items-center justify-center rounded-full bg-ink">
@@ -198,8 +198,8 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
         {score}
         <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
           <Clock aria-hidden="true" strokeWidth={1.8} className="size-12" />
-          <p className="font-title text-[30px] font-bold">{m.play_checking()}</p>
-          <p className="text-xl font-medium wrap-anywhere">{phase.me.answerText || m.play_no_answer()}</p>
+          <p className="font-title text-[30px] font-bold">{m.common_checking()}</p>
+          <p className="text-xl font-medium wrap-anywhere">{phase.me.answerText || m.common_no_answer()}</p>
         </div>
       </div>
     );
@@ -247,7 +247,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
           </section>
         )}
         {phase.group && !revealed && (
-          <p className="text-center text-3xl font-black" role="status">{phase.me ? m.play_for_all() : m.play_not_in_group()}</p>
+          <p className="text-center text-3xl font-black" role="status">{phase.me ? m.common_all_answer() : m.play_not_in_group()}</p>
         )}
         {phase.solo && !revealed && (
           <p className="text-center text-4xl font-black" role="status">
@@ -258,7 +258,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
       {revealed ? (
         <section role="status" className="flex h-[50dvh] min-h-64 shrink-0 flex-col items-center justify-center-safe overflow-y-auto rounded-t-[44px] bg-ink p-8 text-center">
           <p className={cn('font-title leading-[1.15] font-bold wrap-break-word text-paper', sizeByLength(phase.answers?.join(', ') ?? '', [30, 70, 140], ['text-4xl', 'text-2xl', 'text-xl', 'text-lg']))}>
-            <span className="sr-only">{m.play_correct_answer()}{' '}</span>
+            <span className="sr-only">{m.common_correct_answer()}{' '}</span>
             {phase.answers?.join(', ')}
           </p>
         </section>
@@ -291,7 +291,7 @@ function AwaitBody({ phase, me, players }: { phase: Phase<'question'>; me: Playe
         </div>
       );
     }
-    const text = (reason === 'correct' ? m.game_verdict_correct_name : m.game_verdict_wrong_name)({ name: player.name });
+    const text = (reason === 'correct' ? m.common_correct_name : m.common_wrong_name)({ name: player.name });
     return (
       <div role="status" className={center}>
         <PlayerAvatar name={player.name} color={player.color} className="size-16 text-[26px]" />

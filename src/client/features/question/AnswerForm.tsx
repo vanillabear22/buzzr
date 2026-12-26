@@ -29,7 +29,7 @@ export function AnswerForm({ heading, texts, options, answer, answerText, color,
       <>
         <div role="status" className="flex flex-1 flex-col justify-center gap-3 px-1.5">
           <p className="text-lg font-medium">{m.play_answer_accepted()}</p>
-          <p className="font-title text-[44px] leading-[1.1] font-bold wrap-anywhere">{answerText || m.play_no_answer()}</p>
+          <p className="font-title text-[44px] leading-[1.1] font-bold wrap-anywhere">{answerText || m.common_no_answer()}</p>
           <p className="text-lg leading-[1.4]">{m.play_can_change_answer()}</p>
           {countdown}
         </div>
@@ -66,7 +66,7 @@ export function AnswerForm({ heading, texts, options, answer, answerText, color,
       <span className="flex-1" />
       <label className="flex flex-col gap-2">
         <span className="flex text-sm font-semibold">
-          {m.play_your_answer()}
+          {m.common_your_answer()}
           <span className="flex-1" />
           <span aria-hidden="true" className="font-mono font-normal">{text.length} / {FINAL_ANSWER_MAX_LENGTH}</span>
         </span>

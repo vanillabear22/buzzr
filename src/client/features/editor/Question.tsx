@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Trash2, Type } from 'lucide-react';
 import { m } from '@/i18n';
 import { requestEditor } from '@/lib/editor';
+import { questionTypeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Input } from '@/ui/input';
 import { Button } from '@/ui/button';
@@ -11,7 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { QuestionType, type ContentItem } from '../../../shared/pack/schema.ts';
 import type { Cell } from './use-draft.ts';
 
-import { names } from './names.ts';
 import { addOption, editOptions, removeOption } from './options.ts';
 import { TypeIcon } from './TypeIcon.tsx';
 
@@ -54,7 +54,7 @@ export function Asset({ id, item }: { id: string; item: Exclude<ContentItem, { k
   if (failed || item.kind === 'html') return <p>{m.ed_media_failed()}</p>;
   if (!url) return <span>…</span>;
   const props = { src: url, className: 'mx-auto max-h-[34vh] max-w-full rounded-lg', onError: () => setFailed(true) };
-  if (item.kind === 'image') return <img {...props} alt={m.ed_image()} />;
+  if (item.kind === 'image') return <img {...props} alt={m.common_image()} />;
   return item.kind === 'video' ? <video {...props} controls /> : <audio {...props} controls />;
 }
 
@@ -116,7 +116,7 @@ function Options({ id, q, set, attach, error }: {
   const [badImage, setBadImage] = useState(false);
   const options = q.options ?? [];
   return <div className="grid gap-1.5"><section tabIndex={-1} data-field="options" className={cn('space-y-3 rounded-lg bg-bar p-3', error && 'ring-1 ring-destructive')}>
-    <h3 className="text-[13px] font-semibold text-haze">{m.ed_options()}</h3>
+    <h3 className="text-[13px] font-semibold text-haze">{m.common_options()}</h3>
     {options.map(({ label, item }, i) => <div key={i} className="flex flex-wrap items-center gap-2">
       <label className="flex items-center gap-2 font-title font-semibold">
         <input type="radio" name={q.id + '-right'} className="accent-primary" aria-label={m.ed_option_right({ label })} title={m.ed_option_right({ label })}
@@ -132,7 +132,7 @@ function Options({ id, q, set, attach, error }: {
       {[-1, 1].map((delta) => <Button key={delta} variant="secondary" size="icon-sm"
         disabled={!options[i + delta]} aria-label={delta < 0 ? m.ed_up() : m.ed_down()} title={delta < 0 ? m.ed_up() : m.ed_down()}
         onClick={() => set((x) => editOptions(x, (list) => { list.splice(i + delta, 0, ...list.splice(i, 1)); }))}>{delta < 0 ? <ChevronUp /> : <ChevronDown />}</Button>)}
-      <FileButton title={item.kind === 'text' ? m.ed_option_image() : m.ed_replace()} accept={IMAGES} attach={attach} apply={(src) => {
+      <FileButton title={item.kind === 'text' ? m.common_image() : m.ed_replace()} accept={IMAGES} attach={attach} apply={(src) => {
         const image = src.startsWith('Images/');
         setBadImage(!image);
         if (image) set((x) => { x.options![i]!.item = { kind: 'image', src, placement: 'screen', waitForFinish: true }; });
@@ -152,21 +152,21 @@ export function Question({ id, q, set, final, attach, errors }: {
   const [preview, show] = useState(false);
   const [answer, reveal] = useState(false);
   // Свёрнутый блок подсказывает, что внутри уже есть данные.
-  const filled = ([[m.ed_wrong(), q.wrongAnswers.length], [m.ed_note(), q.comment], [m.ed_authors(), q.authors.length],
-    [m.ed_sources(), q.sources.length]] as const).filter(([, v]) => v).map(([name]) => name);
+  const filled = ([[m.common_wrong_answers(), q.wrongAnswers.length], [m.ed_note(), q.comment], [m.common_authors(), q.authors.length],
+    [m.common_sources(), q.sources.length]] as const).filter(([, v]) => v).map(([name]) => name);
   // Раскладка по ширине панели, а не окна: две колонки — вопрос слева, ответ справа. Порядок DOM = порядок чтения.
   return <div className="@container">
     <div className="grid items-start gap-4 @3xl:grid-cols-2">
       <div className="grid min-w-0 gap-4">
         <div className="flex flex-wrap items-end gap-3">
-          {!final && <label className="grid w-24 gap-1.5 text-[13px] text-haze">{m.ed_price()}
+          {!final && <label className="grid w-24 gap-1.5 text-[13px] text-haze">{m.common_price()}
             <Input type="number" min={0} data-field="price" aria-invalid={!!errors.price} className="text-paper" value={q.price ?? ''}
               onChange={(e) => set((x) => { x.price = e.target.value === '' ? null : Number(e.target.value); })} /></label>}
           <label className="grid grow gap-1.5 text-[13px] text-haze">{m.ed_type()}
             <Select value={q.type} onValueChange={(v) => set((x) => { x.type = QuestionType.parse(v); })}>
               <SelectTrigger data-field="type" aria-invalid={!!errors.type} className="w-full text-paper"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {QuestionType.options.map((type) => <SelectItem key={type} disabled={final && type !== 'simple'} value={type}>{names[type]}<TypeIcon type={type} className="text-haze" /></SelectItem>)}
+                {QuestionType.options.map((type) => <SelectItem key={type} disabled={final && type !== 'simple'} value={type}>{questionTypeLabel(type)}<TypeIcon type={type} className="text-haze" /></SelectItem>)}
               </SelectContent>
             </Select>
           </label>
@@ -192,41 +192,41 @@ export function Question({ id, q, set, final, attach, errors }: {
           </div>}
           <Problem texts={errors.priceRange} />
         </div>}
-        <Blocks title={m.ed_question()} field="content" error={errors.content} id={id} items={q.content} attach={attach} apply={(fn) => set((x) => fn(x.content))} />
+        <Blocks title={m.common_question()} field="content" error={errors.content} id={id} items={q.content} attach={attach} apply={(fn) => set((x) => fn(x.content))} />
       </div>
       <div className="grid min-w-0 gap-4">
         {q.options?.length ? <Options id={id} q={q} set={set} attach={attach} error={errors.options} /> : <>
           <Lines title={m.ed_answers()} field="answers" error={errors.answers} value={q.answers} set={(v) => set((x) => { x.answers = v; })} />
           {q.type !== 'secretNoQuestion' && <Button variant="secondary" size="bar" className="justify-self-start" onClick={() => set(addOption)}>{m.ed_add_options()}</Button>}
         </>}
-        <Blocks title={m.ed_reveal()} field="answerContent" error={errors.answerContent} id={id} items={q.answerContent} attach={attach} apply={(fn) => set((x) => fn(x.answerContent))} />
+        <Blocks title={m.common_reveal()} field="answerContent" error={errors.answerContent} id={id} items={q.answerContent} attach={attach} apply={(fn) => set((x) => fn(x.answerContent))} />
         <details className="rounded-lg bg-bar">
           <summary className="cursor-pointer rounded-lg p-3 text-[13px] font-semibold text-haze outline-none select-none hover:text-paper focus-visible:ring-2 focus-visible:ring-primary">
             {[m.ed_more(), ...filled].join(' · ')}
           </summary>
           <div className="grid gap-4 px-3 pb-3">
-            <Lines title={m.ed_wrong()} value={q.wrongAnswers} set={(v) => set((x) => { x.wrongAnswers = v; })} />
+            <Lines title={m.common_wrong_answers()} value={q.wrongAnswers} set={(v) => set((x) => { x.wrongAnswers = v; })} />
             <Field title={m.ed_note()} value={q.comment ?? ''} set={(v) => set((x) => { x.comment = v; })} />
-            <Lines title={m.ed_authors()} value={q.authors} set={(v) => set((x) => { x.authors = v; })} />
-            <Lines title={m.ed_sources()} value={q.sources} set={(v) => set((x) => { x.sources = v; })} />
+            <Lines title={m.common_authors()} value={q.authors} set={(v) => set((x) => { x.authors = v; })} />
+            <Lines title={m.common_sources()} value={q.sources} set={(v) => set((x) => { x.sources = v; })} />
           </div>
         </details>
       </div>
     </div>
-    <Panel title={answer ? m.play_correct_answer() : m.ed_question()} open={preview} onOpenChange={show}
-      footer={<Button onClick={() => reveal(!answer)}>{answer ? m.ed_question() : m.ed_reveal()}</Button>}>
+    <Panel title={answer ? m.common_correct_answer() : m.common_question()} open={preview} onOpenChange={show}
+      footer={<Button onClick={() => reveal(!answer)}>{answer ? m.common_question() : m.common_reveal()}</Button>}>
       <div className="grid min-h-60 content-center gap-5 rounded-xl bg-ink p-6 text-center text-[32px] wrap-anywhere">
         {answer && !q.options?.length && q.answers.filter((a) => a.trim()).map((a, i) => <p key={i} className="font-semibold">{a}</p>)}
         {(answer ? q.answerContent : q.content).map((item, i) => item.kind === 'text'
           ? <StageText key={i} replic={item.placement === 'replic'}>{item.text}</StageText>
           : <Asset key={item.src + i} id={id} item={item} />)}
-        {!!q.options?.length && <ul aria-label={m.ed_options()} className="grid grid-cols-2 gap-3 text-left text-2xl">
+        {!!q.options?.length && <ul aria-label={m.common_options()} className="grid grid-cols-2 gap-3 text-left text-2xl">
           {q.options.map(({ label, item }) => {
             const right = answer && label === q.answers[0];
             return <li key={label} className={cn('flex min-w-0 items-center gap-3 rounded-xl bg-muted p-3', right && 'ring-2 ring-emerald-400 ring-inset')}>
               <span className="font-title font-bold text-haze">{label}</span>
               <div className="min-w-0 flex-1">{item.kind === 'text' ? item.text : <Asset id={id} item={item} />}</div>
-              {right && <Check role="img" aria-label={m.play_correct_answer()} className="shrink-0 text-emerald-400" />}
+              {right && <Check role="img" aria-label={m.common_correct_answer()} className="shrink-0 text-emerald-400" />}
             </li>;
           })}
         </ul>}

@@ -30,7 +30,7 @@ function ScreenGate({ error, initialCode }: { error?: boolean; initialCode?: str
           alert={error && (
             <div role="alert" className="flex flex-col items-center gap-2.5 text-center">
               <p className="font-title text-[40px] font-bold text-destructive">
-                {m.screen_not_found_title()}
+                {m.common_room_not_found()}
               </p>
               <p className="text-[26px] text-haze">{m.screen_not_found_message()}</p>
             </div>

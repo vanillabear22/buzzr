@@ -1,10 +1,10 @@
 import type { HostPhaseView } from '../../../shared/game/index.ts';
 import { Check } from 'lucide-react';
 import { m } from '@/i18n';
+import { questionTypeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AnswerBlock } from './AnswerBlock.tsx';
 import { ContentList } from './ContentList.tsx';
-import { questionTypeLabel } from './format.ts';
 
 export type QuestionPhase = Extract<HostPhaseView, { kind: 'question' }>;
 type FinalPhase = Extract<HostPhaseView, { kind: 'final' }>;
@@ -24,22 +24,22 @@ export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
     <article className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto rounded-xl bg-stage p-7">
       <header className="flex flex-wrap items-center gap-2.5">
         <h2 className={pill}>{phase.themeName}</h2>
-        <span className="font-title text-[15px] font-bold">{final ? m.host_final_price() : phase.price}</span>
-        <span className={pill}>{final ? m.host_final_kind() : questionTypeLabel(phase.type)}</span>
+        <span className="font-title text-[15px] font-bold">{final ? m.common_stake().toLowerCase() : phase.price}</span>
+        <span className={pill}>{final ? m.common_final().toLowerCase() : questionTypeLabel(phase.type)}</span>
         <span className="flex-1" />
-        {!final && <span className="text-xs text-haze">{m.host_card_counter(counter(phase.board))}</span>}
+        {!final && <span className="text-xs text-haze">{m.common_question_position(counter(phase.board)).toLowerCase()}</span>}
       </header>
-      <section aria-label={m.host_question_section()} className="flex-1">
+      <section aria-label={m.common_question()} className="flex-1">
         <ContentList items={phase.content} frames={final ? null : phase.frames} />
         {phase.options.length > 0 && (
-          <ul aria-label={m.game_options()} className="mt-5 grid grid-cols-2 gap-2">
+          <ul aria-label={m.common_options()} className="mt-5 grid grid-cols-2 gap-2">
             {phase.options.map(({ label, item, correct }) => (
               <li key={label} className={cn('flex min-w-0 items-center gap-3 rounded-[10px] bg-bar px-4 py-2.5', correct && 'ring-2 ring-emerald-400 ring-inset')}>
                 <span className="font-title text-[15px] font-bold text-haze">{label}</span>
                 <span className="min-w-0 flex-1 text-[15px] font-medium wrap-anywhere">
                   {item.kind === 'text' ? item.text : <img src={item.url} alt={m.host_content_image_alt()} loading="lazy" className="max-h-24 max-w-full rounded-md object-contain" />}
                 </span>
-                {correct && <Check role="img" aria-label={m.play_correct_answer()} strokeWidth={2.6} className="size-4 shrink-0 text-emerald-400" />}
+                {correct && <Check role="img" aria-label={m.common_correct_answer()} strokeWidth={2.6} className="size-4 shrink-0 text-emerald-400" />}
               </li>
             ))}
           </ul>

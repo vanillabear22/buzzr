@@ -133,16 +133,16 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
       <div className="flex items-center gap-3">
-        <h2 id="lobby-pack-heading" className="text-[13px] font-semibold text-haze">{m.host_lobby_pack_title()}</h2>
+        <h2 id="lobby-pack-heading" className="text-[13px] font-semibold text-haze">{m.common_pack()}</h2>
         <span className="flex-1" />
         {selected && own && (
           <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={openOwn}>
-            {m.packs_own()}
+            {m.common_my_packs()}
           </Button>
         )}
         {selected && (
           <Button type="button" variant="ghost" size="sm" className="text-[13px] font-semibold text-haze" disabled={!canUpload} onClick={pick}>
-            {uploading ? m.packs_uploading() : own ? m.packs_from_disk() : m.packs_replace()}
+            {uploading ? m.packs_uploading() : own ? m.packs_from_disk() : m.common_change()}
           </Button>
         )}
       </div>
@@ -162,17 +162,17 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
         </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] bg-bar p-6 text-center">
-          <p className="text-lg font-semibold">{m.packs_empty_title()}</p>
+          <p className="text-lg font-semibold">{m.common_no_pack()}</p>
           <p className="text-sm text-haze">{m.packs_empty_hint()}</p>
           <div className="flex flex-wrap justify-center gap-2.5">
-            {own && <Button type="button" variant="secondary" size="main" disabled={!canUpload} onClick={openOwn}>{m.packs_own()}</Button>}
+            {own && <Button type="button" variant="secondary" size="main" disabled={!canUpload} onClick={openOwn}>{m.common_my_packs()}</Button>}
             <Button type="button" size="main" disabled={!canUpload} onClick={pick}>
-              {uploading ? m.packs_uploading() : m.packs_upload()}
+              {uploading ? m.packs_uploading() : m.packs_from_disk()}
             </Button>
           </div>
         </div>
       )}
-      <Panel open={ownOpen} onOpenChange={setOwnOpen} title={m.packs_own()}>
+      <Panel open={ownOpen} onOpenChange={setOwnOpen} title={m.common_my_packs()}>
         {own && <OwnPacks packs={own} disabled={!canUpload} onPick={(pack) => void playOwn(pack)} />}
       </Panel>
 
@@ -189,7 +189,7 @@ export function RoomPack({ hostToken, selected, starting, onUploadingChange }: R
               setRequest((previous) => previous + 1);
             }}
           >
-            {m.packs_retry()}
+            {m.common_retry()}
           </Button>
         </div>
       )}
@@ -225,7 +225,7 @@ function packTags({ summary, report }: PackInfo): string[] {
 /** «Авторы: … · сложность: …» — что из этого есть в пакете. */
 function packMeta(pack: PackInfo): string {
   return [
-    pack.authors.length > 0 && `${m.packs_meta_authors()}: ${pack.authors.join(', ')}`,
+    pack.authors.length > 0 && `${m.common_authors()}: ${pack.authors.join(', ')}`,
     pack.difficulty !== undefined && `${m.packs_meta_difficulty().toLowerCase()}: ${pack.difficulty}`,
   ].filter(Boolean).join(' · ');
 }
@@ -237,15 +237,15 @@ function reportLine(pack: PackInfo): string {
 
 function PackDetails({ pack }: { pack: PackInfo }) {
   const metadata = [
-    [m.packs_meta_authors(), pack.authors.join(', ')],
-    [m.packs_meta_sources(), pack.sources.join(', ')],
+    [m.common_authors(), pack.authors.join(', ')],
+    [m.common_sources(), pack.sources.join(', ')],
     [m.packs_meta_publisher(), pack.publisher],
     [m.packs_meta_date(), pack.date],
     [m.packs_meta_language(), pack.language],
     [m.packs_meta_difficulty(), pack.difficulty?.toString()],
     [m.packs_meta_restriction(), pack.restriction],
     [m.packs_meta_tags(), pack.tags.join(', ')],
-    [m.packs_meta_format(), pack.summary.sourceVersion === 'draft' ? m.packs_own() : `SIQ v${pack.summary.sourceVersion}`],
+    [m.packs_meta_format(), pack.summary.sourceVersion === 'draft' ? m.common_my_packs() : `SIQ v${pack.summary.sourceVersion}`],
     [m.packs_meta_uploaded(), formatDate(pack.summary.importedAt)],
   ].filter(([, value]) => value);
 
@@ -269,7 +269,7 @@ function PackDetails({ pack }: { pack: PackInfo }) {
           <ol className="mt-4 grid items-start gap-4 md:grid-cols-2">
             {pack.rounds.map((round, index) => (
               <li key={index} className="min-w-0 rounded-lg border border-border p-4">
-                <h4 className="font-medium wrap-anywhere">{round.name || (round.kind === 'final' ? m.packs_final() : m.common_round_number({ number: index + 1 }))}</h4>
+                <h4 className="font-medium wrap-anywhere">{round.name || (round.kind === 'final' ? m.common_final() : m.common_round_number({ number: index + 1 }))}</h4>
                 {round.comment && <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{round.comment}</p>}
                 <ul className="mt-2 divide-y divide-border text-muted-foreground">
                   {round.themes.map((theme, themeIndex) => (

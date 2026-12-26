@@ -29,7 +29,7 @@ export function questionJournal(phase: QuestionPhase, players: readonly PlayerPu
   if (opened) rows.push([{ text: m.host_journal_opened() }]);
 
   for (const result of phase.results) {
-    const verdict = result.correct ? m.host_journal_correct() : m.host_journal_wrong();
+    const verdict = result.correct ? m.common_correct().toLowerCase() : m.common_wrong().toLowerCase();
     const delta = result.delta === 0 ? '' : `, ${formatDelta(result.delta)}`;
     rows.push([...who(result.playerId), { text: ` — ${verdict}${delta}` }]);
   }

@@ -76,12 +76,12 @@ export function Library() {
     return () => { active = false; };
   }, []);
   return <div className="flex h-dvh min-h-[560px] flex-col text-sm">
-    <TopBar title={m.ed_library()}>
+    <TopBar title={m.common_my_packs()}>
       <BarDivider />
-      <span className="text-[13px] text-haze">{m.ed_library()}</span>
+      <span className="text-[13px] text-haze">{m.common_my_packs()}</span>
     </TopBar>
     <main className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-      <Section title={m.ed_library()} className="mx-auto max-w-4xl">
+      <Section title={m.common_my_packs()} className="mx-auto max-w-4xl">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {list?.length === 0 && <p className="rounded-[10px] bg-bar p-5 text-center text-sm text-haze">{m.ed_empty()}</p>}
         {!!list?.length && <ul className="flex flex-col gap-2">

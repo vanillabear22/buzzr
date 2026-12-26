@@ -171,3 +171,19 @@ export function sizeByLength(text: string, limits: readonly number[], sizes: rea
   const step = limits.findIndex((limit) => text.length <= limit);
   return sizes[step === -1 ? limits.length : step] ?? '';
 }
+
+const TYPE_LABELS: Record<string, () => string> = {
+  simple: () => m.common_type_simple(),
+  stake: () => m.common_type_stake(),
+  stakeAll: () => m.common_type_stake_all(),
+  noRisk: () => m.common_type_no_risk(),
+  secret: () => m.common_type_secret(),
+  secretPublicPrice: () => m.common_type_secret_public_price(),
+  secretNoQuestion: () => m.common_type_secret_no_question(),
+  forAll: () => m.common_type_for_all(),
+};
+
+/** Название типа вопроса — единственное место на всех экранах. Неизвестный тип показываем как есть. */
+export function questionTypeLabel(type: string): string {
+  return TYPE_LABELS[type]?.() ?? type;
+}

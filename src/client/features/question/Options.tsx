@@ -27,7 +27,7 @@ export function Options({ options, results, stagger, players = [] }: {
   const columns = !images ? 2 : options.length <= 3 || portrait ? options.length : Math.ceil(options.length / 2);
   return (
     <ul
-      aria-label={m.game_options()}
+      aria-label={m.common_options()}
       // min-content: длинное слово расширит сетку, и FitBox уменьшит кегль
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(${images ? 0 : 'min-content'}, 1fr))` }}
       className={cn('grid w-full gap-[0.4em]', images ? 'min-h-[45%] flex-1 auto-rows-[minmax(0,1fr)] in-data-tight:min-h-[30%]' : 'shrink-0 auto-rows-fr')}
@@ -53,7 +53,7 @@ export function Options({ options, results, stagger, players = [] }: {
           >
             <span className={cn('font-title font-bold', !right && 'text-haze')}>
               {label}
-              {(right || wrong) && <span className="sr-only">{right ? m.game_correct_sr() : m.game_wrong_sr()}</span>}
+              {(right || wrong) && <span className="sr-only">{right ? m.common_correct() : m.common_wrong()}</span>}
             </span>
             {item.kind === 'text' ? <span className={cn(wrong && 'line-through')}>{item.text}</span> : (
               <div className={cn('grid h-full min-h-0', wrong && 'opacity-40')}>

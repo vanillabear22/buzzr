@@ -3,13 +3,14 @@ import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, Copy
 import { BarDivider } from '@/ui/app-bar';
 import { Kbd } from '@/ui/kbd';
 import { m } from '@/i18n';
+import { questionTypeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { Input } from '@/ui/input';
 import { Section } from '@/ui/section';
 import { newQuestion, tempKey, type Round, type Theme, type Cell } from './use-draft.ts';
-import { issueMap, names, type Issue } from './names.ts';
+import { issueMap, type Issue } from './names.ts';
 import { Problem, Question, type Attach } from './Question.tsx';
 import { TypeIcon } from './TypeIcon.tsx';
 import type { PackDraft } from '../../../shared/pack/draft.ts';
@@ -100,7 +101,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
   const hasFinal = draft.rounds.some((x) => x.kind === 'final');
   function addRound(kind: Round['kind']) {
     const index = kind === 'final' ? draft.rounds.length : Math.max(0, draft.rounds.length - Number(hasFinal));
-    const name = kind === 'final' ? m.ed_final() : m.ed_round() + ' ' + (index + 1);
+    const name = kind === 'final' ? m.common_final() : m.ed_round() + ' ' + (index + 1);
     change((d) => d.rounds.splice(index, 0, { id: tempKey(), name, kind, themes: [] }));
     select([index, -1, -1], true);
   }
@@ -117,7 +118,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, ri, select]);
-  const close = <Button size="bar" variant="ghost" className="gap-2 px-2.5 text-haze" aria-label={m.ed_close()} title={m.ed_close()}
+  const close = <Button size="bar" variant="ghost" className="gap-2 px-2.5 text-haze" aria-label={m.common_close()} title={m.common_close()}
     onClick={() => select([ri, -1, -1])}><Kbd>Esc</Kbd><X /></Button>;
   return <>
     <div className="flex flex-wrap items-center gap-2" data-field="rounds" tabIndex={-1}>
@@ -132,7 +133,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
         </Button>
       </Draggable>)}
       <Button variant="ghost" size="bar" className="text-haze" onClick={() => addRound('standard')}>+ {m.ed_round()}</Button>
-      {!hasFinal && <Button variant="ghost" size="bar" className="text-haze" onClick={() => addRound('final')}>+ {m.ed_final()}</Button>}
+      {!hasFinal && <Button variant="ghost" size="bar" className="text-haze" onClick={() => addRound('final')}>+ {m.common_final()}</Button>}
       <Problem texts={problems(null).rounds} />
     </div>
     {!draft.rounds.length && <div className="flex flex-col items-center gap-4 rounded-xl bg-stage p-5">
@@ -170,12 +171,12 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
                 const empty = !cell.content.some((b) => b.kind !== 'text' || b.text.trim()) && cell.type !== 'secretNoQuestion';
                 return <Draggable key={j} group={t.id} index={j} list={t.questions} patch={questions(i)} fixed={final}
                   moved={(to) => select([ri, i, to])} className="rounded-lg">
-                  <Button variant="ghost" title={names[cell.type] + (invalid.has(cell.id) ? ' · ' + (empty ? m.ed_blank() : m.ed_fix()) : '')}
+                  <Button variant="ghost" title={questionTypeLabel(cell.type) + (invalid.has(cell.id) ? ' · ' + (empty ? m.ed_blank() : m.ed_fix()) : '')}
                     className={cn('relative h-12 min-w-24 bg-muted font-title text-primary hover:bg-accent', i === ti && j === qi && 'ring-2 ring-inset ring-primary')}
-                    aria-label={names[cell.type] + ' ' + (cell.price ?? '—') + ' · ' + (empty ? m.ed_blank() : invalid.has(cell.id) ? m.ed_fix() : m.ed_done())}
+                    aria-label={questionTypeLabel(cell.type) + ' ' + (cell.price ?? '—') + ' · ' + (empty ? m.ed_blank() : invalid.has(cell.id) ? m.ed_fix() : m.ed_done())}
                     onClick={() => select([ri, i, j])}>
                     {invalid.has(cell.id) && <span className="text-destructive">{empty ? '○' : '!'}</span>}
-                    {final ? m.ed_question() : cell.price ?? '—'}
+                    {final ? m.common_question() : cell.price ?? '—'}
                     <TypeIcon type={cell.type} className="absolute top-1 right-1 text-haze" />
                   </Button>
                 </Draggable>;
@@ -194,7 +195,7 @@ export function Board({ id, draft, change, selection, select, issues, attach }: 
         }}>+ {m.ed_add_theme()}</Button>
       </Section>
       {q ? <Section data-node={q.id} className="min-w-0 gap-4 lg:max-h-full lg:overflow-y-auto"
-        title={[theme.name || m.ed_theme(), !final && m.ed_position({ n: qi + 1, total: theme.questions.length })].filter(Boolean).join(' · ')}
+        title={[theme.name || m.ed_theme(), !final && m.common_question_position({ n: qi + 1, total: theme.questions.length })].filter(Boolean).join(' · ')}
         aside={<>
           <Actions index={qi} list={theme.questions} patch={questions(ti)} fixed={final}
             moved={(to) => select([ri, ti, to])} removed={() => select([ri, -1, -1])} />

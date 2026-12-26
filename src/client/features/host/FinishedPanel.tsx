@@ -16,7 +16,7 @@ export function FinishedPanel({ players, stats, rating, onRate, disabled }: {
 }) {
   return (
     <section aria-labelledby="host-results" className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage p-6">
-      <h2 id="host-results" role="status" className="mb-2 font-title text-[22px] font-bold">{m.host_finished_title()}</h2>
+      <h2 id="host-results" role="status" className="mb-2 font-title text-[22px] font-bold">{m.common_results()}</h2>
       <ol className="flex flex-col gap-2">
         {sortStandings(players).map(({ player, rank }) => {
           const own = stats[player.id];
@@ -40,8 +40,8 @@ export function FinishedPanel({ players, stats, rating, onRate, disabled }: {
       </ol>
       {rating && (
         <div className="mt-3 flex flex-wrap items-center gap-4">
-          <span className="text-[15px] font-semibold">{m.host_rating_label()}</span>
-          <StarRating label={m.host_rating_label()} value={rating.mine} onChange={onRate} disabled={disabled} className="text-primary" />
+          <span className="text-[15px] font-semibold">{m.common_rate_pack()}</span>
+          <StarRating label={m.common_rate_pack()} value={rating.mine} onChange={onRate} disabled={disabled} className="text-primary" />
           {rating.average !== null && (
             <span className="text-[13px] text-haze">{m.host_rating_summary({ count: rating.count, average: formatRating(rating.average) })}</span>
           )}

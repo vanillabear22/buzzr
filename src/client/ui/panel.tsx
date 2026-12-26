@@ -40,7 +40,7 @@ export function Panel({ open, onOpenChange, title, description, side = 'center',
             {description && <Dialog.Description className="sr-only">{description}</Dialog.Description>}
             <span className="flex-1" />
             <Dialog.Close
-              aria-label={m.host_settings_close()}
+              aria-label={m.common_close()}
               className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-haze hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
             >
               <Kbd>Esc</Kbd>
