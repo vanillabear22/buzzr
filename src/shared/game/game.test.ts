@@ -121,7 +121,7 @@ describe('next / pick', () => {
       excluded: [],
       solo: null,
       results: [],
-      step: { kind: 'reading', startedAt: 2 },
+      step: { kind: 'reading', startedAt: 2, intro: true },
     });
     expect(run(board, { type: 'pick', at: 2, themeIndex: 1, questionIndex: 0 }).phase.kind).toBe('question');
   });

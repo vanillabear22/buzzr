@@ -67,7 +67,9 @@ export const GameSettings = z.object({
   showPlayerScores: z.boolean().default(true),
   /** Показывать ли нижнюю панель участников на общем экране во время игры. */
   showScreenParticipants: z.boolean().default(true),
-  /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от начала чтения (0 — сразу, без чтения). */
+  /** Показывать ли тему и цену перед вопросом (`QUESTION_INTRO_MS`); выключено — вопрос виден сразу. */
+  showQuestionIntro: z.boolean().default(true),
+  /** Кто открывает кнопки: ведущий или сами через `openDelaySec` от появления вопроса (0 — сразу). */
   openButtons: z.enum(['host', 'auto']).default('host'),
   openDelaySec: z.int().min(0).max(60).default(3),
 });
@@ -85,6 +87,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   answerOrder: 'rebuzz',
   showPlayerScores: true,
   showScreenParticipants: true,
+  showQuestionIntro: true,
   openButtons: 'host',
   openDelaySec: 3,
 };
@@ -95,8 +98,11 @@ export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong
 export type AwaitRevealReason = z.infer<typeof AwaitRevealReason>;
 
 export const Step = z.discriminatedUnion('kind', [
-  /** Контент показан, кнопки закрыты; `startedAt` — начало чтения (для автооткрытия). */
-  z.object({ kind: z.literal('reading'), startedAt: z.number().default(0) }),
+  /**
+   * Контент показан, кнопки закрыты; `startedAt` — начало чтения (для автооткрытия).
+   * `intro` — сначала только тема и цена: экран и игроки контента ещё не получают, `startedAt` — начало показа.
+   */
+  z.object({ kind: z.literal('reading'), startedAt: z.number().default(0), intro: z.boolean().optional() }),
   /** Кнопки открыты; непустой `buzzes` — идёт окно одновременных нажатий. */
   z.object({
     kind: z.literal('open'),

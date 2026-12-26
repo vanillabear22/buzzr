@@ -1,5 +1,6 @@
 import type { Pack, Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
+import { QUESTION_INTRO_MS } from './config.ts';
 import { reduce, type ReduceResult } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
 
@@ -92,9 +93,12 @@ export function started(count = 3): State {
   return run(lobbyWith(count), { type: 'startGame', at: 0, pack: samplePack(), media: SAMPLE_MEDIA, random: 0 });
 }
 
-/** Игра с вопросом (themeIndex, questionIndex), шаг reading. */
+/** Конец показа темы и цены у вопроса, выбранного в момент 2. */
+export const introOver: Action = { type: 'timeout', at: 2 + QUESTION_INTRO_MS, random: 0 };
+
+/** Игра с вопросом (themeIndex, questionIndex), шаг reading: вопрос уже показан. */
 export function inQuestion(count = 3, themeIndex = 0, questionIndex = 0): State {
-  return run(started(count), { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex, questionIndex });
+  return run(started(count), { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex, questionIndex }, introOver);
 }
 
 /** Кнопки открыты в момент 1000. */

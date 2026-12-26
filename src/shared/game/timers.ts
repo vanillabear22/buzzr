@@ -1,4 +1,4 @@
-import { BUZZ_WINDOW_MS } from './config.ts';
+import { BUZZ_WINDOW_MS, QUESTION_INTRO_MS } from './config.ts';
 import type { Game, State, Step } from './state.ts';
 import { finalTimer } from './final.ts';
 
@@ -15,8 +15,9 @@ export function roundEnd(state: State, game: Game): number | null {
   return game.roundStartedAt + roundMin * 60000;
 }
 
-/** Срок автооткрытия кнопок в чтении; `null`, если кнопки открывает ведущий. */
+/** Конец показа темы и цены, а в самом чтении — срок автооткрытия кнопок; `null`, если их открывает ведущий. */
 export function readingEnd(state: State, step: Extract<Step, { kind: 'reading' }>): number | null {
+  if (step.intro) return step.startedAt + QUESTION_INTRO_MS;
   const { openButtons, openDelaySec } = state.settings;
   return openButtons === 'auto' ? step.startedAt + openDelaySec * 1000 : null;
 }

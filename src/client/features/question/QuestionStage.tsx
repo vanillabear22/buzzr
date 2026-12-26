@@ -120,6 +120,9 @@ function ContentPlayback({ items, media, answers, children }: ContentProps) {
 export interface QuestionStageProps {
   /** Идентификатор для shared layout: тот же, что у ячейки табло. */
   layoutId: string;
+  theme: string;
+  price: number;
+  /** Пусто, пока сервер не открыл вопрос: в карточке тема и цена. */
   items: readonly ScreenContentItem[];
   answers: readonly string[] | null;
   results: readonly { correct: boolean }[];
@@ -199,6 +202,11 @@ export function QuestionStage(props: QuestionStageProps) {
               {otherAnswers.length > 0 && <StageText compact>{otherAnswers.join(' · ')}</StageText>}
             </Content>
           </motion.div>
+        ) : items.length === 0 ? (
+          <FitBox maxHeight={0.22} maxWidth={0.0875} className="flex-1 items-center gap-[0.35em] text-center">
+            <p className="max-w-full font-title leading-[1.1] font-bold text-balance">{props.theme}</p>
+            <p className="font-title leading-none font-bold text-haze tabular-nums">{props.price}</p>
+          </FitBox>
         ) : (
           <Content key={props.layoutId} items={items} media={media} />
         )}

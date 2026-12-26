@@ -33,13 +33,18 @@ describe('пауза без ведущего', () => {
   });
 
   it('чтение и ответ', () => {
-    let s = resume(pause(inQuestion(), 100), 1100);
-    expect(step(s)).toMatchObject({ kind: 'reading', startedAt: 1002 });
+    let s = resume(pause(inQuestion(), 3000), 4000);
+    expect(step(s)).toEqual({ kind: 'reading', startedAt: 2502 });
+    // пауза во время показа темы и цены: досматриваем остаток
+    const title = run(started(), { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+    s = resume(pause(title, 100), 1100);
+    expect(step(s)).toEqual({ kind: 'reading', startedAt: 1002, intro: true });
+    expect(nextDeadline(s)).toEqual({ at: 2502 });
     s = run(opened(), { type: 'buzz', at: 1500, playerId: 'p1' }, { type: 'timeout', at: 1500 + 1000, random: 0 });
     expect(step(s)).toMatchObject({ kind: 'answering' });
-    const started = (step(s) as Extract<Step, { kind: 'answering' }>).startedAt;
-    s = resume(pause(s, started + 100), started + 600);
-    expect(step(s)).toMatchObject({ startedAt: started + 500 });
+    const answerStart = (step(s) as Extract<Step, { kind: 'answering' }>).startedAt;
+    s = resume(pause(s, answerStart + 100), answerStart + 600);
+    expect(step(s)).toMatchObject({ startedAt: answerStart + 500 });
   });
 
   it('время раунда на табло и ход аукциона', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContentItem } from '../pack/index.ts';
 import { reduce } from './reduce.ts';
 import { createLobby, type State } from './state.ts';
-import { inQuestion, lobbyWith, opened, run, samplePack, started } from './testing.ts';
+import { inQuestion, introOver, lobbyWith, opened, run, samplePack, started } from './testing.ts';
 import { HostView, PlayerView, ScreenView, mediaUrl, screenMediaContent } from './views.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
@@ -99,7 +99,7 @@ describe('views в игре', () => {
     ];
     first.content = stagedContent;
     const reading = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
-      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 }, introOver);
 
     expectPublicText(reading, [firstText]);
     expect(toHostView(reading, NOW).phase).toMatchObject({ content: stagedContent });
@@ -186,6 +186,21 @@ describe('views в игре', () => {
     });
   });
 
+  it('сначала тема и цена: вопроса нет ни у экрана, ни у игрока, потом он приходит обоим сразу', () => {
+    const intro = run(started(), { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+    const title = { step: { kind: 'reading' }, themeName: 'А', price: 100 };
+    expect(toScreenView(intro, NOW)).toMatchObject({ mediaContext: null, phase: { ...title, content: [] } });
+    expect(toPlayerView(intro, 'p1', NOW)?.phase).toMatchObject({ ...title, texts: [] });
+    expect(JSON.stringify([toScreenView(intro, NOW), toPlayerView(intro, 'p1', NOW)])).not.toMatch(/Q1|Images/);
+    expect(toHostView(intro, NOW).phase).toMatchObject({ content: [{ text: 'Q1' }, { kind: 'image' }] });
+
+    expect(run(intro, { type: 'timeout', at: 1501, random: 0 })).toBe(intro);
+    for (const shown of [run(intro, introOver), run(intro, { type: 'openButtons', at: 500 })]) {
+      expect(toScreenView(shown, NOW).phase).toMatchObject({ content: [{ text: 'Q1' }, { kind: 'image' }] });
+      expect(toPlayerView(shown, 'p1', NOW)?.phase).toMatchObject({ texts: ['Q1'] });
+    }
+  });
+
   it('экран на reveal: ответы и answerContent, но не comment, wrongAnswers, sources', () => {
     const view = toScreenView(run(inQuestion(), { type: 'reveal', at: 5 }), NOW);
     const json = JSON.stringify(view);
@@ -205,6 +220,7 @@ describe('views в игре', () => {
       { type: 'startGame', at: 0, pack, random: 0 },
       { type: 'next', at: 1 },
       { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 },
+      introOver,
     );
 
     const screen = toScreenView(state, NOW);
@@ -292,7 +308,7 @@ describe('контекст воспроизведения', () => {
     question.content.push(clip);
     question.answerContent = [clip];
     const reading = run(lobbyWith(1), { type: 'startGame', at: 0, pack, random: 0 },
-      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+      { type: 'next', at: 1 }, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 }, introOver);
     const open = run(reading, { type: 'openButtons', at: 3 });
     const reveal = run(open, { type: 'reveal', at: 4 });
     const readingView = toScreenView(reading, NOW);

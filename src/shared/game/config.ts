@@ -11,6 +11,8 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 
 /** Окно одновременных нажатий кнопки. */
 export const BUZZ_WINDOW_MS = 30;
+/** Сколько показываем тему и цену выбранного вопроса перед самим вопросом. */
+export const QUESTION_INTRO_MS = 1500;
 /** Фальстарт: кнопка игрока не принимается столько после активации. */
 export const FALSE_START_PENALTY_MS = 1000;
 /** Максимальная длина текстового ответа игрока в финале. */

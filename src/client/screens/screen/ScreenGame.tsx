@@ -103,6 +103,8 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                 <QuestionStage
                   key={`${question.round.index}:${question.themeIndex}:${question.questionIndex}`}
                   layoutId={cellId(question.themeIndex, question.questionIndex)}
+                  theme={question.themeName}
+                  price={question.price}
                   items={items}
                   answers={question.answers}
                   results={question.results}

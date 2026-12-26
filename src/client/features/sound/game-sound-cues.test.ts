@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUZZ_WINDOW_MS, DEFAULT_SETTINGS, toScreenView, type State } from '../../../shared/game/index.ts';
-import { lobbyWith, opened, question, run, samplePack, started } from '../../../shared/game/testing.ts';
+import { introOver, lobbyWith, opened, question, run, samplePack, started } from '../../../shared/game/testing.ts';
 import { gameSoundCues } from './game-sound-cues.ts';
 
 const cues = (before: State, after: State) => gameSoundCues(toScreenView(before, 100).phase, toScreenView(after, 200).phase);
@@ -9,8 +9,9 @@ function playFirstQuestion(settings = DEFAULT_SETTINGS) {
   const lobby = run(lobbyWith(3), { type: 'updateSettings', at: 0, settings });
   const intro = run(lobby, { type: 'startGame', at: 0, pack: samplePack(), random: 0 });
   const board = run(intro, { type: 'next', at: 1 });
-  const reading = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
-  return { lobby, intro, board, reading };
+  const title = run(board, { type: 'pick', at: 2, themeIndex: 0, questionIndex: 0 });
+  const reading = run(title, introOver);
+  return { lobby, intro, board, title, reading };
 }
 
 describe('звуки общего экрана', () => {
@@ -25,7 +26,7 @@ describe('звуки общего экрана', () => {
   });
 
   it('не озвучивает фальстарт; озвучивает открытие кнопок и первое нажатие в каждом окне', () => {
-    const { board, reading } = playFirstQuestion();
+    const { board, title, reading } = playFirstQuestion();
     const falseStart = run(reading, { type: 'buzz', at: 10, playerId: 'p1' });
     const open = run(falseStart, { type: 'openButtons', at: 1000 });
     const first = run(open, { type: 'buzz', at: 1010, playerId: 'p2' });
@@ -33,7 +34,8 @@ describe('звуки общего экрана', () => {
     const answering = run(second, { type: 'timeout', at: 1010 + BUZZ_WINDOW_MS, random: 0 });
     const reopened = run(answering, { type: 'judge', at: 1100, correct: false });
     const secondWindow = run(reopened, { type: 'buzz', at: 1110, playerId: 'p3' });
-    expect(cues(board, reading)).toEqual(['question']);
+    expect(cues(board, title)).toEqual(['question']);
+    expect(cues(title, reading)).toEqual([]);
     expect(cues(reading, falseStart)).toEqual([]);
     expect(cues(falseStart, falseStart)).toEqual([]);
     expect(cues(falseStart, open)).toEqual(['buttons']);

@@ -457,8 +457,9 @@ function controlsFor(state: State, phase: QuestionPhase, question: Question, id?
   return { kind: 'none' };
 }
 
-/** Контент вопроса не показывают: идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
+/** Контент вопроса не показывают: пока видны только тема и цена, идёт передача или торг, а у «кота без вопроса» вопроса нет вовсе. */
 function contentHidden(phase: QuestionPhase, question: Question): boolean {
+  if (phase.step.kind === 'reading' && phase.step.intro) return true;
   return ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind) || question.type === 'secretNoQuestion';
 }
 

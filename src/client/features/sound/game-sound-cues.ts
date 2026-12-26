@@ -11,12 +11,17 @@ function hasQuestionContent(phase: QuestionPhase | FinalPhase | null): boolean {
   return phase?.content.some((item) => item.kind !== 'html') ?? false;
 }
 
+/** Вопрос выбран: показаны тема и цена или уже сам вопрос. Кот и аукцион — только когда дошло до вопроса. */
+function questionStarted(phase: QuestionPhase | null): boolean {
+  return phase?.step.kind === 'reading' || hasQuestionContent(phase);
+}
+
 function questionSounds(previous: ScreenPhaseView, current: QuestionPhase, sounds: GameSound[]): void {
   const sameQuestion = previous.kind === 'question' && previous.round.index === current.round.index &&
     previous.themeIndex === current.themeIndex && previous.questionIndex === current.questionIndex;
   const before = sameQuestion ? previous : null;
 
-  if (current.step.kind !== 'reveal' && hasQuestionContent(current) && !hasQuestionContent(before)) sounds.push('question');
+  if (current.step.kind !== 'reveal' && questionStarted(current) && !questionStarted(before)) sounds.push('question');
 
   if (before) {
     for (const result of current.results.slice(before.results.length)) sounds.push(result.correct ? 'correct' : 'wrong');

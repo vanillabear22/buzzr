@@ -421,7 +421,8 @@ function timeout(state: State, action: TimeoutAction): ReduceResult {
   if (phase.kind === 'question' && phase.step.kind === 'reading') {
     const end = readingEnd(state, phase.step);
     if (end === null || action.at < end) return ok(state);
-    return ok({ ...state, phase: { ...phase, step: openStep(action.at) } });
+    const step: Step = phase.step.intro ? { kind: 'reading', startedAt: action.at } : openStep(action.at);
+    return ok({ ...state, phase: { ...phase, step } });
   }
   if (phase.kind !== 'question' || phase.step.kind !== 'open') return ok(state);
   const { step } = phase;
@@ -561,6 +562,7 @@ function isKnownId(state: State, id: string): boolean {
 function restartTurn(phase: Phase, at: number): Phase {
   if (phase.kind === 'final' && 'startedAt' in phase.step) return { ...phase, step: { ...phase.step, startedAt: at } };
   if (phase.kind === 'question' && phase.step.kind === 'stake') return { ...phase, step: { ...phase.step, turnStartedAt: at } };
-  if (phase.kind === 'question' && phase.step.kind === 'reading') return { ...phase, step: { ...phase.step, startedAt: at } };
+  // без `intro`: вопрос уже видели, второй раз его не прячем
+  if (phase.kind === 'question' && phase.step.kind === 'reading') return { ...phase, step: { kind: 'reading', startedAt: at } };
   return phase;
 }

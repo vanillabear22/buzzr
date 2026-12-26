@@ -148,6 +148,8 @@
   "host_settings_show_scores_hint": "Строка счёта на ТВ и телефонах во время игры",
   "host_settings_show_screen_participants": "Показывать панель участников на ТВ",
   "host_settings_show_screen_participants_hint": "Нижняя панель с именами игроков на общем экране во время игры",
+  "host_settings_show_question_intro": "Показывать тему и цену перед вопросом",
+  "host_settings_show_question_intro_hint": "Крупно на ТВ, затем вопрос откроется всем сразу",
   "host_settings_reveal_label": "Ответ после верного",
   "host_settings_reveal_host": "По кнопке ведущего",
   "host_settings_reveal_auto": "Сразу",

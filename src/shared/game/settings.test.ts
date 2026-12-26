@@ -3,7 +3,7 @@ import { Action } from './actions.ts';
 import { BUZZ_WINDOW_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { DEFAULT_SETTINGS, GameSettings, State, type GameSettings as Settings } from './state.ts';
-import { lobbyWith, must, question, run, samplePack, started } from './testing.ts';
+import { introOver, lobbyWith, must, question, run, samplePack, started } from './testing.ts';
 import { nextDeadline } from './timers.ts';
 import { toHostView, toPlayerView, toScreenView } from './views.ts';
 
@@ -261,17 +261,17 @@ describe('openButtons', () => {
   });
 
   it('host: у чтения нет срока, timeout ничего не меняет', () => {
-    const reading = pick(board({}));
+    const reading = run(pick(board({})), introOver);
     expect(nextDeadline(reading)).toBeNull();
     expect(must(reduce(reading, { type: 'timeout', at: 999999, random: 0 }))).toBe(reading);
   });
 
-  it('auto: кнопки открываются через openDelaySec от начала чтения', () => {
-    const reading = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'buzz', at: 500, playerId: 'p2' });
-    expect(nextDeadline(reading)).toEqual({ at: 4002 });
-    expect(must(reduce(reading, { type: 'timeout', at: 4001, random: 0 }))).toBe(reading);
-    expect(step(run(reading, { type: 'timeout', at: 4002, random: 0 }))).toEqual({
-      kind: 'open', openedAt: 4002, buzzes: [],
+  it('auto: кнопки открываются через openDelaySec от появления вопроса', () => {
+    const reading = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), introOver, { type: 'buzz', at: 500, playerId: 'p2' });
+    expect(nextDeadline(reading)).toEqual({ at: 5502 });
+    expect(must(reduce(reading, { type: 'timeout', at: 5501, random: 0 }))).toBe(reading);
+    expect(step(run(reading, { type: 'timeout', at: 5502, random: 0 }))).toEqual({
+      kind: 'open', openedAt: 5502, buzzes: [],
     });
   });
 
@@ -281,14 +281,26 @@ describe('openButtons', () => {
     expect(nextDeadline(open)).toEqual({ at: 1000 + DEFAULT_SETTINGS.buzzSec * 1000 });
   });
 
-  it('auto с задержкой 0: вопрос сразу с открытыми кнопками', () => {
-    expect(step(pick(board({ openButtons: 'auto', openDelaySec: 0 })))).toEqual({ kind: 'open', openedAt: 2, buzzes: [] });
+  it('auto с задержкой 0: кнопки открываются сразу после показа темы и цены', () => {
+    const reading = run(pick(board({ openButtons: 'auto', openDelaySec: 0 })), introOver);
+    expect(nextDeadline(reading)).toEqual({ at: 1502 });
+    expect(step(run(reading, { type: 'timeout', at: 1502, random: 0 }))).toEqual({ kind: 'open', openedAt: 1502, buzzes: [] });
+  });
+
+  it('без показа темы и цены вопрос виден сразу, задержка автооткрытия идёт от выбора; старые настройки — с показом', () => {
+    const reading = pick(board({ showQuestionIntro: false, openButtons: 'auto', openDelaySec: 4 }));
+    expect(toScreenView(reading, 2).phase).toMatchObject({ content: [{ text: 'Q1' }, { kind: 'image' }] });
+    expect(nextDeadline(reading)).toEqual({ at: 4002 });
+    const legacy: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    delete legacy.showQuestionIntro;
+    expect(GameSettings.parse(legacy).showQuestionIntro).toBe(true);
   });
 
   it('undo, вернувший чтение, перезапускает отсчёт', () => {
     const open = run(pick(board({ openButtons: 'auto', openDelaySec: 4 })), { type: 'openButtons', at: 1000 });
     const undone = run(open, { type: 'undo', at: 9000 });
-    expect(step(undone)).toMatchObject({ kind: 'reading', startedAt: 9000 });
+    // кнопки открыли ещё при показе темы и цены: вопрос уже видели, второй раз он не прячется
+    expect(step(undone)).toEqual({ kind: 'reading', startedAt: 9000 });
     expect(nextDeadline(undone)).toEqual({ at: 13000 });
   });
 });
@@ -390,7 +402,7 @@ describe('время раунда', () => {
     const unlimited = board({ roundMin: 0 });
     expect(nextDeadline(unlimited)).toBeNull();
     expect(toHostView(unlimited, 0)).toMatchObject({ roundTimer: null });
-    expect(nextDeadline(pick(board({ roundMin: 1 })))).toBeNull();
+    expect(nextDeadline(run(pick(board({ roundMin: 1 })), introOver))).toBeNull();
   });
 
   it('вопрос доигрывается; next из reveal после срока → следующий раунд, до срока → табло', () => {
