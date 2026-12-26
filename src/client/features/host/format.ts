@@ -5,9 +5,9 @@ const TYPE_LABELS: Record<string, () => string> = {
   stake: () => m.host_type_stake(),
   stakeAll: () => m.game_stake_all(),
   noRisk: () => m.host_type_no_risk(),
-  secret: () => m.host_type_secret(),
-  secretPublicPrice: () => m.host_type_secret_public_price(),
-  secretNoQuestion: () => m.host_type_secret_no_question(),
+  secret: () => m.common_type_secret(),
+  secretPublicPrice: () => m.common_type_secret_public_price(),
+  secretNoQuestion: () => m.common_type_secret_no_question(),
   forAll: () => m.game_for_all(),
 };
 

@@ -224,10 +224,10 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
     body = phase.solo.playerId === me.id ? (
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3">
         <p className="font-title text-[clamp(4rem,27vw,6.5rem)] leading-none font-bold">{delta}</p>
-        <p className="text-lg font-medium">{m.play_secret_no_question()}</p>
+        <p className="text-lg font-medium">{m.common_type_secret_no_question()}</p>
       </div>
     ) : (
-      <OtherTurn kicker={m.play_secret_no_question()} player={winner} text={`${winner?.name ?? ''} ${delta}`} />
+      <OtherTurn kicker={m.common_type_secret_no_question()} player={winner} text={`${winner?.name ?? ''} ${delta}`} />
     );
   }
 
