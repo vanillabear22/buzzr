@@ -1,4 +1,3 @@
-import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import type { AnswerResultView, OptionView, PlayerPublic } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
@@ -37,22 +36,26 @@ export function Options({ options, results, stagger, players = [] }: {
         const chosen = results.find((result) => result.answer === label);
         const right = correct || chosen?.correct;
         const wrong = !right && chosen !== undefined;
-        const Icon = right ? Check : X;
         const chosenBy = players.filter(({ id }) => results.some((result) => result.playerId === id && result.answer === label));
         return (
           <li
             key={label}
             style={stagger ? { animationDelay: `${FIRST_DELAY_MS + index * NEXT_DELAY_MS}ms` } : undefined}
             className={cn(
-              'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[0.5em] rounded-[calc(var(--u)*20)] bg-muted px-[0.6em] py-[0.35em] text-left leading-[1.2] font-medium',
+              'grid items-center gap-[0.5em] rounded-[calc(var(--u)*20)] bg-muted px-[0.6em] py-[0.35em] text-left leading-[1.2] font-medium',
+              // min-content — по той же причине, что и у сетки вариантов
+              item.kind === 'text' ? 'grid-cols-[auto_minmax(min-content,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)]',
               stagger && 'animate-in fill-mode-backwards fade-in zoom-in-95 duration-300',
               right && 'ring-[calc(var(--u)*6)] ring-emerald-400 ring-inset',
               wrong && 'text-haze',
               images && chosenBy.length > 0 && 'grid-rows-[minmax(0,1fr)_auto]',
             )}
           >
-            <span className={cn('font-title font-bold', !right && 'text-haze')}>{label}</span>
-            {item.kind === 'text' ? <span className={cn('min-w-min', wrong && 'line-through')}>{item.text}</span> : (
+            <span className={cn('font-title font-bold', !right && 'text-haze')}>
+              {label}
+              {(right || wrong) && <span className="sr-only">{right ? m.game_correct_sr() : m.game_wrong_sr()}</span>}
+            </span>
+            {item.kind === 'text' ? <span className={cn(wrong && 'line-through')}>{item.text}</span> : (
               <div className={cn('grid h-full min-h-0', wrong && 'opacity-40')}>
                 <ImageBlock
                   item={{ ...item, index }}
@@ -62,12 +65,8 @@ export function Options({ options, results, stagger, players = [] }: {
                 />
               </div>
             )}
-            {(right || wrong) && (
-              <Icon role="img" aria-label={right ? m.game_correct_sr() : m.game_wrong_sr()} strokeWidth={3}
-                className={cn('size-[1em]', right ? 'text-emerald-400' : 'text-destructive')} />
-            )}
             {chosenBy.length > 0 && (
-              <span className={cn('flex', images ? 'col-span-full justify-center' : 'col-start-2 col-end-4')}>
+              <span className={cn('flex flex-wrap', images ? 'col-span-full justify-center' : 'col-start-2')}>
                 <span className="sr-only">{chosenBy.map(({ name }) => name).join(', ')}</span>
                 {chosenBy.map(({ id, name, color }) => <PlayerAvatar key={id} name={name} color={color} className="mr-[0.15em] size-[2em] text-[0.55em]" />)}
               </span>

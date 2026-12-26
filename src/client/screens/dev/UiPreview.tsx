@@ -46,6 +46,7 @@ const optionDemos: { title: string; question: string; options: OptionView[]; res
   { title: '4 варианта: выбран неверный', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption), results: [{ playerId: 'p0', correct: false, answer: 'A' }] },
   { title: '6 вариантов: показ ответа', question: 'Сколько будет 6 × 7?', options: ['36', '40', '41', '42', '48', '49'].map(textOption).map((o) => (o.label === 'D' ? { ...o, correct: true } : o)) },
   { title: 'Длинный текст', question: `Какой вариант короче? ${LONG}`, options: [LONG, 'Короткий', LONG, 'Средний по длине вариант'].map(textOption) },
+  { title: 'Длинное слово', question: 'Что это?', options: ['Достопримечательность', 'Фейк'].map(textOption).map((o) => (o.label === 'A' ? { ...o, correct: true } : o)) },
   { title: 'Изображения', question: 'Где зелёный?', options: ['#f24d2e', '#58d2a5', '#8176f5', '#f4a826'].map(imageOption) },
   { title: 'Для всех: кто что выбрал', question: 'Столица Германии?', options: ['Париж', 'Лондон', 'Берлин', 'Мадрид'].map(textOption).map((o) => (o.label === 'C' ? { ...o, correct: true } : o)), results: chose('CCACCCCB', 'C'), group: true },
   { title: 'Для всех: изображения', question: 'Где зелёный?', options: ['#f24d2e', '#58d2a5', '#8176f5', '#f4a826'].map(imageOption).map((o) => (o.label === 'B' ? { ...o, correct: true } : o)), results: chose('BBBBBBBA', 'B'), group: true },
