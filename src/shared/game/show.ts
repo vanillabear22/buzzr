@@ -1,7 +1,8 @@
 import type { ContentItem, Question } from '../pack/index.ts';
 import { frameEnds } from './frames.ts';
 import { contentHidden } from './rules.ts';
-import type { GameSettings, Phase, State } from './state.ts';
+import { MAX_SHOW_MS } from './config.ts';
+import type { FinalPhase, GameSettings, Phase, State } from './state.ts';
 
 /** Показ вопроса: сколько его читают, когда он закончен и с какого момента поэтому идёт отсчёт. */
 
@@ -26,10 +27,16 @@ export function screenReportsShown(content: readonly ContentItem[]): boolean {
   return content.some(isAwaitedClip) && frameEnds(content).length === 0;
 }
 
-function visibleQuestion({ phase, game }: State): Question | null {
+/** Вопрос, который сейчас играют, или вопрос выбранной темы финала. */
+export function currentQuestion({ phase, game }: State): Question | null {
   if (!game || (phase.kind !== 'question' && phase.kind !== 'final') || phase.themeIndex === null) return null;
-  const question = game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.kind === 'question' ? phase.questionIndex : 0];
-  if (!question || (phase.kind === 'question' ? contentHidden(phase, question) : phase.step.kind === 'remove' || phase.step.kind === 'stake')) return null;
+  return game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.questions[phase.kind === 'question' ? phase.questionIndex : 0] ?? null;
+}
+
+function visibleQuestion(state: State): Question | null {
+  const { phase } = state;
+  const question = currentQuestion(state);
+  if (!question || (phase.kind !== 'question' && phase.kind !== 'final') || (phase.kind === 'question' ? contentHidden(phase, question) : phase.step.kind === 'remove' || phase.step.kind === 'stake')) return null;
   return question;
 }
 
@@ -51,11 +58,43 @@ export function markShown(before: State, after: State, at: number): State {
   return withShownAt(after, waiting ? null : (after.pausedAt ?? at) + readingTimeMs(question.content));
 }
 
-/** Экран показал вопрос или его больше нет: ждать нечего. */
+/** Правильный ответ финала — после раскрытия последнего участника (final-round, У6). */
+export function finalAnswerShown(phase: FinalPhase): boolean {
+  return phase.step.kind === 'reveal' && phase.revealed >= phase.revealOrder.length;
+}
+
+function visibleAnswer(state: State): Question | null {
+  const { phase } = state;
+  const shown = phase.kind === 'question' ? phase.step.kind === 'reveal' : phase.kind === 'final' && finalAnswerShown(phase);
+  return shown ? currentQuestion(state) : null;
+}
+
+/** Показ ответа начался: отмечается, когда его прочитают, а звук и видео в нём доиграют. */
+export function markAnswerShown(before: State, after: State, at: number): State {
+  const question = visibleAnswer(after);
+  if (!question || visibleAnswer(before) === question) return after;
+  const waiting = after.screenConnected && question.answerContent.some(isAwaitedClip);
+  const answers = question.answers.map((text) => ({ kind: 'text' as const, text }));
+  return { ...after, revealShownAt: waiting ? null : (after.pausedAt ?? at) + readingTimeMs([...answers, ...question.answerContent]) };
+}
+
+/** Экран показал вопрос или ответ либо экрана больше нет: ждать нечего. */
 export function finishShow(state: State, at: number): State {
   const { phase } = state;
-  if ((phase.kind !== 'question' && phase.kind !== 'final') || phase.shownAt !== null) return state;
-  return withShownAt(state, state.pausedAt ?? at);
+  const shownAt = state.pausedAt ?? at;
+  const after = state.revealShownAt === null ? { ...state, revealShownAt: shownAt } : state;
+  if ((phase.kind !== 'question' && phase.kind !== 'final') || phase.shownAt !== null) return after;
+  return withShownAt(after, shownAt);
+}
+
+/** До какого времени автоведущий ждёт экран, который не сообщает о конце звука или видео; `null` — ждать нечего. */
+export function showDeadline(state: State): number | null {
+  const { phase, hostMode, stepAt } = state;
+  if (hostMode !== 'auto') return null;
+  const waiting = visibleAnswer(state)
+    ? state.revealShownAt === null
+    : visibleQuestion(state) !== null && (phase.kind === 'question' || phase.kind === 'final') && phase.shownAt === null;
+  return waiting ? stepAt + MAX_SHOW_MS : null;
 }
 
 /** Начало отсчёта шага, начатого в `startedAt`: не раньше конца показа вопроса; `null` — вопрос ещё показывают. */

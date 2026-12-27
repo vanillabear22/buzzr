@@ -15,6 +15,8 @@ import { Kbd } from '@/ui/kbd';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
 type Run = (intent: HostIntent) => Promise<boolean>;
+/** Есть — карточка вопроса закрыта, открыть её. */
+type OpenCard = (() => void) | undefined;
 type FinalPhase = Extract<HostView['phase'], { kind: 'final' }>;
 type Entry = FinalPhase['entries'][number];
 
@@ -104,10 +106,12 @@ function RemovePanel({ view, phase, busy, run }: { view: HostView; phase: FinalP
 }
 
 /** Строка участника: что ведущий видит на шаге ставок, ответов, проверки и раскрытия. */
-function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
+function EntryRow({ step, shown, closed, entry, player, judgeId, index, busy, run }: {
   step: FinalStepKind;
   /** Сколько участников уже раскрыто. */
   shown: number;
+  /** Карточка закрыта (автоведущий): ответов и ставок нераскрытых участников не видно. */
+  closed: boolean;
   entry: Entry; player: PlayerPublic | undefined; judgeId: string | null; index: number; busy: boolean; run: Run;
 }) {
   const stake = entry.stake === null ? '—' : formatScore(entry.stake);
@@ -117,7 +121,17 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
   const judging = step === 'judge' && entry.playerId === judgeId;
   const waiting = <span className="text-[13px] text-haze">{m.common_waiting()}</span>;
   let body: React.ReactNode;
-  if (step === 'stake') {
+  if (closed && !revealed) {
+    const done = step === 'stake' ? entry.stake !== null : step === 'answer' ? entry.answer !== null : null;
+    body = (
+      <>
+        <span className="flex-1" />
+        {done !== null && (done ? <span className="text-[13px] text-haze">{m.common_submitted()}</span> : waiting)}
+        {step === 'judge' && <JudgeControls entry={entry} judging={judging} busy={busy} run={run} />}
+        {step === 'reveal' && <span className="text-xs text-haze">{next ? m.host_final_next() : m.host_final_hidden()}</span>}
+      </>
+    );
+  } else if (step === 'stake') {
     body = (
       <>
         {entry.limit !== null && <span className="text-[13px] text-haze">{m.host_final_limit({ limit: formatScore(entry.limit) })}</span>}
@@ -180,7 +194,7 @@ function EntryRow({ step, shown, entry, player, judgeId, index, busy, run }: {
 }
 
 /** Ставки, ответы, проверка и раскрытие на пульте (Fin-Host-Bets … Fin-Host-Reveal-Last). */
-function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPhase; busy: boolean; run: Run }) {
+function StepPanel({ view, phase, busy, run, onOpenCard }: { view: HostView; phase: FinalPhase; busy: boolean; run: Run; onOpenCard: OpenCard }) {
   const byId = (id: string | null | undefined) => view.players.find((p) => p.id === id);
   const step = phase.step.kind;
   const judgeId = step === 'judge' ? firstUnjudged(phase.entries) : null;
@@ -211,7 +225,7 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
 
   return (
     <>
-      <QuestionCard phase={phase} />
+      <QuestionCard phase={phase} onOpen={onOpenCard} />
       <section className="flex shrink-0 flex-col gap-2 rounded-xl bg-stage px-6 py-5">
         <header className="mb-1 flex items-center gap-2.5">
           <h2 className="text-[13px] font-semibold text-haze">{title}</h2>
@@ -220,7 +234,7 @@ function StepPanel({ view, phase, busy, run }: { view: HostView; phase: FinalPha
         </header>
         <ul aria-label={m.common_player_answers()} className="flex flex-col gap-2">
           {phase.entries.map((entry, index) => (
-            <EntryRow key={entry.playerId} step={step} shown={phase.revealed.length} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
+            <EntryRow key={entry.playerId} step={step} shown={phase.revealed.length} closed={onOpenCard !== undefined} entry={entry} player={byId(entry.playerId)} judgeId={judgeId}
               index={index} busy={busy} run={run} />
           ))}
         </ul>
@@ -238,14 +252,14 @@ const GROUP_STEPS: Partial<Record<StepKind, FinalStepKind>> = {
 };
 
 /** Участники группового вопроса: ставки, ответы, вердикты на проверке, раскрытие. Главное действие — в панели шага. */
-function GroupPanel({ view, phase, step, busy, run }: {
-  view: HostView; phase: Extract<HostView['phase'], { kind: 'question' }>; step: FinalStepKind; busy: boolean; run: Run;
+function GroupPanel({ view, phase, step, closed, busy, run }: {
+  view: HostView; phase: Extract<HostView['phase'], { kind: 'question' }>; step: FinalStepKind; closed: boolean; busy: boolean; run: Run;
 }) {
   return (
     <section className="shrink-0 rounded-xl bg-stage px-6 py-5">
       <ul aria-label={m.common_player_answers()} className="flex flex-col gap-2">
         {phase.entries.map((entry, index) => (
-          <EntryRow key={entry.playerId} step={step} shown={phase.results.length} entry={entry} player={view.players.find((p) => p.id === entry.playerId)}
+          <EntryRow key={entry.playerId} step={step} shown={phase.results.length} closed={closed} entry={entry} player={view.players.find((p) => p.id === entry.playerId)}
             judgeId={step === 'judge' ? firstUnjudged(phase.entries) : null} index={index} busy={busy} run={run} />
         ))}
       </ul>
@@ -254,16 +268,16 @@ function GroupPanel({ view, phase, step, busy, run }: {
 }
 
 /** Письменные ответы на пульте. Финал: вычёркивание тем или карточка вопроса со списком участников и панелью шага. */
-export function StageControls({ view, run, busy }: { view: HostView; run: Run; busy: boolean }) {
+export function StageControls({ view, run, busy, onOpenCard }: { view: HostView; run: Run; busy: boolean; onOpenCard: OpenCard }) {
   const { phase } = view;
   if (phase.kind === 'question') {
     const step = GROUP_STEPS[phase.step.kind];
     // без итогов ответ показан, не дожидаясь ответов игроков
     const empty = phase.step.kind === 'reveal' && phase.results.length === 0;
-    return phase.group && step && !empty ? <GroupPanel view={view} phase={phase} step={step} busy={busy} run={run} /> : null;
+    return phase.group && step && !empty ? <GroupPanel view={view} phase={phase} step={step} closed={onOpenCard !== undefined} busy={busy} run={run} /> : null;
   }
   if (phase.kind !== 'final') return null;
   return phase.step.kind === 'remove'
     ? <RemovePanel key={phase.removerId} view={view} phase={phase} busy={busy} run={run} />
-    : <StepPanel view={view} phase={phase} busy={busy} run={run} />;
+    : <StepPanel view={view} phase={phase} busy={busy} run={run} onOpenCard={onOpenCard} />;
 }

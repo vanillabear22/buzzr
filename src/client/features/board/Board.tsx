@@ -1,7 +1,9 @@
 import { m } from '@/i18n';
 import { LayoutGrid } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import type { BoardView, PlayerPublic } from '../../../shared/game/index.ts';
+import type { BoardView, PlayerPublic, TimerView } from '../../../shared/game/index.ts';
+import { formatClock } from '@/lib/clock';
+import { useCountdown } from '@/lib/hooks/use-countdown';
 import { FitBox } from '@/ui/fit-box';
 import { PlayerAvatar } from '@/ui/player-avatar';
 
@@ -10,16 +12,20 @@ export function Board({
   board,
   round,
   chooser,
+  timer,
   cellId,
 }: {
   board: BoardView;
   /** «Раунд 1 · Разминка». */
   round: string;
   chooser: PlayerPublic | null;
+  /** Время хода выбирающего при автоведущем. */
+  timer: TimerView | null;
   /** Идентификатор для shared layout: тот же, что у экрана вопроса. */
   cellId: (themeIndex: number, questionIndex: number) => string;
 }) {
   const reduced = useReducedMotion();
+  const countdown = useCountdown(timer);
   const columns = Math.max(1, ...board.themes.map((theme) => theme.cells.length));
   // Размер один на всё табло: самая длинная цена помещается в ячейку (цифра Unbounded — около 0,8em).
   const digits = Math.max(1, ...board.themes.flatMap((theme) => theme.cells.map((cell) => String(cell.price).length)));
@@ -41,6 +47,11 @@ export function Board({
             <PlayerAvatar name={chooser.name} color={chooser.color} className="size-11 text-[length:calc(var(--u)*19)]" />
             <span className="truncate font-semibold text-[length:calc(var(--u)*30)]">{chooser.name}</span>
           </p>
+        )}
+        {countdown && (
+          <span role="timer" aria-label={m.game_timer_aria()} className="font-mono font-semibold text-primary text-[length:calc(var(--u)*32)]">
+            {formatClock(countdown.remainingMs)}
+          </span>
         )}
       </header>
       {/* Колонка тем — по самой длинной теме, но не шире 34%; ещё уже, только когда ячейкам не хватает minCell. */}

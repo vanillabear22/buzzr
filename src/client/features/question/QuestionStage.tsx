@@ -3,13 +3,13 @@ import { StageText } from '@/ui/stage-text';
 import { m } from '@/i18n';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import { screenReportsShown, type AnswerResultView, type OptionView, type PlayerPublic, type ScreenContentItem, type TimerView } from '../../../shared/game/index.ts';
+import type { AnswerResultView, OptionView, PlayerPublic, ScreenContentItem, TimerView } from '../../../shared/game/index.ts';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { cn } from '@/lib/utils';
 import { layoutContent } from './layout.ts';
 import { ImageBlock, PlaybackBlock } from './Media.tsx';
 import { Options } from './Options.tsx';
-import { contentSequence, groupReadingMs, optionsShown } from './sequence.ts';
+import { contentSequence, groupReadingMs, optionsShown, reportsShown } from './sequence.ts';
 import type { ScreenPlayback } from './use-media-playback.ts';
 
 type ContentProps = {
@@ -62,8 +62,7 @@ function ContentPlayback({ items, media, answers, options = [], results = [], pl
     : `repeat(${Math.ceil(layout.visuals.length / 2)}, minmax(0, 1fr))`;
   // Картинки и видео в приоритете: короткий текст над ними не раздуваем.
   const maxHeight = options.length > 0 ? (layout.visuals.length > 0 || imageOptions ? 0.07 : 0.1) : beside ? 0.16 : layout.visuals.length > 0 ? 0.1 : audios.length > 0 ? 0.15 : 0.22;
-  // Конец показа вопроса сервер ждёт, только если в нём есть звук или видео.
-  const reports = !answers && !frames && screenReportsShown(items);
+  const reports = reportsShown(items, Boolean(answers), frames !== null);
   const { reportShown } = media;
   const complete = useCallback(() => {
     if (!last) setStart((previous) => Math.max(previous, waitingIndex + 1));

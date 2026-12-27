@@ -127,10 +127,10 @@ export function Reveal({ participants, revealed, answers, players, answerContent
 
 /**
  * Финал на общем экране: карточка шага (вычёркивание, тема и ставки, вопрос и ответы, раскрытие).
- * `question` и `answerContent` — контент с медиа, собранный экраном.
+ * `question` и `answerContent` — контент с медиа, `judging` — строка на проверке; их собирает экран.
  */
-export function FinalScreen({ phase, players, question, answerContent }: {
-  phase: Phase; players: readonly PlayerPublic[]; question?: React.ReactNode; answerContent?: React.ReactNode;
+export function FinalScreen({ phase, players, question, judging, answerContent }: {
+  phase: Phase; players: readonly PlayerPublic[]; question?: React.ReactNode; judging: React.ReactNode; answerContent?: React.ReactNode;
 }) {
   const step = phase.step.kind;
   const countdown = useCountdown(phase.timer);
@@ -158,7 +158,7 @@ export function FinalScreen({ phase, players, question, answerContent }: {
             <div className="flex min-h-0 flex-1 gap-7">{question}</div>
             {step === 'answer'
               ? <Submitted participants={phase.participants} players={players} done={phase.submitted.answers} />
-              : <p role="status" className="shrink-0 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>}
+              : judging}
           </>
         )}
         {step === 'reveal' && <Reveal participants={phase.participants} revealed={phase.revealed} answers={phase.answers} players={players} answerContent={answerContent} />}

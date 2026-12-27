@@ -1,4 +1,4 @@
-import { Clock, House, Monitor, MoreHorizontal, Settings2, SkipForward, Square } from 'lucide-react';
+import { Bot, Clock, House, Monitor, MoreHorizontal, Settings2, SkipForward, Square, UserRound } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import type { HostView } from '../../../shared/game/index.ts';
@@ -117,7 +117,7 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
   const round = phase.kind === 'lobby' || phase.kind === 'finished' ? null : phase.round;
   const where = [view.pack?.name, round && roundTitle(round.name, round.index), phase.kind === 'final' && phase.themeName].filter(Boolean).join(' · ');
   const roundTimer = phase.kind === 'board' || phase.kind === 'question' ? view.roundTimer : null;
-  const stepTimer = phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
+  const stepTimer = phase.kind === 'board' || phase.kind === 'question' || phase.kind === 'final' ? phase.timer : null;
   const [dialog, setDialog] = useState<'skip' | 'finish' | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const online = useGameStore((s) => s.connected && s.hostReady);
@@ -177,6 +177,14 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 disabled={busy}
+                onSelect={() => void run({ type: 'setHostMode', mode: view.hostMode === 'auto' ? 'human' : 'auto' })}
+                className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+              >
+                {view.hostMode === 'auto' ? <UserRound aria-hidden="true" className="size-4" /> : <Bot aria-hidden="true" className="size-4" />}
+                {view.hostMode === 'auto' ? m.host_top_take_control() : m.host_top_give_control()}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                disabled={busy}
                 onSelect={() => setDialog('skip')}
                 className="flex h-10 cursor-default items-center gap-2.5 rounded-lg px-3 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
               >
@@ -197,7 +205,7 @@ function GameBar({ screenHref, view, busy, run }: HostTopBarGame & { screenHref:
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
 
-      <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsForm hostMode={view.hostMode} settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       <ConfirmDialog
         open={dialog !== null}

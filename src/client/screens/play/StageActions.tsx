@@ -2,13 +2,11 @@ import { Check, Clock, X } from 'lucide-react';
 import type { PlayerPhaseView, PlayerView } from '../../../shared/game/index.ts';
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { SecretStake } from '@/features/bids/StakeForm';
-import { TimerBar } from '@/features/buzzer/TimerBar';
+import { PhoneCountdown } from '@/features/buzzer/TimerBar';
 import { AnswerForm } from '@/features/question/AnswerForm';
 import { m } from '@/i18n';
-import { formatClock } from '@/lib/clock';
 import { formatDelta, formatScore } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
-import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerText } from '@/lib/player-colors';
 import { call } from '@/lib/socket';
 import { cn } from '@/lib/utils';
@@ -19,17 +17,6 @@ type Final = Extract<PlayerPhaseView, { kind: 'final' }>;
 type Send = (intent: PlayerIntent) => void;
 
 const title = 'font-title font-bold leading-[1.1] wrap-anywhere';
-
-function Countdown({ phase }: { phase: Final }) {
-  const countdown = useCountdown(phase.timer);
-  if (!countdown) return null;
-  return (
-    <div className="flex w-full items-center gap-3">
-      <div className="flex-1"><TimerBar countdown={countdown} /></div>
-      <span className="font-mono text-[15px] font-semibold">{formatClock(countdown.remainingMs)}</span>
-    </div>
-  );
-}
 
 /** Тёмная карточка снизу: подписи слева, значения справа. */
 function Info({ rows }: { rows: readonly (readonly [string, string])[] }) {
@@ -62,7 +49,7 @@ function Strike({ phase, view, color, busy, send }: { phase: Final; view: Player
       <>
         <div className="flex flex-col gap-2.5 px-1.5 pt-1">
           <h1 className={cn(title, 'text-[30px]')}>{m.play_remove_theme_turn()}</h1>
-          <Countdown phase={phase} />
+          <PhoneCountdown timer={phase.timer} />
         </div>
         <ul aria-label={m.common_final_themes()} className="flex flex-1 flex-col justify-end gap-2">
           {phase.themes.map((theme) => (
@@ -93,7 +80,7 @@ function Strike({ phase, view, color, busy, send }: { phase: Final; view: Player
       <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
         {remover && <PlayerAvatar name={remover.name} color={remover.color} className="size-[120px] text-[52px]" />}
         <p className={cn(title, 'text-[30px]')}>{m.play_final_remover({ name: remover?.name ?? m.common_role_player() })}</p>
-        <div className="w-[220px]"><Countdown phase={phase} /></div>
+        <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
       </div>
       <ul aria-label={m.common_final_themes()} className="flex shrink-0 flex-wrap justify-center gap-2">
         {phase.themes.map((theme) => (
@@ -175,11 +162,11 @@ export function StageActions({ phase, view }: { phase: Final; view: PlayerView }
         </>
       ) : step === 'stake' ? (
         <SecretStake kicker={m.common_final_theme()} themeName={phase.themeName ?? ''} stake={phase.me.stake} min={1} max={Math.max(1, phase.me.maxStake)}
-          color={view.me.color} busy={busy} countdown={<Countdown phase={phase} />} onStake={(amount) => send({ type: 'groupStake', amount })} />
+          color={view.me.color} busy={busy} countdown={<PhoneCountdown timer={phase.timer} />} onStake={(amount) => send({ type: 'groupStake', amount })} />
       ) : step === 'answer' ? (
         <AnswerForm heading={`${phase.themeName} · ${m.common_stake_value({ stake: formatScore(phase.me.stake ?? 0) })}`} texts={phase.texts}
           options={phase.options} answer={phase.me.answer} answerText={phase.me.answerText} color={view.me.color} busy={busy}
-          countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
+          countdown={<PhoneCountdown timer={phase.timer} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
       ) : (
         <StakeResult stake={phase.me.stake ?? 0} answer={phase.me.answerText} answers={phase.answers} me={view.me}
           correct={phase.revealed.find((r) => r.playerId === view.me.id)?.correct ?? null} />

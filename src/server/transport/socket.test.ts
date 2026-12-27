@@ -294,6 +294,30 @@ describe('socket transport', () => {
     expect(await backupProgress).toEqual({ ...status, position: 2 });
   });
 
+  it('при автоведущем «Это я» возвращает место сразу: старый токен отозван, подключённого не занять', async () => {
+    const host = await client();
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = created.data['code'] as string;
+    const phone = await client();
+    const joined = await call(phone, 'player:join', { code, name: 'Аня' });
+    if (!joined.ok) throw new Error('join failed');
+    const { playerId, token } = joined.data;
+    expect(await call(host, 'host:action', { type: 'setHostMode', mode: 'auto' })).toMatchObject({ ok: true });
+
+    const other = await client();
+    expect(await call(other, 'player:claim', { code, playerId })).toMatchObject({ ok: false, error: { code: 'player_connected' } });
+    phone.disconnect();
+    await vi.waitFor(() => expect(rooms.hostView(code).players[0]?.connected).toBe(false));
+    const claimed = once(other, 'player:claimed');
+    expect(await call(other, 'player:claim', { code, playerId })).toMatchObject({ ok: true });
+    const session = await claimed;
+    expect(session.playerId).toBe(playerId);
+    expect(await call(await client(), 'player:resume', { code, token })).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect(await call(other, 'player:resume', { code, token: session.token })).toMatchObject({ ok: true });
+    expect(rooms.hostView(code).claims).toEqual([]);
+  });
+
   it('невалидный payload → invalid_payload', async () => {
     const socket = await client();
     const ack = await call(socket, 'player:join', { code: 'x', name: '' });

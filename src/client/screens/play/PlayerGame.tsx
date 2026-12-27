@@ -1,7 +1,9 @@
 import { Check, Clock, LayoutGrid, Users, X } from 'lucide-react';
 import { m } from '@/i18n';
 import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/game/index.ts';
+import { PhoneBoard } from '@/features/board/PhoneBoard';
 import { BuzzButton } from '@/features/buzzer/BuzzButton';
+import { PhoneCountdown } from '@/features/buzzer/TimerBar';
 import { describeScoreResult, useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
@@ -54,7 +56,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
         {!finished && <GameScore view={view} showAll />}
         <div role="status" className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">
           {phase.kind === 'roundIntro' && <RoundIntroBody phase={phase} />}
-          {phase.kind === 'board' && <BoardBody phase={phase} players={players} color={me.color} />}
+          {phase.kind === 'board' && <BoardBody phase={phase} view={view} />}
           {finished && <FinishedBody view={view} />}
         </div>
         {finished && (
@@ -108,8 +110,21 @@ function RoundIntroBody({ phase }: { phase: Phase<'roundIntro'> }) {
   );
 }
 
-/** Табло (Phone-Board, Phone-Board-MyTurn): вопрос называют вслух, ячейку выбирает ведущий. */
-function BoardBody({ phase, players, color }: { phase: Phase<'board'>; players: readonly PlayerPublic[]; color: number }) {
+/** Табло (Phone-Board, Phone-Board-MyTurn): вопрос называют вслух, ячейку выбирает ведущий; при автоведущем — сам игрок. */
+function BoardBody({ phase, view }: { phase: Phase<'board'>; view: PlayerView }) {
+  const { run, busy, error } = useAsyncAction();
+  const { players, me: { color } } = view;
+  if (phase.myTurn && view.hostMode === 'auto') {
+    return (
+      <>
+        <h1 className="font-title text-[30px] leading-[1.1] font-bold">{m.play_pick_question()}</h1>
+        <PhoneCountdown timer={phase.timer} />
+        {error && <p role="alert" className="font-semibold">{error}</p>}
+        <PhoneBoard board={phase.board} color={color} busy={busy}
+          onPick={(themeIndex, questionIndex) => void run(() => call('player:action', { type: 'pick', themeIndex, questionIndex }))} />
+      </>
+    );
+  }
   if (phase.myTurn) {
     return (
       <>
@@ -124,14 +139,17 @@ function BoardBody({ phase, players, color }: { phase: Phase<'board'>; players: 
   const chooser = players.find((player) => player.id === phase.chooserId);
   if (!chooser) return <p className="font-title text-[32px] leading-tight font-bold">{m.play_choosing()}</p>;
   return (
-    <div role="img" aria-label={m.common_choosing_name({ name: chooser.name })} className="flex flex-col items-center gap-[18px]">
-      <span className="relative inline-flex">
-        <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[150px] text-[64px]" />
-        <span className="absolute right-[-6px] bottom-1 flex size-[52px] items-center justify-center rounded-full bg-ink">
-          <LayoutGrid aria-hidden="true" className={cn('size-[26px]', playerText(color))} />
+    <div className="flex flex-col items-center gap-[18px]">
+      <div role="img" aria-label={m.common_choosing_name({ name: chooser.name })} className="flex max-w-full flex-col items-center gap-[18px]">
+        <span className="relative inline-flex">
+          <PlayerAvatar name={chooser.name} color={chooser.color} className="size-[150px] text-[64px]" />
+          <span className="absolute right-[-6px] bottom-1 flex size-[52px] items-center justify-center rounded-full bg-ink">
+            <LayoutGrid aria-hidden="true" className={cn('size-[26px]', playerText(color))} />
+          </span>
         </span>
-      </span>
-      <span className="max-w-full font-title text-[40px] font-bold wrap-anywhere">{chooser.name}</span>
+        <span className="max-w-full font-title text-[40px] font-bold wrap-anywhere">{chooser.name}</span>
+      </div>
+      <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
     </div>
   );
 }
@@ -169,8 +187,17 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
   const answerer = phase.answeringId && phase.answeringId !== me.id ? players.find((p) => p.id === phase.answeringId) : undefined;
   const score = <GameScore view={view} />;
 
+  if (phase.answerText !== null) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+        {score}
+        <CheckingBody name={answerer?.name} answer={phase.answerText} />
+      </div>
+    );
+  }
+
   const soloScreen = (step === 'answering' || (revealed && phase.questionType === 'secretNoQuestion')) && phase.solo;
-  if (special || soloScreen || phase.controls.kind === 'chooseOption' || writing) {
+  if (special || soloScreen || phase.controls.kind === 'chooseOption' || phase.controls.kind === 'submitAnswer' || writing) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {score}
@@ -196,11 +223,7 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
         {score}
-        <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <Clock aria-hidden="true" strokeWidth={1.8} className="size-12" />
-          <p className="font-title text-[30px] font-bold">{m.common_checking()}</p>
-          <p className="text-xl font-medium wrap-anywhere">{phase.me.answerText || m.common_no_answer()}</p>
-        </div>
+        <CheckingBody answer={phase.me.answerText} />
       </div>
     );
   }
@@ -266,6 +289,18 @@ function QuestionBody({ phase, view, nameOf }: QuestionBodyProps) {
         !phase.solo && !phase.group && <BuzzButton state={phase.button} color={me.color} answerer={answerer} countdown={countdown} hostConnected={view.hostConnected} reading={step === 'reading'} />
       )}
     </>
+  );
+}
+
+/** Письменный ответ проверяют: свой или, с именем, чужой. */
+function CheckingBody({ name, answer }: { name?: string | undefined; answer: string | null }) {
+  return (
+    <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+      <Clock aria-hidden="true" strokeWidth={1.8} className="size-12" />
+      <p className="font-title text-[30px] font-bold">{m.common_checking()}</p>
+      {name && <p className="text-lg font-semibold wrap-anywhere">{name}</p>}
+      <p className="text-xl font-medium wrap-anywhere">{answer || m.common_no_answer()}</p>
+    </div>
   );
 }
 

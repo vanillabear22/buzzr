@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS, type GameSettings } from '../../../shared/game/index.ts';
+import { AUTO_SETTINGS, DEFAULT_SETTINGS, type GameSettings, type HostMode } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/ui/button';
@@ -157,7 +157,9 @@ const numberInput = 'h-[34px] rounded-lg bg-muted text-center font-mono text-sm 
  * или ушли из поля; переключатели и «Сбросить» — сразу. Источник правды — `settings` из view:
  * черновики пересобираются, когда оно изменилось.
  */
-export function SettingsForm({ settings, disabled, open, onOpenChange }: {
+export function SettingsForm({ hostMode, settings, disabled, open, onOpenChange }: {
+  /** Чьи это настройки: у автоведущего кнопки всегда открываются сами, отсчёт идёт после показа. */
+  hostMode: HostMode;
   settings: GameSettings;
   disabled: boolean;
   open: boolean;
@@ -221,7 +223,7 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
       }}
       footer={
         <>
-          <Button type="button" variant="ghost" size="sm" className="text-haze" disabled={disabled || busy} onClick={() => send(DEFAULT_SETTINGS)}>
+          <Button type="button" variant="ghost" size="sm" className="text-haze" disabled={disabled || busy} onClick={() => send(hostMode === 'auto' ? AUTO_SETTINGS : DEFAULT_SETTINGS)}>
             {m.host_settings_reset()}
           </Button>
           {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
@@ -270,7 +272,12 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
       </Group>
 
       <Group title={m.host_settings_group_rules()}>
-        <Segmented
+        {hostMode === 'auto' ? (
+          <div className="flex items-center gap-4 py-2">
+            <RowLabel label={m.host_settings_open_delay()} />
+            {numberField('openDelaySec', m.host_settings_open_delay(), 'w-16')}
+          </div>
+        ) : <Segmented
           label={m.host_settings_open_label()}
           value={settings.openButtons}
           disabled={disabled}
@@ -286,8 +293,8 @@ export function SettingsForm({ settings, disabled, open, onOpenChange }: {
               <span className="text-[13px] text-haze">{m.host_settings_seconds()}</span>
             </>
           )}
-        />
-        {settings.openButtons === 'auto' && (
+        />}
+        {hostMode === 'human' && settings.openButtons === 'auto' && (
           <Segmented
             label={m.host_settings_timer_label()}
             value={settings.questionTimer}

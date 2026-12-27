@@ -2,14 +2,12 @@ import type { PlayerPhaseView, PlayerPublic, PlayerView } from '../../../shared/
 import type { PlayerIntent } from '../../../shared/protocol/index.ts';
 import { CatPrice } from '@/features/bids/SpecialStage';
 import { AmountForm, SecretStake, StakeForm } from '@/features/bids/StakeForm';
-import { TimerBar } from '@/features/buzzer/TimerBar';
+import { PhoneCountdown } from '@/features/buzzer/TimerBar';
 import { AnswerForm } from '@/features/question/AnswerForm';
 import { OptionForm } from '@/features/question/OptionForm';
 import { m } from '@/i18n';
-import { formatClock } from '@/lib/clock';
 import { formatDelta, formatScore, questionTypeLabel } from '@/lib/format';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
-import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerBg, playerText } from '@/lib/player-colors';
 import { priceOptions } from '@/lib/price-options';
 import { call } from '@/lib/socket';
@@ -21,17 +19,6 @@ type Send = (intent: PlayerIntent) => void;
 
 const title = 'font-title font-bold leading-[1.1] wrap-anywhere';
 const center = 'flex flex-1 flex-col items-center justify-center gap-[18px] text-center';
-
-function Countdown({ phase }: { phase: Question }) {
-  const countdown = useCountdown(phase.timer);
-  if (!countdown) return null;
-  return (
-    <div className="flex w-full items-center gap-3">
-      <div className="flex-1"><TimerBar countdown={countdown} /></div>
-      <span className="font-mono text-[15px] font-semibold">{formatClock(countdown.remainingMs)}</span>
-    </div>
-  );
-}
 
 /** Чужой ход крупно: аватар, «Аня отдаёт кота» (Sp-Phone-*-Other). */
 function OtherTurn({ kicker, player, text, children }: { kicker?: string; player: PlayerPublic | undefined; text: string; children?: React.ReactNode }) {
@@ -53,6 +40,7 @@ function GiveSecret({ phase, view, targets, busy, send }: { phase: Question; vie
         <h1 className={cn(title, 'text-[34px]')}>{m.game_give_secret()}</h1>
         {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
         {!targets.includes(view.me.id) && <p className="text-lg leading-[1.4]">{m.play_cat_not_self()}</p>}
+        <PhoneCountdown timer={phase.timer} />
       </div>
       <div className="flex flex-col gap-2">
         {targets.map((id) => {
@@ -83,6 +71,7 @@ function ChoosePrice({ phase, range, color, busy, send }: {
         <p className="text-[15px] font-semibold">{m.play_cat_yours()}</p>
         <h1 className={cn(title, 'text-[40px]')}>{phase.secret?.theme ?? phase.themeName}</h1>
         <p className="text-lg leading-[1.4]">{m.common_choose_price()}</p>
+        <PhoneCountdown timer={phase.timer} />
       </div>
       {prices ? (
         <div className="grid grid-cols-2 gap-2.5">
@@ -120,7 +109,7 @@ function Stake({ phase, view, controls, busy, send }: {
         ) : (
           <h1 className={cn(title, 'text-3xl')}>{m.play_auction_first()}</h1>
         )}
-        <Countdown phase={phase} />
+        <PhoneCountdown timer={phase.timer} />
       </div>
       <div className="flex-1" />
       <StakeForm min={controls.minRaise} max={controls.max} color={view.me.color} busy={busy}
@@ -150,13 +139,19 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         color={me.color} busy={busy} button={m.play_answer()} onSubmit={(label) => send({ type: 'chooseOption', label })}>
         <p className="text-[15px] font-semibold">{m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })}</p>
         {phase.texts.map((text, i) => <p key={i} className="text-[21px] leading-[1.32] font-medium wrap-anywhere">{text}</p>)}
-        <Countdown phase={phase} />
+        <PhoneCountdown timer={phase.timer} />
       </OptionForm>
+    );
+  } else if (controls.kind === 'submitAnswer') {
+    body = (
+      <AnswerForm heading={m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })} texts={phase.texts} options={[]}
+        answer={null} answerText={null} color={me.color} busy={busy} countdown={<PhoneCountdown timer={phase.timer} />} autoSend={phase.timer}
+        onSubmit={(text) => send({ type: 'submitAnswer', text })} />
     );
   } else if (controls.kind === 'groupStake') {
     body = (
       <SecretStake kicker={m.play_stake_all_price({ type: questionTypeLabel('stakeAll'), price: formatScore(phase.price) })} themeName={phase.themeName} stake={phase.me?.stake ?? null}
-        min={controls.min} max={controls.max} color={me.color} busy={busy} countdown={<Countdown phase={phase} />}
+        min={controls.min} max={controls.max} color={me.color} busy={busy} countdown={<PhoneCountdown timer={phase.timer} />}
         onStake={(amount) => send({ type: 'groupStake', amount })} />
     );
   } else if (controls.kind === 'groupAnswer') {
@@ -165,19 +160,22 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         ? m.play_theme_price({ theme: phase.themeName, price: formatScore(phase.price) })
         : `${phase.themeName} · ${m.common_stake_value({ stake: formatScore(phase.me.stake) })}`}
         options={controls.options} answer={phase.me?.answer ?? null} answerText={phase.me?.answerText ?? null} color={me.color} busy={busy}
-        countdown={<Countdown phase={phase} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
+        countdown={<PhoneCountdown timer={phase.timer} />} onSubmit={(text) => send({ type: 'groupAnswer', text })} />
     );
   } else if (step === 'secretGive') {
     body = controls.kind === 'giveSecret'
       ? <GiveSecret phase={phase} view={view} targets={controls.targets} busy={busy} send={send} />
       : <OtherTurn kicker={`${questionTypeLabel(phase.questionType)} · ${phase.themeName}`} player={byId(phase.chooserId)} text={m.game_cat_gives({ name: byId(phase.chooserId)?.name ?? '' })}>
           {phase.secret?.range && <CatPrice range={phase.secret.range} className="text-lg" />}
+          <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
         </OtherTurn>;
   } else if (step === 'secretPrice') {
     const receiver = byId(phase.secret?.targetId);
     body = controls.kind === 'choosePrice'
       ? <ChoosePrice phase={phase} range={controls.range} color={me.color} busy={busy} send={send} />
-      : <OtherTurn kicker={`${questionTypeLabel(phase.questionType)} · ${phase.themeName}`} player={receiver} text={`${receiver?.name ?? ''} ${m.game_cat_chooses_price()}`} />;
+      : <OtherTurn kicker={`${questionTypeLabel(phase.questionType)} · ${phase.themeName}`} player={receiver} text={`${receiver?.name ?? ''} ${m.game_cat_chooses_price()}`}>
+          <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
+        </OtherTurn>;
   } else if (step === 'stake' && phase.auction) {
     const bid = phase.auction.bid;
     const bidder = byId(bid?.playerId);
@@ -193,7 +191,7 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
               {bidder.name} · <span className="font-mono font-semibold">{formatScore(bid.amount)}</span>
             </p>
           )}
-          <div className="w-[220px]"><Countdown phase={phase} /></div>
+          <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
         </OtherTurn>
       );
   } else if (step === 'answering' && phase.solo) {
@@ -203,13 +201,13 @@ export function PhoneSpecial({ phase, view }: { phase: Question; view: PlayerVie
         <p className="text-[15px] font-semibold">{questionTypeLabel(phase.questionType)} · {phase.themeName}</p>
         <h1 className={cn(title, 'text-[60px]')}>{m.play_answer_now()}</h1>
         {stake}
-        <Countdown phase={phase} />
+        <PhoneCountdown timer={phase.timer} />
         <p className="mt-3 text-base leading-[1.45]">{m.play_solo_hint()}</p>
       </div>
     ) : (
       <OtherTurn player={byId(phase.solo.playerId)} text={m.play_answering({ name: byId(phase.solo.playerId)?.name ?? '' })}>
         {stake}
-        <div className="w-[220px]"><Countdown phase={phase} /></div>
+        <div className="w-[220px]"><PhoneCountdown timer={phase.timer} /></div>
       </OtherTurn>
     );
   } else if (step === 'reveal' && phase.questionType === 'secretNoQuestion' && phase.solo) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readingTimeMs, type ScreenContentItem } from '../../../shared/game/index.ts';
 import { layoutContent } from './layout.ts';
-import { contentSequence, groupReadingMs, optionsShown } from './sequence.ts';
+import { contentSequence, groupReadingMs, optionsShown, reportsShown } from './sequence.ts';
 
 const text = (value: string, waitForFinish = true): Extract<ScreenContentItem, { kind: 'text' }> => ({
   kind: 'text',
@@ -77,6 +77,16 @@ describe('contentSequence', () => {
     expect(layout.backgroundAudios.map((audio) => audio.index)).toEqual([0]);
     expect(layout.texts).toEqual(['Подсказка']);
   });
+});
+
+it('о конце показа экран сообщает и для вопроса, и для ответа со звуком или видео', () => {
+  const clip: ScreenContentItem = { kind: 'audio', src: 'a', url: '/a', placement: 'background', waitForFinish: true };
+  const caption: ScreenContentItem = { kind: 'text', text: 'Подпись', placement: 'screen' };
+  for (const answer of [false, true]) {
+    expect(reportsShown([caption, clip], answer, false)).toBe(true);
+    expect(reportsShown([caption, { ...clip, waitForFinish: false }], answer, false)).toBe(false);
+  }
+  expect(reportsShown([caption, clip], false, true)).toBe(false);
 });
 
 describe('optionsShown', () => {

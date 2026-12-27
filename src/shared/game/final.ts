@@ -75,7 +75,7 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
     }
     case 'answer': {
       if (action.type !== 'timeout' && action.type !== 'groupAnswer') return wrong;
-      const taken = takeAnswer(question, phase, action.type === 'timeout' ? null : action);
+      const taken = takeAnswer(question, phase, state.hostMode, action.type === 'timeout' ? null : action);
       if (!taken) return wrong;
       const { answers, verdicts, done } = taken;
       return change({ answers, verdicts, step: done ? { kind: 'judge' } : step });

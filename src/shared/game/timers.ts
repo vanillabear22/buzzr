@@ -2,7 +2,7 @@ import { BUZZ_WINDOW_MS, QUESTION_INTRO_MS } from './config.ts';
 import type { Game, State, Step } from './state.ts';
 import { finalTimer } from './final.ts';
 import { frameEnds } from './frames.ts';
-import { countdownStart } from './show.ts';
+import { countdownStart, showDeadline } from './show.ts';
 
 export interface Deadline {
   /** Когда серверу прислать действие `timeout` (мс, в шкале `at`). */
@@ -75,9 +75,15 @@ export function nextFrameAt(state: State): number | null {
  * Таймера ответа (`answerSec`, `specialSec`) нет: он только для отображения.
  */
 export function nextDeadline(state: State): Deadline | null {
-  const { phase, settings } = state;
   // на паузе (ведущий отключился) время стоит: сроков нет
   if (state.pausedAt !== null) return null;
+  const step = stepDeadline(state);
+  const show = showDeadline(state);
+  return show !== null && (step === null || show < step.at) ? { at: show } : step;
+}
+
+function stepDeadline(state: State): Deadline | null {
+  const { phase, settings } = state;
   // кадры сменяются до конца отсчёта, поэтому их срок всегда ближе остальных
   const frameAt = nextFrameAt(state);
   if (frameAt !== null) return { at: frameAt };

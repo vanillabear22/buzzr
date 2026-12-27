@@ -3,20 +3,22 @@ import { enterFinal, playFinal } from './final.ts';
 import { nextFrame, shownFrames } from './frames.ts';
 import { firstCorrect, playGroup, startGroup } from './group.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
-import { finishShow, markShown } from './show.ts';
+import { finishShow, markAnswerShown, markShown, showDeadline } from './show.ts';
 import { answerText, checkAnswer, nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Question, Round } from '../pack/index.ts';
 import {
   BUZZ_WINDOW_MS,
+  FINAL_ANSWER_MAX_LENGTH,
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
   PLAYER_NAME_MAX_LENGTH,
   UNDO_HISTORY_DEPTH,
 } from './config.ts';
 import type { RuleError } from './errors.ts';
+import { AUTO_SETTINGS } from './state.ts';
 import { buzzCountdownEnd, nextFrameAt, readingEnd, roundEnd } from './timers.ts';
-import type { AnswerResult, Game, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
+import type { AnswerResult, Game, HostMode, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
 export type { ReduceResult } from './result.ts';
@@ -53,7 +55,30 @@ export function reduce(state: State, action: Action): ReduceResult {
   const result = apply(state, action);
   // таймер сервера не должен падать: неприменимое «время вышло» оставляет состояние как есть
   if (!result.ok) return action.type === 'timeout' ? ok(state) : result;
-  return ok(markShown(state, markFinished(state, result.state, action), action.at));
+  const shown = markShown(state, markFinished(state, result.state, action), action.at);
+  return ok(markStep(state, markAnswerShown(state, shown, action.at), action.at));
+}
+
+/** Что считается одним шагом: пока ключ тот же, посторонние действия не продлевают задержку автоведущего. */
+function stepKey({ phase, game, hostMode }: State): string {
+  const step = phase.kind === 'question'
+    ? [phase.themeIndex, phase.questionIndex, phase.step.kind, phase.results.length, phase.step.kind === 'open' && phase.step.buzzTimedOut]
+    : phase.kind === 'final' ? [phase.step.kind, phase.revealed] : [];
+  return [hostMode, phase.kind, game?.roundIndex, ...step].join(':');
+}
+
+function markStep(before: State, after: State, at: number): State {
+  return stepKey(before) === stepKey(after) ? after : { ...after, stepAt: at };
+}
+
+/** Меняет ведущего вместе с набором настроек: у каждого режима он свой. */
+function withHostMode(state: State, mode: HostMode, at: number): State {
+  if (state.hostMode === mode) return state;
+  const { phase } = state;
+  const next: State = { ...state, hostMode: mode, settings: state.idleSettings, idleSettings: state.settings };
+  if (mode === 'human' || phase.kind !== 'question' || phase.step.kind !== 'answering') return next;
+  // до этого отвечали вслух: на письменный ответ время идёт заново
+  return { ...next, phase: { ...phase, step: { ...phase.step, startedAt: at } } };
 }
 
 /** Все пути в итоги проходят здесь: время конца и отметка досрочного конца («Завершить игру»). */
@@ -66,16 +91,22 @@ function markFinished(before: State, after: State, action: Action): State {
 function apply(state: State, action: Action): ReduceResult {
   if (action.type === 'setHostConnected') {
     if (action.connected) return ok(resumeTimes(state, action.at));
-    return state.pausedAt === null ? ok({ ...state, pausedAt: action.at }) : ok(state);
+    // автоведущему пульт не нужен
+    return state.pausedAt === null && state.hostMode === 'human' ? ok({ ...state, pausedAt: action.at }) : ok(state);
   }
   if (action.type === 'setScreenConnected') {
     if (state.screenConnected === action.connected) return ok(state);
     return ok({ ...(action.connected ? state : finishShow(state, action.at)), screenConnected: action.connected });
   }
   if (action.type === 'questionShown') return ok(finishShow(state, action.at));
+  if (action.type === 'setHostMode') return ok(withHostMode(state, action.mode, action.at));
   if (state.pausedAt !== null) {
     if (action.type === 'timeout') return ok(state);
     if (blockedOnPause(action)) return fail('host_disconnected');
+  }
+  if (action.type === 'timeout') {
+    const end = showDeadline(state);
+    if (end !== null && action.at >= end) return ok(finishShow(state, action.at));
   }
   if (state.phase.kind === 'final' && state.game) {
     switch (action.type) {
@@ -117,7 +148,8 @@ function apply(state: State, action: Action): ReduceResult {
     }
     case 'updateSettings':
       // в любой фазе; сроки считаются из настроек, так что идущие отсчёты подхватывают новое значение сразу
-      return ok({ ...state, settings: action.settings });
+      return ok({ ...state, settings: state.hostMode === 'human' ? action.settings
+        : { ...action.settings, openButtons: AUTO_SETTINGS.openButtons, questionTimer: AUTO_SETTINGS.questionTimer } });
     case 'startGame':
       return startGame(state, action);
     case 'next':
@@ -157,6 +189,8 @@ function apply(state: State, action: Action): ReduceResult {
       return judge(state, action);
     case 'chooseOption':
       return chooseOption(state, action);
+    case 'submitAnswer':
+      return submitAnswer(state, action);
     case 'reveal': {
       const q = questionOf(state);
       if (!q.ok) return q.result;
@@ -193,8 +227,11 @@ function apply(state: State, action: Action): ReduceResult {
       if (phase.kind === 'finished') return fail('wrong_phase');
       return ok(withHistory(state, game, { kind: 'finished' }));
     }
-    case 'undo':
-      return undo(state, action.at);
+    case 'undo': {
+      const result = undo(state, action.at);
+      // автоведущий сразу повторил бы отменённый ход
+      return result.ok ? ok(withHostMode(result.state, 'human', action.at)) : result;
+    }
 
     case 'giveSecret':
     case 'choosePrice':
@@ -235,6 +272,7 @@ type BuzzAction = Extract<Action, { type: 'buzz' }>;
 type TimeoutAction = Extract<Action, { type: 'timeout' }>;
 type JudgeAction = Pick<Extract<Action, { type: 'judge' }>, 'at' | 'correct'>;
 type ChooseOptionAction = Extract<Action, { type: 'chooseOption' }>;
+type SubmitAnswerAction = Extract<Action, { type: 'submitAnswer' }>;
 
 const cellKey = (themeIndex: number, questionIndex: number): string => `${themeIndex}:${questionIndex}`;
 
@@ -366,6 +404,10 @@ function pick(state: State, action: PickAction): ReduceResult {
   const { game, phase } = state;
   if (!game || phase.kind === 'lobby') return fail('not_playing');
   if (phase.kind !== 'board') return fail('wrong_phase');
+  if (action.by !== undefined) {
+    if (state.hostMode === 'human') return fail('wrong_phase');
+    if (action.by !== game.chooserId) return fail('not_your_turn');
+  }
   const question = game.pack.rounds[game.roundIndex]?.themes[action.themeIndex]?.questions[action.questionIndex];
   if (!question) return fail('question_not_found');
   if (game.played.includes(cellKey(action.themeIndex, action.questionIndex))) {
@@ -478,7 +520,22 @@ function chooseOption(state: State, { at, by, label }: ChooseOptionAction): Redu
   if (q.phase.step.playerId !== by) return fail('not_your_turn');
   const known = question.options.some((option) => option.label === label);
   if (!known || q.phase.results.some((result) => result.answer === label)) return fail('wrong_phase');
-  return judge(state, { at, correct: checkAnswer(question, label) === true }, label);
+  return judge(state, { at, correct: checkAnswer(question, label, state.hostMode) === true }, label);
+}
+
+/** Письменный ответ нажавшего. Совпал с пакетом — вердикт сразу, иначе текст остаётся в шаге и ждёт решения. */
+function submitAnswer(state: State, { at, by, text }: SubmitAnswerAction): ReduceResult {
+  const q = questionOf(state);
+  if (!q.ok) return q.result;
+  const { game, phase } = q;
+  const question = currentQuestion(game, phase);
+  if (state.hostMode === 'human' || phase.step.kind !== 'answering' || phase.step.text !== undefined) return fail('wrong_phase');
+  if (!question || question.options || text.length > FINAL_ANSWER_MAX_LENGTH) return fail('wrong_phase');
+  if (phase.step.playerId !== by) return fail('not_your_turn');
+  const answer = text.trim();
+  const correct = checkAnswer(question, answer, state.hostMode);
+  if (correct !== null) return judge(state, { at, correct }, answer);
+  return ok({ ...state, phase: { ...phase, step: { ...phase.step, text: answer } } });
 }
 
 /** Засчитывает один ответ: счёт, статистика, лог партии и итоги вопроса. */
@@ -527,13 +584,14 @@ function revealGroup(state: State, game: Game, phase: QuestionPhase): ReduceResu
     game: { ...scored.game, chooserId: firstCorrect(written) ?? game.chooserId } });
 }
 
-/** Вердикт отвечающему: от ведущего или от системы, тогда `answer` — метка выбранного варианта. */
-function judge(state: State, action: JudgeAction, answer?: string): ReduceResult {
+/** Вердикт отвечающему: от ведущего или от системы. `answer` — метка выбранного варианта или письменный ответ. */
+function judge(state: State, action: JudgeAction, sent?: string): ReduceResult {
   const q = questionOf(state);
   if (!q.ok) return q.result;
   const { game, phase } = q;
   if (phase.step.kind !== 'answering') return fail('wrong_phase');
   const who = phase.step.playerId;
+  const answer = sent ?? phase.step.text;
   const question = currentQuestion(game, phase);
   const price = question?.price ?? 0;
   // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении

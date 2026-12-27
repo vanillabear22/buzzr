@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ClaimRequests } from '@/features/host/ClaimRequests';
 import { classifyTarget } from '@/features/host/hotkeys';
 import { RandomSpecials } from '@/features/host/RandomSpecials';
-import { SettingsForm } from '@/features/host/SettingsForm';
+import { Segmented, SettingsForm } from '@/features/host/SettingsForm';
 import { useHostIntent } from '@/features/host/use-host-intent';
 import { PlayerList } from '@/features/lobby/PlayerList';
 import { RoomPack } from '@/features/packs/RoomPack';
@@ -81,6 +81,18 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <RoomPack hostToken={hostToken} selected={view.pack} starting={start.busy} onUploadingChange={setUploading} />
           {view.pack && <RandomSpecials value={specials} onChange={setSpecials} />}
+          <section className="rounded-xl bg-stage px-6 py-2">
+            <Segmented
+              label={m.host_mode_label()}
+              value={view.hostMode}
+              disabled={!online}
+              options={[
+                { value: 'human', label: m.host_mode_human(), hint: m.host_mode_human_hint() },
+                { value: 'auto', label: m.host_mode_auto(), hint: m.host_mode_auto_hint() },
+              ]}
+              onChange={(mode) => void run(() => call('host:action', { type: 'setHostMode', mode }))}
+            />
+          </section>
           <PackHistory ready={hostReady} />
         </div>
 
@@ -163,7 +175,7 @@ export function HostLobby({ view, hostToken, run }: HostLobbyProps) {
         </Button>
       </BottomBar>
 
-      <SettingsForm settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsForm hostMode={view.hostMode} settings={view.settings} disabled={!online} open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>
   );
 }

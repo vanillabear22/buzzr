@@ -1,4 +1,4 @@
-import { isAwaitedClip, readingTimeMs, type ScreenContentItem } from '../../../shared/game/index.ts';
+import { isAwaitedClip, readingTimeMs, screenReportsShown, type ScreenContentItem } from '../../../shared/game/index.ts';
 
 /**
  * Держит ли элемент показ следующих. Звук и видео доигрывают до конца, текст перед ними дочитывают,
@@ -19,6 +19,11 @@ export function contentSequence(items: readonly ScreenContentItem[], start: numb
   const waitingIndex = items.findIndex((_, index) => index >= start && blocksNext(items, index));
   const last = waitingIndex === -1 || items.slice(waitingIndex + 1).every((item) => item.kind === 'html');
   return { waitingIndex, end: last ? items.length : waitingIndex + 1 };
+}
+
+/** Экран сообщает серверу, что показал всё: вопрос со звуком или видео до конца либо такой же ответ. Кадры ведёт сервер. */
+export function reportsShown(items: readonly ScreenContentItem[], answer: boolean, frames: boolean): boolean {
+  return answer ? items.some(isAwaitedClip) : !frames && screenReportsShown(items);
 }
 
 /** Сколько читать тексты группы, прежде чем идти дальше; `null` — группу держит картинка, звук или видео. */

@@ -4,6 +4,7 @@ import { answerText, screenMediaContent, type ScreenView } from '../../../shared
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
 import { Content, QuestionStage } from '@/features/question/QuestionStage';
+import { AskHost, WrittenAnswer } from '@/features/question/WrittenAnswer';
 import { TvTopBar } from '@/features/question/TvTopBar';
 import type { ScreenPlayback } from '@/features/question/use-media-playback';
 import { FinalScreen, Reveal } from '@/features/bids/FinalScreen';
@@ -30,6 +31,15 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
   const answering = question ? view.players.find((p) => p.id === question.answeringId) : undefined;
   const answererColor = answering && playerHex(answering.color);
   const step = question?.step.kind;
+  const judging = (phase.kind === 'question' || phase.kind === 'final') && phase.waitsForHost ? <AskHost /> : (
+    <p role="status" className="shrink-0 pt-4 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">
+      {view.hostMode === 'auto' ? m.game_checking() : m.game_judging()}
+    </p>
+  );
+  // Письменный ответ нажавшего: пока его проверяют и до следующего нажатия, чтобы все успели прочитать.
+  const last = question?.group || question?.options.length ? undefined : question?.results.at(-1);
+  const written = question && question.answerText !== null ? { playerId: question.answeringId, text: question.answerText }
+    : last?.answer !== undefined && (step === 'open' || step === 'awaitReveal') ? { playerId: last.playerId, text: last.answer } : null;
   const auction = step === 'stake';
   const cat = step === 'secretGive' || step === 'secretPrice';
   const special = question && (auction || cat || (question.questionType === 'secretNoQuestion' && question.solo))
@@ -66,6 +76,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                     board={phase.board}
                     round={[roundOverline(phase.round.name, phase.round.index), roundTitle(phase.round.name, phase.round.index)].filter(Boolean).join(' · ')}
                     chooser={chooser}
+                    timer={phase.timer}
                     cellId={cellId}
                   />
                 </motion.div>
@@ -92,6 +103,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   phase={phase}
                   players={view.players}
                   question={<Content key={`${phase.round.index}:${phase.themeName}`} items={items} media={media} options={phase.options} optionsNow />}
+                  judging={judging}
                   answerContent={phase.answerContent ? <Content items={items} media={media} answers={phase.answers} /> : undefined}
                 />
               </>
@@ -134,13 +146,13 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
                   {question.group && step === 'groupAnswer' && (
                     <Submitted participants={question.group.participants} players={view.players} done={question.group.submitted} />
                   )}
-                  {step === 'groupJudge' && (
-                    <p role="status" className="shrink-0 pt-4 text-center font-semibold text-haze text-[length:calc(var(--u)*40)]">{m.game_judging()}</p>
-                  )}
+                  {step === 'groupJudge' && judging}
                   {question.group && !reveal && step === 'reveal' && question.options.length === 0 && question.results.length > 0 && (
                     <GroupAnswers results={question.results} players={view.players} />
                   )}
-                  {question.solo && question.step.kind === 'answering' && (
+                  {written && <WrittenAnswer player={view.players.find((p) => p.id === written.playerId)} text={written.text} />}
+                  {question.answerText !== null && judging}
+                  {question.solo && question.step.kind === 'answering' && question.answerText === null && (
                     <p role="status" className="shrink-0 pt-4 text-center font-semibold text-[length:calc(var(--u)*30)]">
                       {m.screen_answering({ name: answering?.name ?? '', win: question.solo.win })}
                     </p>

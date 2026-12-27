@@ -42,7 +42,7 @@ it('Сыграть ещё доступно только из итогов и с�
   expect(code(active, reset)).toBe('wrong_phase');
   const finished = run(active, { type: 'adjustScore', playerId: 'p1', score: 300, at: 1 },
     { type: 'skipRound', at: 2 }, { type: 'skipRound', at: 3 });
-  expect(run(finished, reset)).toEqual({ ...lobby, pack: null });
+  expect(run(finished, reset)).toEqual({ ...lobby, pack: null, stepAt: reset.at });
 });
 
 function code(state: State, action: Action): string {

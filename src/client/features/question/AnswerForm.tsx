@@ -1,15 +1,17 @@
-import { useState } from 'react';
-import { FINAL_ANSWER_MAX_LENGTH, type PhoneOption } from '../../../shared/game/index.ts';
+import { useEffect, useState } from 'react';
+import { FINAL_ANSWER_MAX_LENGTH, type PhoneOption, type TimerView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
+import { useCountdown } from '@/lib/hooks/use-countdown';
 import { playerText } from '@/lib/player-colors';
 import { cn } from '@/lib/utils';
+import { createAutoSend } from './auto-send.ts';
 import { OptionForm } from './OptionForm.tsx';
 
 /**
- * Письменный ответ на телефоне: финал и групповой вопрос (Fin-Phone-Answer, Fin-Phone-Answer-Done).
- * Текст или вариант; сданное можно изменить, пока ответили не все.
+ * Письменный ответ на телефоне: финал, групповой вопрос (Fin-Phone-Answer, Fin-Phone-Answer-Done) и ответ нажавшего
+ * при автоведущем. Текст или вариант; в финале и групповом сданное можно изменить, пока ответили не все.
  */
-export function AnswerForm({ heading, texts, options, answer, answerText, color, busy, countdown, onSubmit }: {
+export function AnswerForm({ heading, texts, options, answer, answerText, color, busy, countdown, autoSend = null, onSubmit }: {
   heading: string;
   texts: readonly string[];
   /** Пусто — ответ текстом. */
@@ -20,10 +22,15 @@ export function AnswerForm({ heading, texts, options, answer, answerText, color,
   color: number;
   busy: boolean;
   countdown: React.ReactNode;
+  /** Отсчёт, в конце которого набранное уходит само. */
+  autoSend?: TimerView | null;
   onSubmit: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(answer === null);
   const [text, setText] = useState(answer ?? '');
+  const remainingMs = useCountdown(autoSend)?.remainingMs ?? null;
+  const [sendOnZero] = useState(createAutoSend);
+  useEffect(() => sendOnZero(remainingMs, () => onSubmit(text)));
   if (!editing && answer !== null) {
     return (
       <>

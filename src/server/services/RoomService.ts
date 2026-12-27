@@ -3,6 +3,7 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   addRandomSpecials,
+  autoHostMove,
   createLobby,
   gameResult,
   nextDeadline,
@@ -129,19 +130,24 @@ export class RoomService implements HostPackUpload {
 
   /**
    * Комнаты с диска после перезапуска: все отключены, игра на паузе с момента последней записи (как без ведущего).
+   * Партия автоведущего продолжается сразу: её отсчёты идут с того места, где их застала остановка сервера.
    * Возвращение — по тем же коду и токенам; без подключений комната удаляется через `ROOM_IDLE_MS`.
    */
   restore(saved: readonly SavedRoom[]): void {
     for (const item of saved) {
       const players = item.state.players.map((player) => ({ ...player, connected: false }));
-      const paused = reduce({ ...item.state, players }, { type: 'setHostConnected', at: item.savedAt, connected: false });
+      const auto = item.state.hostMode === 'auto';
+      const paused = auto
+        ? reduce({ ...item.state, players, pausedAt: item.savedAt }, { type: 'setHostConnected', at: this.deps.now(), connected: true })
+        : reduce({ ...item.state, players }, { type: 'setHostConnected', at: item.savedAt, connected: false });
       if (!paused.ok) continue;
-      const offline = reduce(paused.state, { type: 'setScreenConnected', at: item.savedAt, connected: false });
+      const offline = reduce(paused.state, { type: 'setScreenConnected', at: auto ? this.deps.now() : item.savedAt, connected: false });
       if (!offline.ok) continue;
       const room = this.newRoom(offline.state, item.hostToken, item.selected);
       room.playerTokens = new Map(item.playerTokens);
       this.rooms.set(room.state.code, room);
       this.watchIdle(room);
+      this.reschedule(room);
     }
   }
 
@@ -299,6 +305,13 @@ export class RoomService implements HostPackUpload {
     this.sendHostView(room);
   }
 
+  /** Автоведущий подтверждает «Это я» сразу: спрашивать некого. */
+  acceptClaims(code: RoomCode): void {
+    const room = this.requireRoom(code);
+    if (room.state.hostMode !== 'auto') return;
+    for (const claim of [...room.claims]) this.resolveClaim(code, claim.id, true);
+  }
+
   /** Подтверждение отзывает старые токены игрока и выдаёт новый; отказ снимает запрос. */
   resolveClaim(code: RoomCode, claimId: string, accept: boolean): void {
     const room = this.requireRoom(code);
@@ -421,6 +434,10 @@ export class RoomService implements HostPackUpload {
       case 'next':
       case 'skipRound':
         this.dispatch(room, { type: intent.type, at, random: this.deps.random.fraction() });
+        return;
+      case 'setHostMode':
+        this.dispatch(room, { ...intent, at });
+        this.acceptClaims(code);
         return;
       default:
         this.dispatch(room, { ...intent, at });
@@ -691,16 +708,14 @@ export class RoomService implements HostPackUpload {
     }
   }
 
-  /** Один таймер по `nextDeadline`. */
+  /** Один таймер: на «время вышло» (`nextDeadline`) или ход автоведущего, что раньше. */
   private reschedule(room: Room, minDelay = 0): void {
     const { scheduler, now } = this.deps;
     if (room.deadlineTimer !== null) scheduler.clearTimeout(room.deadlineTimer);
     room.deadlineTimer = null;
 
-    const deadline = nextDeadline(room.state);
-    if (deadline) {
-      room.deadlineTimer = scheduler.setTimeout(() => this.onDeadline(room), Math.max(minDelay, deadline.at - now()));
-    }
+    const at = Math.min(nextDeadline(room.state)?.at ?? Infinity, autoHostMove(room.state)?.at ?? Infinity);
+    if (at < Infinity) room.deadlineTimer = scheduler.setTimeout(() => this.onDeadline(room), Math.max(minDelay, at - now()));
   }
 
   private onDeadline(room: Room): void {
@@ -709,7 +724,12 @@ export class RoomService implements HostPackUpload {
     // таймеры перепланируются после любой обработки, иначе шаг со сроком сам не закончится
     let minDelay = 0;
     try {
-      this.dispatch(room, { type: 'timeout', at: this.deps.now(), random: this.deps.random.fraction() });
+      const at = this.deps.now();
+      const random = this.deps.random.fraction();
+      const auto = autoHostMove(before, random);
+      // при равных сроках сначала «время вышло»
+      const autoFirst = auto && auto.at <= at && auto.at < (nextDeadline(before)?.at ?? Infinity);
+      this.dispatch(room, autoFirst ? { ...auto.move, at } : { type: 'timeout', at, random });
       // таймер сработал раньше срока (Date.now против монотонных таймеров): ставим заново, минимум через 1 мс
       if (room.state === before) minDelay = 1;
     } catch (error) {
@@ -723,8 +743,7 @@ export class RoomService implements HostPackUpload {
     room.hostGoneTimer = null;
     if (room.hostSockets > 0 || room.state.pausedAt !== null) return;
     try {
-      this.run(room, { type: 'setHostConnected', at: room.hostLeftAt, connected: false });
-      this.publish(room);
+      this.dispatch(room, { type: 'setHostConnected', at: room.hostLeftAt, connected: false });
     } catch (error) {
       this.deps.logger.error({ err: error, code: room.state.code }, 'host pause failed');
     }

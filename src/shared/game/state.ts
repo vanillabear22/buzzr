@@ -98,6 +98,13 @@ export const DEFAULT_SETTINGS: GameSettings = {
   optionsForAll: false,
 };
 
+/** Настройки автоведущего, пока их не меняли: ответ печатают, поэтому времени на него больше. */
+export const AUTO_SETTINGS: GameSettings = { ...DEFAULT_SETTINGS, answerSec: 30, openButtons: 'auto', questionTimer: 'afterShow' };
+
+/** Кто ведёт игру: человек с пульта или программа (`autoHostMove`). */
+export const HostMode = z.enum(['human', 'auto']);
+export type HostMode = z.infer<typeof HostMode>;
+
 /** Шаг вопроса. */
 /** Причина ожидания показа ответа. `noBuzz` и `correct` читаются из сохранений прежних версий. */
 export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
@@ -118,7 +125,14 @@ export const Step = z.discriminatedUnion('kind', [
     buzzTimedOut: z.literal(true).optional(),
   }),
   /** Отвечает победитель; `buzzes` — все нажатия (для показа отставания). */
-  z.object({ kind: z.literal('answering'), playerId: ParticipantId, startedAt: z.number(), buzzes: z.array(Buzz) }),
+  z.object({
+    kind: z.literal('answering'),
+    playerId: ParticipantId,
+    startedAt: z.number(),
+    buzzes: z.array(Buzz),
+    /** Письменный ответ при автоведущем: с ним шаг ждёт вердикта. */
+    text: z.string().optional(),
+  }),
   /**
    * Вопрос закончен, ответ ещё не показан: кнопки закрыты, ответ видит только ведущий,
    * он открывает его действием `reveal`. `wrong` — неверный ответ в вопросе с одним отвечающим.
@@ -313,7 +327,14 @@ export const State = z.object({
   pack: PackRef.nullable(),
   phase: Phase,
   game: Game.nullable(),
+  hostMode: HostMode.default('human'),
+  /** Действующие настройки; у второго режима свои, `setHostMode` меняет их местами. */
   settings: GameSettings.default(DEFAULT_SETTINGS),
+  idleSettings: GameSettings.default(AUTO_SETTINGS),
+  /** Начало текущего шага: от него автоведущий отсчитывает свой ход. */
+  stepAt: z.number().default(0),
+  /** Когда показан ответ: текст прочитан, звук и видео доиграли; `null` — ждём, пока сообщит экран. */
+  revealShownAt: ShownAt,
   /** Ведущий отключился: с этого момента игра стоит (connection, «Отключение ведущего»); `null` — идёт. */
   pausedAt: z.number().nullable().default(null),
   /** Открыт ли хоть один общий экран: без него ждать конца звука и видео не от кого. */
@@ -322,5 +343,8 @@ export const State = z.object({
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
-  return { code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, settings: DEFAULT_SETTINGS, pausedAt: null, screenConnected: false };
+  return {
+    code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, hostMode: 'human', settings: DEFAULT_SETTINGS,
+    idleSettings: AUTO_SETTINGS, stepAt: 0, revealShownAt: 0, pausedAt: null, screenConnected: false,
+  };
 }

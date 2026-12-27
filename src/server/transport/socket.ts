@@ -189,6 +189,7 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
       const { claimId } = rooms.claimPlayer(code, playerId);
       socket.data.claim = { code, claimId };
       void socket.join(roomNames.claim(code, claimId));
+      rooms.acceptClaims(code);
       return {};
     });
 

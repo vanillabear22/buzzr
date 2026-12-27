@@ -1,5 +1,5 @@
 import type { ContentItem, Question } from '../pack/index.ts';
-import type { GameSettings, Phase, Player, Step } from './state.ts';
+import type { GameSettings, HostMode, Phase, Player, Step } from './state.ts';
 
 /**
  * Общие правила спецвопросов: ими пользуются и reducer (валидация), и views (подсказки игроку).
@@ -39,9 +39,27 @@ export function nextInQueue(settings: GameSettings, buzzes: readonly { playerId:
   return buzzes.find((buzz) => !excluded.includes(buzz.playerId))?.playerId ?? null;
 }
 
-/** Вердикт системы: с вариантами — совпала ли метка с правильной; без них `null`, решает ведущий. */
-export function checkAnswer(question: Question, answer: string): boolean | null {
-  return question.options ? answer === question.answers[0] : null;
+/** Текст без регистра, ё, знаков препинания, кавычек и лишних пробелов. Минус перед числом остаётся: −5 и 5 — разные ответы. */
+function normalizeAnswer(text: string): string {
+  return text.normalize('NFKC').toLowerCase().replaceAll('ё', 'е')
+    .replace(/(?<![\p{L}\p{N}])[-−–—](?=\p{N})/gu, '\u2212')
+    .replace(/[.,;:!?…"'`«»„“”‚‘’()[\]{}/\\—–-]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Вердикт системы: с вариантами — совпала ли метка с правильной. Текст сверяется с ответами пакета только при
+ * автоведущем; `null` — решает ведущий.
+ */
+export function checkAnswer(question: Question, answer: string, hostMode: HostMode): boolean | null {
+  if (question.options) return answer === question.answers[0];
+  if (hostMode === 'human') return null;
+  if (answer.trim() === '') return false;
+  const text = normalizeAnswer(answer);
+  // от ответа из одних знаков («?») ничего не осталось: совпадением это не считается
+  if (text === '') return null;
+  const matches = (answers: readonly string[]) => answers.some((item) => normalizeAnswer(item) === text);
+  return matches(question.answers) ? true : matches(question.wrongAnswers) ? false : null;
 }
 
 /** Ответ строкой для людей: «метка. текст», у изображения — метка; без вариантов ответ как есть. */

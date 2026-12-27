@@ -160,7 +160,19 @@ describe('http', () => {
     expect(payload.safeParse({ type: 'updateSettings' }).success).toBe(false);
   });
 
-  it('player:buzz; выбора вопроса у игрока нет', () => {
+  it('автоведущий: режим с пульта, выбор вопроса и письменный ответ с телефона', () => {
+    const host = clientEvents['host:action'].payload;
+    expect(host.safeParse({ type: 'setHostMode', mode: 'auto' }).success).toBe(true);
+    expect(host.safeParse({ type: 'setHostMode', mode: 'ai' }).success).toBe(false);
+    const player = clientEvents['player:action'].payload;
+    expect(player.safeParse({ type: 'pick', themeIndex: 0, questionIndex: 2 }).success).toBe(true);
+    expect(player.safeParse({ type: 'pick', themeIndex: -1, questionIndex: 2 }).success).toBe(false);
+    expect(player.parse({ type: 'submitAnswer', text: '  Пушкин ' })).toEqual({ type: 'submitAnswer', text: 'Пушкин' });
+    expect(player.safeParse({ type: 'submitAnswer', text: '' }).success).toBe(true);
+    expect(player.safeParse({ type: 'submitAnswer', text: 'я'.repeat(201) }).success).toBe(false);
+  });
+
+  it('player:buzz; отдельного события выбора вопроса нет', () => {
     expect('player:pick' in clientEvents).toBe(false);
     expect(clientEvents['player:buzz'].payload.safeParse({}).success).toBe(true);
   });

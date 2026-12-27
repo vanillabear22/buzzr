@@ -38,6 +38,8 @@ export function resumeTimes(state: State, at: number): State {
   return {
     ...state,
     pausedAt: null,
+    stepAt: shift(state.stepAt),
+    revealShownAt: shown(state.revealShownAt),
     phase: phase(state.phase),
     game: game && { ...game, roundStartedAt: game.roundStartedAt === null ? null : shift(game.roundStartedAt) },
   };

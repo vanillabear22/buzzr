@@ -4,7 +4,7 @@ import { FINAL_ANSWER_MAX_LENGTH } from './config.ts';
 import type { ReduceResult } from './result.ts';
 import { checkAnswer, turnOrder } from './rules.ts';
 import { countdownStart } from './show.ts';
-import type { Game, Group, Phase, State, Step } from './state.ts';
+import type { Game, Group, HostMode, Phase, State, Step } from './state.ts';
 
 /** Письменные ответы участников: одна механика у финала и групповых вопросов раунда. */
 type Written = Pick<Group, 'participants' | 'answers' | 'verdicts'>;
@@ -13,7 +13,8 @@ type Written = Pick<Group, 'participants' | 'answers' | 'verdicts'>;
  * Принимает ответ участника, а без него (время вышло) считает недостающие ответы пустыми. Когда сдали все,
  * выставляет вердикты системы. `null` — ответ слишком длинный или не из вариантов.
  */
-export function takeAnswer(question: Question | undefined, written: Written, sent: { playerId: string; text: string } | null) {
+export function takeAnswer(question: Question | undefined, written: Written, hostMode: HostMode,
+  sent: { playerId: string; text: string } | null) {
   const { participants } = written;
   const answers = { ...written.answers };
   const verdicts = { ...written.verdicts };
@@ -25,7 +26,7 @@ export function takeAnswer(question: Question | undefined, written: Written, sen
   } else for (const id of participants) answers[id] ??= '';
   const done = participants.every((id) => answers[id] !== undefined);
   if (done) for (const id of participants) {
-    const correct = question ? checkAnswer(question, answers[id] ?? '') : null;
+    const correct = question ? checkAnswer(question, answers[id] ?? '', hostMode) : null;
     if (correct !== null) verdicts[id] = correct;
   }
   return { answers, verdicts, done };
@@ -93,7 +94,7 @@ export function playGroup(state: State, phase: QuestionPhase, group: Group, game
     return change({ stakes: taken.stakes }, taken.done ? { kind: 'reading', startedAt: action.at } : step);
   }
   if (action.type === 'groupStake') return wrong;
-  const taken = takeAnswer(question, group, action.type === 'timeout' ? null : action);
+  const taken = takeAnswer(question, group, state.hostMode, action.type === 'timeout' ? null : action);
   if (!taken) return wrong;
   const { answers, verdicts, done } = taken;
   const answeredAt = action.type === 'timeout' ? group.answeredAt : { ...group.answeredAt, [action.playerId]: action.at };

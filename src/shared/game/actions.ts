@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
-import { GameSettings, MediaNames, PackRef, ParticipantId, PlayerName, Stars } from './state.ts';
+import { GameSettings, HostMode, MediaNames, PackRef, ParticipantId, PlayerName, Stars } from './state.ts';
 
 /**
  * Действия над состоянием. `at` — время получения сервером (мс), reducer сам времени не измеряет.
@@ -38,8 +38,8 @@ export const Action = z.discriminatedUnion('type', [
   /** Ведущий: заставка → табло; показ ответа → следующий вопрос/раунд. */
   /** `random` — выбор выбирающего среди игроков с наименьшим счётом, если переход начинает новый раунд. */
   z.object({ type: z.literal('next'), at, random: random.optional() }),
-  /** Без `playerId` — ведущий выбирает за игрока с ходом. */
-  z.object({ type: z.literal('pick'), at, themeIndex: index, questionIndex: index }),
+  /** `by` — игрок с ходом, только при автоведущем. */
+  z.object({ type: z.literal('pick'), at, by, themeIndex: index, questionIndex: index }),
   z.object({ type: z.literal('openButtons'), at }),
   /** Вопрос из нескольких изображений: следующее или все сразу. */
   z.object({ type: z.literal('showFrames'), at, all: z.boolean() }),
@@ -49,6 +49,8 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('judge'), at, correct: z.boolean() }),
   /** Отвечающий выбрал вариант на телефоне: вердикт выносит система. */
   z.object({ type: z.literal('chooseOption'), at, by: ParticipantId, label: z.string() }),
+  /** Отвечающий написал ответ: только при автоведущем и в вопросе без вариантов. */
+  z.object({ type: z.literal('submitAnswer'), at, by: ParticipantId, text: z.string() }),
   z.object({ type: z.literal('reveal'), at }),
   /** Абсолютное значение счёта. */
   z.object({ type: z.literal('adjustScore'), at, playerId: ParticipantId, score: z.number() }),
@@ -67,7 +69,9 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('groupStake'), at, playerId: ParticipantId, amount: z.int() }),
   z.object({ type: z.literal('groupAnswer'), at, playerId: ParticipantId, text: z.string() }),
   z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
-  /** Только лобби: заменяет настройки партии. */
+  /** Кто ведёт игру; в любой фазе, отменой не откатывается. */
+  z.object({ type: z.literal('setHostMode'), at, mode: HostMode }),
+  /** Заменяет настройки текущего режима. */
   z.object({ type: z.literal('updateSettings'), at, settings: GameSettings }),
   /** Только из `finished`: назад в лобби, счёт 0, пакет и игроки сохраняются. */
   z.object({ type: z.literal('resetToLobby'), at }),

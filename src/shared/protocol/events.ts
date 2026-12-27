@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostView, PlayerPublic, PlayerView, RandomSpecials, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
+import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostMode, HostView, PlayerPublic, PlayerView, RandomSpecials, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackInfo } from './http.ts';
@@ -70,7 +70,9 @@ export const HostIntent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stake'), bid: BidInput }),
   z.object({ type: z.literal('removeTheme'), themeIndex: Index }),
   z.object({ type: z.literal('groupJudge'), playerId: Id, correct: z.boolean() }),
-  /** Настройки партии; меняются в любой фазе, идущие отсчёты пересчитываются. */
+  /** Забрать управление у автоведущего или вернуть его; в любой фазе. */
+  z.object({ type: z.literal('setHostMode'), mode: HostMode }),
+  /** Настройки текущего режима; меняются в любой фазе, идущие отсчёты пересчитываются. */
   z.object({ type: z.literal('updateSettings'), settings: GameSettings }),
   /** «Сыграть ещё»: из итогов в лобби. */
   z.object({ type: z.literal('playAgain') }),
@@ -81,6 +83,9 @@ export type HostIntent = z.infer<typeof HostIntent>;
 
 /** Намерения игрока в вопросе, финале и итогах; `playerId` берётся из сокета, не из payload. */
 export const PlayerIntent = z.discriminatedUnion('type', [
+  /** Выбрать вопрос и написать ответ после нажатия — только при автоведущем. */
+  z.object({ type: z.literal('pick'), themeIndex: Index, questionIndex: Index }),
+  z.object({ type: z.literal('submitAnswer'), text: z.string().trim().max(FINAL_ANSWER_MAX_LENGTH) }),
   z.object({ type: z.literal('giveSecret'), targetId: Id }),
   z.object({ type: z.literal('choosePrice'), price: Amount }),
   z.object({ type: z.literal('stake'), bid: BidInput }),
@@ -169,8 +174,7 @@ export const clientEvents = {
   'screen:mediaStatus': { payload: MediaStatus, ack: Empty },
   /** Экран показал вопрос до конца: текст прочитан, звук и видео доиграли. `context` — `mediaContext` из его view. */
   'screen:questionShown': { payload: z.object({ context: MediaContext }), ack: Empty },
-  /** Игрок с ходом выбирает вопрос (иначе `not_your_turn`). */
-  /** Действие игрока в спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
+  /** Действие игрока в вопросе, спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
   'player:action': { payload: PlayerIntent, ack: Empty },
   /** Нажатие кнопки; время фиксирует сервер. */
   'player:buzz': { payload: Empty, ack: Empty },

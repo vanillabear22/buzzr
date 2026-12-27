@@ -4,9 +4,11 @@ import type { ImportWarning } from '../../../shared/protocol/index.ts';
 import { Reveal } from '@/features/bids/FinalScreen';
 import { GroupAnswers, Submitted } from '@/features/bids/GroupTiles';
 import { SecretStake, StakeForm } from '@/features/bids/StakeForm';
+import { PhoneBoard } from '@/features/board/PhoneBoard';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { OptionForm } from '@/features/question/OptionForm';
 import { Content } from '@/features/question/QuestionStage';
+import { AskHost, WrittenAnswer } from '@/features/question/WrittenAnswer';
 import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
 import { BarDivider, BottomBar, TopBar, barPill } from '@/ui/app-bar';
@@ -44,6 +46,9 @@ const players: PlayerPublic[] = ['Аня', 'Боря', 'Константин', '
   .map((name, i) => ({ id: `p${i}`, name, color: i, score: 0, connected: true }));
 const groupResults = ['Берлин', 'Париж', LONG, '', 'берлин', 'Рим', 'Берлин', 'Бонн']
   .map((answer, i) => ({ playerId: `p${i}`, answer, correct: /берлин/i.test(answer), delta: 0 }));
+const board = { themes: ['Столицы', 'Кино девяностых и нулевых', LONG].map((name, t) => ({
+  name, cells: [100, 200, 300, 400, 1000].map((price, questionIndex) => ({ questionIndex, price, played: questionIndex < t })),
+})) };
 const chose = (labels: string, right: string) => [...labels].map((answer, i) => ({ playerId: `p${i}`, answer, correct: answer === right }));
 const optionDemos: { title: string; question: string; options: OptionView[]; results?: { playerId: string; correct: boolean; answer: string }[]; group?: boolean }[] = [
   { title: '2 варианта', question: 'Земля круглая?', options: ['Правда', 'Ложь'].map(textOption) },
@@ -231,6 +236,20 @@ export function Component() {
                 options={[{ label: 'A', text: 'Париж' }, { label: 'B', text: LONG }, { label: 'C', text: null }]}>
                 <p className="text-[21px] font-medium">Столица Германии?</p>
               </OptionForm>
+            </div>
+          </div>
+        </Section>
+        <Section title="Автоведущий: табло на телефоне, письменный ответ на экране">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className={`w-[340px] rounded-2xl p-5 text-ink ${playerBg(2)}`}>
+              <PhoneBoard board={board} color={2} busy={false} onPick={() => undefined} />
+            </div>
+            <div className="[container-type:inline-size]">
+              <div className="rounded-xl bg-stage p-6 [--spacing:calc(var(--u)*4)] [--u:calc(100cqw/1920)]">
+                <WrittenAnswer player={players[0]} text="Берлин" />
+                <WrittenAnswer player={players[1]} text={LONG} />
+                <AskHost />
+              </div>
             </div>
           </div>
         </Section>

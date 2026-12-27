@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { BoardView, HostView } from '../../../shared/game/index.ts';
 import { m } from '@/i18n';
 import { roundOverline, roundTitle } from '@/lib/format';
 import { finalDeltas, questionDeltas } from '@/lib/question-deltas';
 import { useGameStore } from '@/lib/store';
 import { ActionBar } from './ActionBar.tsx';
+import { cardClosed, cardKey } from './closed-card.ts';
 import { FinishedPanel } from './FinishedPanel.tsx';
 import { HostBoard } from './HostBoard.tsx';
 import { HostJournal } from './HostJournal.tsx';
@@ -28,7 +30,7 @@ function roundSummary(board: BoardView): string {
 
 /** Пульт игры (Host-Game-*): шапка, слева сцена и панель шага, справа счёт. Только отображает view и шлёт намерения. */
 export function HostGame({ view, status, renderControls }: { view: HostView; status?: React.ReactNode; renderControls: (
-  view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean
+  view: HostView, run: ReturnType<typeof useHostIntent>['run'], busy: boolean, onOpenCard: (() => void) | undefined
 ) => React.ReactNode }) {
   const { run, removePlayer, busy: pending, error } = useHostIntent();
   // hostReady: связь есть и сервер уже признал сокет ведущим (после resume), иначе действие получит forbidden
@@ -37,6 +39,8 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
   const busy = pending || !online;
   useHostHotkeys(view, run);
   const { phase } = view;
+  const [openedCard, setOpenedCard] = useState<string | null>(null);
+  const onOpenCard = cardClosed(view, openedCard) ? () => setOpenedCard(cardKey(view)) : undefined;
   const clips = activeClips(phase);
   const special = phase.kind === 'question' && ['secretGive', 'secretPrice', 'stake'].includes(phase.step.kind);
   const screenMedia = useScreenMedia(clips.length > 0 ? view.mediaContext : null);
@@ -94,7 +98,13 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
             )}
             {phase.kind === 'question' && (special
               ? <HostSpecial view={view} phase={phase} busy={busy} run={run} />
-              : <QuestionCard phase={phase} />)}
+              : <QuestionCard phase={phase} onOpen={onOpenCard} />)}
+            {phase.kind === 'question' && phase.answerText !== null && (
+              <section aria-label={m.host_player_answer()} className="flex shrink-0 items-baseline gap-3 rounded-xl bg-stage px-6 py-4">
+                <h3 className="shrink-0 text-xs text-haze">{m.host_player_answer()}</h3>
+                <p className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere">{phase.answerText || m.common_no_answer()}</p>
+              </section>
+            )}
             <ScreenMediaPanel media={screenMedia} clips={clips} />
             {phase.kind === 'finished' && (
               <>
@@ -102,7 +112,7 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
                 <span className="flex-1" />
               </>
             )}
-            {renderControls(view, run, busy)}
+            {renderControls(view, run, busy, onOpenCard)}
             {phase.kind === 'question' && <HostJournal phase={phase} players={view.players} hidden />}
           </div>
           {!special && <ActionBar view={view} busy={busy} run={run} playing={playingClip?.kind} />}

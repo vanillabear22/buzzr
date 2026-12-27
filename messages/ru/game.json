@@ -19,6 +19,8 @@
   "game_stake_place": "Поставить",
   "game_final_remover": "Вычёркивает",
   "game_judging": "Ведущий проверяет ответы",
+  "game_checking": "Проверяем ответы",
+  "game_ask_host": "Подойдите к ноутбуку и откройте пульт: нужно решить, верен ли ответ",
   "game_theme_removed_sr": "— вычеркнута",
   "game_give_secret": "Кому передать вопрос?",
   "game_price_range": "Цена {min}–{max}, шаг {step}",

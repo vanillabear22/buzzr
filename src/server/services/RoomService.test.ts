@@ -601,6 +601,100 @@ describe('RoomService', () => {
       });
     });
 
+    describe('автоведущий', () => {
+      async function autoGame(env = setup()) {
+        const game = await inGame(env);
+        await game.rooms.hostAction(game.code, { type: 'setHostMode', mode: 'auto' });
+        return game;
+      }
+
+      it('ходит сам одним таймером, закрытый пульт его не останавливает', async () => {
+        const env = await autoGame();
+        const { rooms, code, clock } = env;
+        rooms.hostEntered(code);
+        rooms.disconnect({ code, role: 'host' });
+        clock.advance(4999);
+        expect(stepOf(rooms, code)).toBe('roundIntro');
+        clock.advance(1);
+        expect(stepOf(rooms, code)).toBe('board');
+        expect(rooms.screenView(code).hostConnected).toBe(true);
+        // время хода вышло: случайный вопрос
+        clock.advance(30_000);
+        expect(stepOf(rooms, code)).toBe('reading');
+      });
+
+      it('игрок с ходом выбирает вопрос, нажимает и пишет ответ', async () => {
+        const { rooms, code, clock, ids } = await autoGame();
+        const [first, second] = ids as [string, string];
+        clock.advance(5000);
+        expect(() => rooms.playerAction(code, second, { type: 'pick', themeIndex: 0, questionIndex: 1 })).toThrowError(expect.objectContaining({ code: 'not_your_turn' }));
+        rooms.playerAction(code, first, { type: 'pick', themeIndex: 0, questionIndex: 1 });
+        clock.advance(2500);
+        rooms.buzz(code, second);
+        clock.advance(30);
+        rooms.playerAction(code, second, { type: 'submitAnswer', text: 'ОТВЕТ q2' });
+        expect(rooms.hostView(code).players[1]?.score).toBe(200);
+        clock.advance(5000);
+        expect(rooms.hostView(code).phase).toMatchObject({ kind: 'board', chooserId: second });
+      });
+
+      it('равные сроки: сначала «время вышло», ход не делается', async () => {
+        const env = await autoGame();
+        const { rooms, code, clock } = env;
+        await rooms.hostAction(code, { type: 'updateSettings', settings: { ...DEFAULT_SETTINGS, roundMin: 1, stakeSec: 60 } });
+        clock.advance(5000 + 60_000);
+        // раунд закончился по времени, случайный вопрос не открыт
+        expect(rooms.hostView(code).phase).toMatchObject({ kind: 'roundIntro', round: { index: 3 } });
+      });
+
+      it('сбойный ход пишется в лог и повторяется не раньше чем через секунду', async () => {
+        const env = await autoGame();
+        const { rooms, code, clock, broadcaster, logger } = env;
+        const send = vi.spyOn(broadcaster, 'sendToScreens').mockImplementation(() => { throw new Error('boom'); });
+        clock.advance(5000);
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        clock.advance(999);
+        expect(logger.error).toHaveBeenCalledTimes(1);
+        send.mockRestore();
+        clock.advance(60_000);
+        expect(stepOf(rooms, code)).not.toBe('roundIntro');
+      });
+
+      it('перезапуск сервера продолжает партию с того же места', async () => {
+        const saved: SavedRoom[] = [];
+        const env = setup();
+        const rooms = env.build({ store: { save: (room) => void saved.push(room), remove: vi.fn() } });
+        const { code, clock } = await autoGame({ ...env, rooms });
+        clock.advance(2000);
+        const last = JSON.parse(JSON.stringify({ ...saved.at(-1), savedAt: clock.time })) as SavedRoom;
+        clock.time += 600_000;
+        const restarted = env.build();
+        restarted.restore([last]);
+        clock.advance(2999);
+        expect(stepOf(restarted, code)).toBe('roundIntro');
+        clock.advance(1);
+        expect(stepOf(restarted, code)).toBe('board');
+      });
+
+      it('«Это я» подтверждается сразу, ждавшие запросы — при переключении; подключённого занять нельзя', async () => {
+        const env = await inGame();
+        const { rooms, code, ids, broadcaster } = env;
+        const [first, second] = ids as [string, string];
+        const token = rooms.playerToken(code, first);
+        rooms.disconnect({ code, role: 'player', id: first });
+        const { claimId } = rooms.claimPlayer(code, first);
+        expect(broadcaster.claimResults).toEqual([]);
+        await rooms.hostAction(code, { type: 'setHostMode', mode: 'auto' });
+        expect(broadcaster.claimResults).toMatchObject([{ claimId, result: { playerId: first } }]);
+        expect(() => rooms.resumePlayer(code, token)).toThrowError(expect.objectContaining({ code: 'not_found' }));
+        expect(() => rooms.claimPlayer(code, second)).toThrowError(expect.objectContaining({ code: 'player_connected' }));
+        rooms.claimPlayer(code, first);
+        rooms.acceptClaims(code);
+        expect(broadcaster.claimResults).toHaveLength(2);
+        expect(rooms.hostView(code).claims).toEqual([]);
+      });
+    });
+
     it('по таймеру заканчивает отсчёт и принимает позднее нажатие', async () => {
       const env = await inGame();
       const { rooms, code, clock, broadcaster } = env;

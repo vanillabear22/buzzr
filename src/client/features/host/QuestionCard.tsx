@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { m } from '@/i18n';
 import { questionTypeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Button } from '@/ui/button';
 import { AnswerBlock } from './AnswerBlock.tsx';
 import { ContentList } from './ContentList.tsx';
 
@@ -17,8 +18,11 @@ function counter(board: QuestionPhase['board']): { n: number; total: number } {
 
 const pill = 'rounded-md bg-muted px-2 py-[3px] text-xs font-medium whitespace-nowrap text-haze';
 
-/** Вопрос для ведущего (HostQuestionCard): тема, цена, тип, контент и ответ, который видит только он. */
-export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
+/**
+ * Вопрос для ведущего (HostQuestionCard): тема, цена, тип, контент и ответ, который видит только он.
+ * `onOpen` — карточка закрыта (автоведущий): вместо вопроса и ответов кнопка.
+ */
+export function QuestionCard({ phase, onOpen }: { phase: QuestionPhase | FinalPhase; onOpen?: (() => void) | undefined }) {
   const final = phase.kind === 'final';
   return (
     <article className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto rounded-xl bg-stage p-7">
@@ -29,6 +33,11 @@ export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
         <span className="flex-1" />
         {!final && <span className="text-xs text-haze">{m.common_question_position(counter(phase.board)).toLowerCase()}</span>}
       </header>
+      {onOpen ? (
+        <div className="flex flex-1 items-center justify-center">
+          <Button type="button" variant="secondary" size="main" onClick={onOpen}>{m.host_card_open()}</Button>
+        </div>
+      ) : <>
       <section aria-label={m.common_question()} className="flex-1">
         <ContentList items={phase.content} frames={final ? null : phase.frames} />
         {phase.options.length > 0 && (
@@ -50,6 +59,7 @@ export function QuestionCard({ phase }: { phase: QuestionPhase | FinalPhase }) {
           <ContentList items={phase.answerContent} />
         )}
       </AnswerBlock>
+      </>}
     </article>
   );
 }

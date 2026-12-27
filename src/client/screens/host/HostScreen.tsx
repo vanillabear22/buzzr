@@ -75,7 +75,7 @@ export function HostScreen() {
   return (
     <div className="flex h-dvh min-h-[560px] flex-col text-sm">
       <ConnectionBanner role="host" />
-      <HostGame view={view} status={session.status === 'ready' && !error ? null : status} renderControls={(game, run, busy) => <StageControls view={game} run={run} busy={busy} />} />
+      <HostGame view={view} status={session.status === 'ready' && !error ? null : status} renderControls={(game, run, busy, onOpenCard) => <StageControls view={game} run={run} busy={busy} onOpenCard={onOpenCard} />} />
     </div>
   );
 }

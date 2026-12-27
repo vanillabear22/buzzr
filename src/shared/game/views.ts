@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { finalTimer } from './final.ts';
+import { finalAnswerShown } from './show.ts';
+import { autoTurnTimer, unjudgedPlayers } from './auto-host.ts';
 import { shownFrames } from './frames.ts';
 import { answerText, contentHidden, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase, Group } from './state.ts';
 import { questionTimer, roundEnd } from './timers.ts';
 import { ContentItem, PriceRange, QuestionType, type Question, type Round } from '../pack/index.ts';
-import { AnswerResult, AwaitRevealReason, GameSettings, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
+import { AnswerResult, AwaitRevealReason, GameSettings, HostMode, PackRef, ParticipantId, Player, PlayerStats, RoomCode, type Game, type State } from './state.ts';
 
 /**
  * Представления состояния по ролям. Строятся только из полей State; токенов в State нет,
@@ -118,6 +120,8 @@ const PlayerControls = z.discriminatedUnion('kind', [
     canAllIn: z.boolean(),
   }),
   z.object({ kind: z.literal('chooseOption'), options: z.array(PhoneOption) }),
+  /** Письменный ответ нажавшего при автоведущем. */
+  z.object({ kind: z.literal('submitAnswer') }),
   /** Тайная ставка в вопросе `stakeAll`. */
   z.object({ kind: z.literal('groupStake'), min: z.int().nonnegative(), max: z.number().nonnegative() }),
   /** Письменный ответ в групповом вопросе; `options` пусто — текстом. */
@@ -137,6 +141,9 @@ const FinalRevealedView = z.object({
 });
 type FinalRevealedView = z.infer<typeof FinalRevealedView>;
 
+/** Письменный ответ не с чем сверить: игра стоит, пока человек не вынесет вердикт с пульта. */
+const WaitsForHost = z.boolean();
+
 /** Всё, что видят все роли. Ставки и ответы нераскрытых участников сюда не входят. */
 const FinalBase = {
   kind: z.literal('final'),
@@ -154,6 +161,7 @@ const FinalBase = {
   themeName: z.string().nullable(),
   /** Только уже раскрытые участники. */
   revealed: z.array(FinalRevealedView),
+  waitsForHost: WaitsForHost,
 };
 
 /** Групповой вопрос для всех ролей: кто играет и кто сдал ответ, без самих ответов. */
@@ -186,6 +194,9 @@ const QuestionBase = {
   secret: SecretView.nullable(),
   auction: AuctionView.nullable(),
   group: GroupView.nullable(),
+  /** Письменный ответ отвечающего, пока по нему нет вердикта. */
+  answerText: z.string().nullable(),
+  waitsForHost: WaitsForHost,
 };
 
 /** Элементы `content` с `start` до `end` сейчас на экране; `null` — кадров нет, порядок ведёт сам экран. */
@@ -193,7 +204,9 @@ const Frames = z.object({ start: z.int().nonnegative(), end: z.int().nonnegative
 
 const LobbyPhase = z.object({ kind: z.literal('lobby') });
 const RoundIntroPhase = z.object({ kind: z.literal('roundIntro'), ...GameBase });
-const BoardPhase = z.object({ kind: z.literal('board'), ...GameBase });
+/** `timer` — время хода выбирающего, только при автоведущем. */
+const BoardBase = { kind: z.literal('board'), ...GameBase, timer: TimerView.nullable() };
+const BoardPhase = z.object(BoardBase);
 const FinalEntry = z.object({
   playerId: ParticipantId,
   /** Предел ставки, зафиксированный до правок счёта; `null` — вопрос без ставок. */
@@ -277,7 +290,7 @@ export type ButtonState = z.infer<typeof ButtonState>;
 export const PlayerPhaseView = z.discriminatedUnion('kind', [
   LobbyPhase,
   z.object({ kind: z.literal('roundIntro'), ...GameBase }),
-  z.object({ kind: z.literal('board'), ...GameBase, myTurn: z.boolean() }),
+  z.object({ ...BoardBase, myTurn: z.boolean() }),
   z.object({
     kind: z.literal('question'),
     round: RoundView,
@@ -297,6 +310,8 @@ export const PlayerPhaseView = z.discriminatedUnion('kind', [
     secret: SecretView.nullable(),
     auction: AuctionView.nullable(),
     group: GroupView.nullable(),
+    answerText: z.string().nullable(),
+    waitsForHost: WaitsForHost,
     /** Своя ставка (`null` — её нет) и ответ в групповом вопросе (`answerText` — для показа); `null` — не участвует. */
     me: z.object({ stake: z.int().nonnegative().nullable(), answer: z.string().nullable(), answerText: z.string().nullable() }).nullable(),
     /** Что этот игрок может сделать сейчас (передать, выбрать цену, ставка). */
@@ -342,6 +357,8 @@ export const HostView = z.object({
   phase: HostPhaseView,
   mediaContext: z.string().nullable(),
   canUndo: z.boolean(),
+  hostMode: HostMode,
+  /** Настройки текущего режима. */
   settings: GameSettings,
   /** Время раунда: от `startedAt` на `durationMs`; `null`, если ограничения нет, раунд не начат или идёт финал. */
   roundTimer: TimerView.nullable(),
@@ -361,6 +378,7 @@ export const ScreenView = z.object({
   showPlayerScores: z.boolean(),
   showScreenParticipants: z.boolean(),
   pack: PackRef.nullable(),
+  hostMode: HostMode,
   phase: ScreenPhaseView,
   mediaContext: z.string().nullable(),
   /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
@@ -375,6 +393,7 @@ export const PlayerView = z.object({
   players: z.array(PlayerPublic),
   showPlayerScores: z.boolean(),
   pack: PackRef.nullable(),
+  hostMode: HostMode,
   phase: PlayerPhaseView,
   /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
   hostConnected: z.boolean(),
@@ -488,6 +507,8 @@ function controlsFor(state: State, phase: QuestionPhase, question: Question, id?
   // только самому отвечающему: ведущий за него не выбирает, а выносит вердикт
   if (step.kind === 'answering' && question.options && id === step.playerId)
     return { kind: 'chooseOption', options: phoneOptions(question) };
+  if (step.kind === 'answering' && state.hostMode === 'auto' && id === step.playerId && step.text === undefined)
+    return { kind: 'submitAnswer' };
   if (step.kind === 'groupStake' && id !== undefined && phase.group?.participants.includes(id))
     return { kind: 'groupStake', min: question.price, max: phase.group.stakeLimits[id] ?? question.price };
   if (step.kind === 'groupAnswer' && id !== undefined && phase.group?.participants.includes(id))
@@ -526,11 +547,6 @@ function finalQuestionVisible(phase: FinalPhase): boolean {
   return phase.step.kind !== 'remove' && phase.step.kind !== 'stake';
 }
 
-/** Правильный ответ финала — после раскрытия последнего участника (final-round, У6). */
-function finalAnswerShown(phase: FinalPhase): boolean {
-  return phase.step.kind === 'reveal' && phase.revealed >= phase.revealOrder.length;
-}
-
 function finalAnswerContent(phase: FinalPhase, question: Question | undefined): readonly ContentItem[] | null {
   return finalAnswerShown(phase) && question?.answerContent.some(item => item.kind !== 'html')
     ? question.answerContent : null;
@@ -559,7 +575,7 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     price: phase.solo?.win ?? question.price,
     step: questionStepView(phase.step),
     excluded: [...phase.excluded],
-    timer: timerView(questionTimer(state, phase.step), state),
+    timer: timerView(sentAnswer(phase) === null ? questionTimer(state, phase.step) ?? autoTurnTimer(state) : null, state),
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     solo: phase.solo && { ...phase.solo },
@@ -569,7 +585,13 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     auction,
     group: phase.group && { participants: [...phase.group.participants], submitted: Object.keys(phase.group.answers),
       staked: phase.group.stakes && Object.keys(phase.group.stakes) },
+    answerText: sentAnswer(phase),
+    waitsForHost: unjudgedPlayers(state).length > 0,
   };
+}
+
+function sentAnswer({ step }: QuestionPhase): string | null {
+  return step.kind === 'answering' ? step.text ?? null : null;
 }
 
 function finalData(state: State, phase: FinalPhase) {
@@ -587,6 +609,7 @@ function finalData(state: State, phase: FinalPhase) {
     revealed: phase.revealOrder.slice(0, phase.revealed).map(playerId => ({
       playerId, answer: answerText(question, phase.answers[playerId] ?? ''), stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
     })),
+    waitsForHost: unjudgedPlayers(state).length > 0,
   };
   return { base, question, content: finalQuestionVisible(phase) ? question?.content ?? [] : [],
     answers: finalAnswerShown(phase) ? answerTexts(question) : null };
@@ -732,8 +755,9 @@ function hostPhaseShared(
     case 'lobby':
       return { kind: 'lobby' };
     case 'roundIntro':
+      return { kind: 'roundIntro', ...gameBase(state) };
     case 'board':
-      return { kind: phase.kind, ...gameBase(state) };
+      return { kind: 'board', ...gameBase(state), timer: timerView(autoTurnTimer(state), state) };
     case 'finished':
       return { kind: 'finished', stats: finishedStats(state) };
   }
@@ -776,7 +800,7 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
     case 'roundIntro':
       return { kind: 'roundIntro', ...gameBase(state) };
     case 'board':
-      return { kind: 'board', ...gameBase(state), myTurn: requireGame(state).chooserId === playerId };
+      return { kind: 'board', ...gameBase(state), timer: timerView(autoTurnTimer(state), state), myTurn: requireGame(state).chooserId === playerId };
     case 'finished':
       return { kind: 'finished', stats: finishedStats(state) };
     case 'final': {
@@ -801,7 +825,7 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
         price: base.price,
         step: questionStepView(phase.step),
         excluded: [...phase.excluded],
-        timer: timerView(questionTimer(state, phase.step), state),
+        timer: base.timer,
         buzzes: questionBuzzes(phase),
         answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
         solo: phase.solo && { ...phase.solo },
@@ -810,6 +834,8 @@ function playerPhase(state: State, playerId: string): PlayerPhaseView {
         secret: base.secret,
         auction: base.auction,
         group: base.group,
+        answerText: base.answerText,
+        waitsForHost: base.waitsForHost,
         me: phase.group?.participants.includes(playerId)
           ? { stake: phase.group.stakes?.[playerId] ?? null, answer: phase.group.answers[playerId] ?? null, answerText: writtenAnswer(phase.group, question, playerId) } : null,
         controls: controlsFor(state, phase, question, playerId),
@@ -856,6 +882,7 @@ export function toHostView(state: State, now: number, claims: HostView['claims']
     phase: hostPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
     canUndo: state.phase.kind !== 'finished' && (state.game?.history.length ?? 0) > 0,
+    hostMode: state.hostMode,
     settings: { ...state.settings },
     roundTimer: hostRoundTimer(state),
     hostConnected: state.pausedAt === null,
@@ -872,6 +899,7 @@ export function toScreenView(state: State, now: number): ScreenView {
     showPlayerScores: state.settings.showPlayerScores,
     showScreenParticipants: state.settings.showScreenParticipants,
     pack: packRef(state.pack),
+    hostMode: state.hostMode,
     phase: screenPhase(state),
     mediaContext: screenMediaTarget(state)?.context ?? null,
     hostConnected: state.pausedAt === null,
@@ -889,6 +917,7 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     players: state.players.map((player) => maskedPlayer(player, player.id === playerId || scoresPublic(state))),
     showPlayerScores: state.settings.showPlayerScores,
     pack: packRef(state.pack),
+    hostMode: state.hostMode,
     phase: playerPhase(state, playerId),
     hostConnected: state.pausedAt === null,
     rating: playerRating(state, playerId),
