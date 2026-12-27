@@ -9,6 +9,8 @@ import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { OptionForm } from '@/features/question/OptionForm';
 import { Content } from '@/features/question/QuestionStage';
 import { VerdictReasons } from '@/features/host/VerdictReasons';
+import { TalkStrip } from '@/features/talk/HostTalk';
+import { SayToHost } from '@/features/talk/SayToHost';
 import { AskHost, WrittenAnswer } from '@/features/question/WrittenAnswer';
 import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
@@ -255,6 +257,23 @@ export function Component() {
                 <WrittenAnswer player={players[1]} text={LONG} />
                 <AskHost />
               </div>
+            </div>
+          </div>
+        </Section>
+        <Section title="Разговор с ИИ-ведущим: сообщения и фраза на экране, строка на телефоне">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="[container-type:inline-size]">
+              <div className="flex flex-col gap-6 rounded-xl bg-background p-6 [--spacing:calc(var(--u)*4)] [--u:calc(100cqw/1920)]">
+                <TalkStrip players={players} talk={{ messages: [{ from: players[0]?.id ?? '', text: 'Я же правильно сказал!' }], remark: { text: 'Правильно, но на минуту позже, чем нужно.' } }} />
+                <TalkStrip players={players} talk={{ messages: players.slice(0, 3).map(({ id }) => ({ from: id, text: LONG })), remark: { text: `${LONG} ${LONG}` } }} />
+                <TalkStrip players={players} talk={{ messages: [{ from: players[1]?.id ?? '', text: 'Ау' }], remark: { text: null } }} />
+              </div>
+            </div>
+            <div className={`flex w-[340px] flex-col gap-4 rounded-2xl p-5 text-ink ${playerBg(1)}`}>
+              <SayToHost say={{ pause: null, unwelcome: false }} busy={false} error={null} onSay={() => Promise.resolve(true)} />
+              {[false, true].map((unwelcome) => (
+                <SayToHost key={String(unwelcome)} say={{ pause: { startedAt: 0, durationMs: 72_000, pausedAt: 0 }, unwelcome }} busy={false} error={null} onSay={() => Promise.resolve(true)} />
+              ))}
             </div>
           </div>
         </Section>

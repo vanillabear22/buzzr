@@ -30,6 +30,7 @@
   "play_claim_title": "Уже играли? Вернитесь на своё место",
   "play_claim_me": "Это я",
   "play_claim_waiting": "Ждём подтверждения ведущего…",
+  "screen_host_silent": "Ведущий промолчал",
   "screen_answering": "Отвечает {name} · за верный ответ +{win}",
   "screen_join_aria": "Вход в комнату",
   "screen_qr_label": "QR-код для входа в комнату {code}",
@@ -71,6 +72,8 @@
     }
   ],
   "play_final_score": "Итоговый счёт",
+  "play_say_to_host": "Сказать ведущему",
+  "play_host_unwilling": "Ведущий не хочет слушать",
   "play_cat_not_self": "Себе отдать нельзя",
   "play_cat_yours": "Вам кот · тема",
   "play_auction_my_turn": "{type} · номинал {price} · ваш ход",

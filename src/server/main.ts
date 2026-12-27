@@ -8,6 +8,7 @@ import { listAddresses } from './services/network.ts';
 import { PackService } from './services/PackService.ts';
 import { AiClient, createModel } from './services/ai/AiClient.ts';
 import { AiLog } from './services/ai/AiLog.ts';
+import { HostVoice } from './services/ai/HostVoice.ts';
 import { JudgeService } from './services/ai/JudgeService.ts';
 import { cryptoRandom, realScheduler, RoomService } from './services/RoomService.ts';
 import { loadAiConfig } from './storage/AiConfigRepository.ts';
@@ -71,9 +72,11 @@ async function main(): Promise<void> {
     aiReady: () => ai.ready,
   });
   rooms.observe(new JudgeService(ai, rooms, app.log));
+  const voice = new HostVoice({ ai, control: rooms, stage: broadcaster, scheduler: realScheduler, random: cryptoRandom.fraction, logger: app.log });
+  rooms.observe(voice);
   rooms.restore(restorable);
 
-  const io = registerSocket(app.server, { rooms, logger: app.log, broadcaster, allowRemoteHost });
+  const io = registerSocket(app.server, { rooms, voice, logger: app.log, broadcaster, allowRemoteHost });
   app.addHook('preClose', () => {
     io.local.disconnectSockets(true);
   });

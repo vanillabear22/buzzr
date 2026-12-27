@@ -86,8 +86,8 @@ describe('лог ответов', () => {
       { type: 'buzz', at: 610, playerId: 'p2' }, { type: 'timeout', at: 1000, random: 0 },
       { type: 'judge', at: 1100, correct: true });
     expect(state.game?.answers).toEqual([
-      { playerId: 'p1', round: 0, theme: 'Т', price: 100, correct: false, delta: -100 },
-      { playerId: 'p2', round: 0, theme: 'Т', price: 100, correct: true, delta: 100 },
+      { playerId: 'p1', round: 0, theme: 'Т', price: 100, cell: { theme: 0, question: 0 }, correct: false, delta: -100 },
+      { playerId: 'p2', round: 0, theme: 'Т', price: 100, cell: { theme: 0, question: 0 }, correct: true, delta: 100 },
     ]);
   });
 
@@ -113,7 +113,7 @@ describe('лог ответов', () => {
 
   it('финал пишет ставку и введённый текст', () => {
     expect(finished().game?.answers.at(-1)).toEqual(
-      { playerId: 'p1', round: 1, theme: 'Ф', price: 0, correct: true, delta: 40, final: true, text: 'Текст' });
+      { playerId: 'p1', round: 1, theme: 'Ф', price: 0, cell: { theme: 0, question: 0 }, correct: true, delta: 40, final: true, text: 'Текст' });
   });
 });
 

@@ -6,6 +6,7 @@ import { BuzzButton } from '@/features/buzzer/BuzzButton';
 import { PhoneCountdown } from '@/features/buzzer/TimerBar';
 import { describeScoreResult, useScoreResult } from '@/features/buzzer/score-result';
 import { PhoneScoreList } from '@/features/scoreboard/PhoneScoreList';
+import { SayToHost } from '@/features/talk/SayToHost';
 import { useAsyncAction } from '@/lib/hooks/use-async-action';
 import { useCountdown } from '@/lib/hooks/use-countdown';
 import { formatDelta, formatScore, roundOverline, roundTitle, sizeByLength } from '@/lib/format';
@@ -23,14 +24,28 @@ import { StageActions, StakeResult } from './StageActions.tsx';
 
 type Phase<K extends PlayerPhaseView['kind']> = Extract<PlayerPhaseView, { kind: K }>;
 
-/** Телефон во время игры: весь экран в цвете игрока, одна главная кнопка. */
+/** Телефон во время игры: весь экран в цвете игрока, одна главная кнопка. С ИИ-ведущим сверху — строка для разговора. */
 export function PlayerGame({ view }: { view: PlayerView }) {
+  const { run, busy, error } = useAsyncAction();
+  return (
+    <div className={cn('flex h-dvh flex-col text-ink', playerBg(view.me.color))}>
+      {view.say && (
+        <div className="mx-auto w-full max-w-lg shrink-0 px-5 pt-3">
+          <SayToHost say={view.say} busy={busy} error={error} onSay={async (text) => (await run(() => call('player:say', { text }))).ok} />
+        </div>
+      )}
+      <GameBody view={view} />
+    </div>
+  );
+}
+
+function GameBody({ view }: { view: PlayerView }) {
   const { me, players, phase } = view;
   const nameOf = (id: string | null) => players.find((player) => player.id === id)?.name ?? '';
 
   if (phase.kind === 'question') {
     return (
-      <main className={cn('flex h-dvh flex-col overflow-hidden text-ink', playerBg(me.color))}>
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col">
           <QuestionBody phase={phase} view={view} nameOf={nameOf} />
         </div>
@@ -40,7 +55,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
 
   if (phase.kind === 'final') {
     return (
-      <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
           <GameScore view={view} />
           <StageActions key={phase.step.kind} phase={phase} view={view} />
@@ -51,7 +66,7 @@ export function PlayerGame({ view }: { view: PlayerView }) {
 
   const finished = phase.kind === 'finished';
   return (
-    <main className={cn('flex h-dvh flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink', playerBg(me.color))}>
+    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col gap-4">
         {!finished && <GameScore view={view} showAll />}
         <div role="status" className="flex flex-1 flex-col justify-center gap-2.5 px-1.5">

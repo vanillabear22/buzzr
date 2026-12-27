@@ -1,4 +1,5 @@
 import type { Action } from './actions.ts';
+import { say, setAttitudes } from './attitude.ts';
 import { pendingAnswers } from './auto-host.ts';
 import { enterFinal, playFinal } from './final.ts';
 import { nextFrame, shownFrames } from './frames.ts';
@@ -105,6 +106,8 @@ function apply(state: State, action: Action): ReduceResult {
     return ok({ ...(action.connected ? state : finishShow(state, action.at)), screenConnected: action.connected });
   }
   if (action.type === 'questionShown') return ok(finishShow(state, action.at));
+  if (action.type === 'say') return say(state, action.playerId, action.at);
+  if (action.type === 'setAttitudes') return setAttitudes(state, action.changes);
   if (action.type === 'setHostMode') return ok(withHostMode(state, action.mode, action.at));
   if (state.pausedAt !== null) {
     if (action.type === 'timeout') return ok(state);
@@ -565,7 +568,7 @@ function addResult({ players, game, phase }: { players: Player[]; game: Game; ph
   const key = correct ? 'correct' : 'wrong';
   const record = {
     playerId, round: game.roundIndex, theme: game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '',
-    price: question?.price ?? 0, correct, delta,
+    price: question?.price ?? 0, correct, delta, cell: { theme: phase.themeIndex, question: phase.questionIndex },
     ...(answer !== undefined && { text: answerText(question, answer) }),
   };
   return {
@@ -678,11 +681,12 @@ function removePlayer(state: State, id: string): ReduceResult {
   const player = state.players.find((item) => item.id === id);
   if (!player) return fail('player_not_found');
   const players = state.players.filter((item) => item.id !== id);
+  const attitudes = Object.fromEntries(Object.entries(state.attitudes).filter(([key]) => key !== id));
   const { game } = state;
-  if (isLobby(state) || !game) return ok({ ...state, players });
+  if (isLobby(state) || !game) return ok({ ...state, players, attitudes });
   if (player.connected) return fail('player_connected');
   if (isBusy(state, id)) return fail('player_busy');
-  return ok({ ...state, players, game: game.chooserId === id ? { ...game, chooserId: null } : game });
+  return ok({ ...state, players, attitudes, game: game.chooserId === id ? { ...game, chooserId: null } : game });
 }
 
 /** Игрок нужен текущему шагу: отвечает, в очереди на ответ, играет вопрос один или в группе, в торгах, в финале до раскрытия. */

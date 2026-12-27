@@ -1,5 +1,6 @@
 import { m } from '@/i18n';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { HostTalk } from '@/features/talk/HostTalk';
 import { answerText, screenMediaContent, type ScreenView } from '../../../shared/game/index.ts';
 import { Board } from '@/features/board/Board';
 import { RoundIntro } from '@/features/board/RoundIntro';
@@ -162,6 +163,7 @@ export function ScreenGame({ view, phase, media }: { view: ScreenView; phase: Ga
             )}
           </div>
         </LayoutGroup>
+        {view.hostMode === 'auto' && <HostTalk players={view.players} />}
         {phase.kind !== 'finished' && view.showScreenParticipants && (
           <Scoreboard
             hideScores={!view.showPlayerScores}

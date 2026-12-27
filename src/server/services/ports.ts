@@ -1,5 +1,5 @@
 import type { Pack } from '../../shared/pack/index.ts';
-import type { HostAddresses, MediaCommand, MediaStatus, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
+import type { HostAddresses, MediaCommand, MediaStatus, PackInfo, PackSummary, ScreenMessage, ScreenRemark, UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { Action, GameRecord, GameSummary, HostView, PlayerView, RoomCode, ScreenView, State } from '../../shared/game/index.ts';
 import type { ImportReport, MediaFile } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
@@ -41,6 +41,12 @@ export interface RoomObserver {
 export interface RoomControl {
   now(): number;
   apply(code: RoomCode, action: Action): void;
+}
+
+/** Место ведущего на общих экранах: в состояние игры разговор не входит. */
+export interface HostStage {
+  sendMessageToScreens(code: RoomCode, message: ScreenMessage): void;
+  sendRemarkToScreens(code: RoomCode, remark: ScreenRemark): void;
 }
 
 /** История законченных партий (packs, «История партий»). */

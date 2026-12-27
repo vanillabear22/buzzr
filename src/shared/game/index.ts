@@ -9,4 +9,5 @@ export { nextDeadline } from './timers.ts';
 export { autoHostMove, pendingAnswers, type PendingAnswer } from './auto-host.ts';
 export * from './views.ts';
 export * from './record.ts';
+export { hostContext, hostMoment, questionInPlay, type HostContext } from './host-context.ts';
 export * from './random-specials.ts';

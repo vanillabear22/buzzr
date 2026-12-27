@@ -21,3 +21,9 @@ export const FALSE_START_PENALTY_MS = 1000;
 export const FINAL_ANSWER_MAX_LENGTH = 200;
 /** Глубина истории для undo. */
 export const UNDO_HISTORY_DEPTH = 50;
+
+/** Отношение ИИ-ведущего к игроку — от −5 до +5, причина — до 300 знаков. */
+export const ATTITUDE_LIMIT = 5;
+export const ATTITUDE_NOTE_MAX_LENGTH = 300;
+/** Сообщение игрока ведущему. */
+export const SAY_MAX_LENGTH = 200;

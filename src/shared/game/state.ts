@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
 import {
+  ATTITUDE_LIMIT,
+  ATTITUDE_NOTE_MAX_LENGTH,
   MAX_PLAYERS,
   PLAYER_COLOR_COUNT,
   PLAYER_NAME_MAX_LENGTH,
@@ -297,6 +299,8 @@ export const AnswerRecord = z.object({
   correct: z.boolean(),
   delta: z.number(),
   final: z.literal(true).optional(),
+  /** Какой это вопрос раунда; нет в записях старых версий. */
+  cell: z.object({ theme: z.int().nonnegative(), question: z.int().nonnegative() }).optional(),
   /** Ответ с телефона: текст финала или выбранный вариант. */
   text: z.string().optional(),
 });
@@ -331,6 +335,15 @@ export const Game = z.object({
 });
 export type Game = z.infer<typeof Game>;
 
+/** Отношение ИИ-ведущего к игроку: от −5 до +5 и его причина. Меняет только модель, игрокам не видно. */
+const Attitude = z.object({
+  value: z.int().min(-ATTITUDE_LIMIT).max(ATTITUDE_LIMIT),
+  note: z.string().max(ATTITUDE_NOTE_MAX_LENGTH),
+  /** Последнее сообщение игрока ведущему. */
+  saidAt: z.number().nullable(),
+});
+export type Attitude = z.infer<typeof Attitude>;
+
 /**
  * Состояние комнаты. Сохраняется в файл и читается обратно (валидация схемой).
  * Токены (hostToken, токены игроков) здесь НЕ хранятся — это забота RoomService.
@@ -353,12 +366,14 @@ export const State = z.object({
   pausedAt: z.number().nullable().default(null),
   /** Открыт ли хоть один общий экран: без него ждать конца звука и видео не от кого. */
   screenConnected: z.boolean().default(false),
+  /** Живёт вместе с комнатой: «Сыграть ещё» и отмена его не сбрасывают. */
+  attitudes: z.record(ParticipantId, Attitude).default({}),
 });
 export type State = z.infer<typeof State>;
 
 export function createLobby(code: RoomCode): State {
   return {
     code, players: [], pack: null, phase: { kind: 'lobby' }, game: null, hostMode: 'human', settings: DEFAULT_SETTINGS,
-    idleSettings: AUTO_SETTINGS, stepAt: 0, revealShownAt: 0, pausedAt: null, screenConnected: false,
+    idleSettings: AUTO_SETTINGS, stepAt: 0, revealShownAt: 0, pausedAt: null, screenConnected: false, attitudes: {},
   };
 }

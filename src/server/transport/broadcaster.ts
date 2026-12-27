@@ -1,11 +1,11 @@
 import type { RoomCode } from '../../shared/game/index.ts';
-import type { HostAddresses, MediaCommand, MediaStatus } from '../../shared/protocol/index.ts';
+import type { HostAddresses, MediaCommand, MediaStatus, ScreenMessage, ScreenRemark } from '../../shared/protocol/index.ts';
 import type {
   HostView,
   PlayerView,
   ScreenView,
 } from '../../shared/game/index.ts';
-import type { Broadcaster } from '../services/ports.ts';
+import type { Broadcaster, HostStage } from '../services/ports.ts';
 import type { Role } from '../services/RoomService.ts';
 import type { TypedServer } from './handle.ts';
 
@@ -30,7 +30,7 @@ export const rooms = {
  * Рассылка поверх комнат Socket.IO. Создаётся до сервера (его нужно отдать в RoomService),
  * `registerSocket` подключает к нему `io` через `attach`.
  */
-export class SocketBroadcaster implements Broadcaster {
+export class SocketBroadcaster implements Broadcaster, HostStage {
   private io: TypedServer<SocketData> | null = null;
 
   attach(io: TypedServer<SocketData>): void {
@@ -59,6 +59,14 @@ export class SocketBroadcaster implements Broadcaster {
 
   sendMediaCommandToScreens(code: RoomCode, command: MediaCommand): void {
     this.io?.to(rooms.screen(code)).emit('screen:mediaCommand', command);
+  }
+
+  sendMessageToScreens(code: RoomCode, message: ScreenMessage): void {
+    this.io?.to(rooms.screen(code)).emit('screen:message', message);
+  }
+
+  sendRemarkToScreens(code: RoomCode, remark: ScreenRemark): void {
+    this.io?.to(rooms.screen(code)).emit('screen:remark', remark);
   }
 
   sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void {

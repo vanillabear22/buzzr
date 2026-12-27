@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from '../../shared/protocol/index.ts';
 import { samplePack } from '../../shared/game/testing.ts';
 import type { PackLibrary } from '../services/ports.ts';
+import { HostVoice } from '../services/ai/HostVoice.ts';
 import { RoomService, cryptoRandom, realScheduler } from '../services/RoomService.ts';
 import { SocketBroadcaster } from './broadcaster.ts';
 import { registerSocket, type SocketData } from './socket.ts';
@@ -15,6 +16,7 @@ type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 let http: HttpServer;
 let io: TypedServer<SocketData>;
 let rooms: RoomService;
+let voice: HostVoice;
 let fakeAddress: string | null = null;
 let url: string;
 const clients: ClientSocket[] = [];
@@ -52,9 +54,13 @@ beforeEach(async () => {
     logger,
     aiReady: () => true,
   });
+  voice = new HostVoice({
+    ai: { ask: () => new Promise(() => {}) }, control: rooms, stage: broadcaster, scheduler: realScheduler, random: () => 0, logger,
+  });
+  rooms.observe(voice);
   http = createServer();
   fakeAddress = null;
-  io = registerSocket(http, { rooms, logger, broadcaster, allowRemoteHost: false });
+  io = registerSocket(http, { rooms, voice, logger, broadcaster, allowRemoteHost: false });
   // подмена адреса клиента: тест-клиент всегда с 127.0.0.1
   io.use((socket, next) => {
     if (fakeAddress) Object.defineProperty(socket.handshake, 'address', { value: fakeAddress });
@@ -149,6 +155,27 @@ describe('socket transport', () => {
     await hostAction({ type: 'playAgain' });
     expect(rooms.hostView(code as string).phase.kind).toBe('lobby');
   });
+  it('сообщение ведущему: видно на экране, пауза и права проверяет сервер', async () => {
+    const [host, screen, phone] = [await client(), await client(), await client()];
+    const created = await call(host, 'room:create', {});
+    if (!created.ok) throw new Error('create failed');
+    const code = String(created.data['code']);
+    await call(screen, 'screen:join', { code });
+    const joined = await call(phone, 'player:join', { code, name: 'Аня' });
+    if (!joined.ok) throw new Error('join failed');
+    const say = (socket: ClientSocket, text: string) => call(socket, 'player:say', { text });
+    await rooms.replacePack(String(created.data['hostToken']), new Uint8Array());
+    await call(host, 'host:action', { type: 'start' });
+    expect(await say(phone, 'привет')).toMatchObject({ ok: false, error: { code: 'wrong_phase' } });
+    await call(host, 'host:action', { type: 'setHostMode', mode: 'auto' });
+    expect(await say(screen, 'привет')).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    for (const text of ['   ', 'я'.repeat(201)]) expect(await say(phone, text)).toMatchObject({ ok: false, error: { code: 'invalid_payload' } });
+    const message = once(screen, 'screen:message');
+    expect(await say(phone, ' привет ')).toMatchObject({ ok: true });
+    expect(await message).toEqual({ from: joined.data['playerId'], text: 'привет' });
+    expect(await say(phone, 'ау')).toMatchObject({ ok: false, error: { code: 'too_many_requests' } });
+  });
+
   it('передача кота проверяет ход по подключённому игроку, ведущий может выбрать цену за получателя', async () => {
     const original = packs.get;
     const library = vi.spyOn(packs, 'get').mockImplementation(async id => {

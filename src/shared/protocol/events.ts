@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostMode, HostView, PlayerPublic, PlayerView, RandomSpecials, RoomCode, ScreenView, PlayerName, Stars } from '../game/index.ts';
+import { AnswerRecord, FINAL_ANSWER_MAX_LENGTH, GameId, GameSettings, GameSummary, HostMode, HostView, PlayerPublic, PlayerView, RandomSpecials, RoomCode, SAY_MAX_LENGTH, ScreenView, PlayerName, Stars } from '../game/index.ts';
 import { AckError } from './errors.ts';
 import type { Ack } from './errors.ts';
 import { PackId, PackInfo } from './http.ts';
@@ -176,6 +176,8 @@ export const clientEvents = {
   'screen:questionShown': { payload: z.object({ context: MediaContext }), ack: Empty },
   /** Действие игрока в вопросе, спецвопросе или финале (только сокет игрока; очерёдность проверяет reducer). */
   'player:action': { payload: PlayerIntent, ack: Empty },
+  /** Сообщение ИИ-ведущему. Пауза после прошлого не прошла — `too_many_requests`, ведёт человек или лобби — `wrong_phase`. */
+  'player:say': { payload: z.object({ text: z.string().trim().min(1).max(SAY_MAX_LENGTH) }), ack: Empty },
   /** Нажатие кнопки; время фиксирует сервер. */
   'player:buzz': { payload: Empty, ack: Empty },
 } as const;
@@ -205,6 +207,13 @@ export function ackSchema<E extends ClientEventName>(event: E) {
 const ScreenJoinUrl = z.object({ joinUrl: z.string() });
 type ScreenJoinUrl = z.infer<typeof ScreenJoinUrl>;
 
+/** Сообщение игрока ведущему — всем на экране; `from` — id игрока. */
+const ScreenMessage = z.object({ from: Id, text: z.string() });
+export type ScreenMessage = z.infer<typeof ScreenMessage>;
+/** Фраза ИИ-ведущего; `null` — на сообщения игроков он промолчал. */
+const ScreenRemark = z.object({ text: z.string().nullable() });
+export type ScreenRemark = z.infer<typeof ScreenRemark>;
+
 /** События сервер → клиент. */
 export const serverEvents = {
   'view:host': HostView,
@@ -213,6 +222,8 @@ export const serverEvents = {
   'host:addresses': HostAddresses,
   'screen:mediaCommand': MediaCommand,
   'host:mediaStatus': MediaStatus,
+  'screen:message': ScreenMessage,
+  'screen:remark': ScreenRemark,
   /** Игрока удалил ведущий или он вышел сам: сокет остаётся, но игрока в комнате больше нет (клиент очищает токен). */
   'player:removed': Empty,
   /** Комнату взял другой пульт: этот больше не ведущий, его действия получают `forbidden`. */

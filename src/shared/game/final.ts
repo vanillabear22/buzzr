@@ -96,7 +96,8 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
   const stats = game.stats[id] ?? { correct: 0, wrong: 0 };
   const key = correct ? 'correct' : 'wrong';
   const record = { playerId: id, round: game.roundIndex, theme: theme?.name ?? '', price: question?.price ?? 0,
-    correct: correct === true, delta: correct ? stake : -stake, final: true as const, text: answerText(question, phase.answers[id] ?? '') };
+    correct: correct === true, delta: correct ? stake : -stake, final: true as const,
+    ...(phase.themeIndex !== null && { cell: { theme: phase.themeIndex, question: 0 } }), text: answerText(question, phase.answers[id] ?? '') };
   return { ok: true, state: { ...state, players, game: { ...game, answers: [...game.answers, record],
     stats: { ...game.stats, [id]: { ...stats, [key]: stats[key] + 1 } } },
     phase: { ...phase, step: { kind: 'reveal' }, revealed: phase.revealed + 1 } } };

@@ -15,6 +15,8 @@ export type { SocketData } from './broadcaster.ts';
 
 export interface SocketDeps {
   rooms: RoomService;
+  /** ИИ-ведущий: принимает сообщения игроков. */
+  voice: { say(code: RoomCode, playerId: string, text: string): void };
   logger: HandleLogger;
   /** Тот же экземпляр, что передан в RoomService. */
   broadcaster: SocketBroadcaster;
@@ -23,7 +25,7 @@ export interface SocketDeps {
 }
 
 export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedServer<SocketData> {
-  const { rooms, logger, broadcaster, allowRemoteHost } = deps;
+  const { rooms, voice, logger, broadcaster, allowRemoteHost } = deps;
   // ping и ожидание по 5 с: оборванный телефон помечается отключённым за ~10 с, а не за ~45
   const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer, {
     pingInterval: 5000,
@@ -225,6 +227,12 @@ export function registerSocket(httpServer: HttpServer, deps: SocketDeps): TypedS
     on('player:buzz', () => {
       const { code, playerId } = requirePlayer();
       rooms.buzz(code, playerId);
+      return {};
+    });
+
+    on('player:say', ({ text }) => {
+      const { code, playerId } = requirePlayer();
+      voice.say(code, playerId, text);
       return {};
     });
 

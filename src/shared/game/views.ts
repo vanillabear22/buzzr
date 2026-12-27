@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { finalTimer } from './final.ts';
 import { finalAnswerShown } from './show.ts';
 import { autoTurnTimer, waitsForHost } from './auto-host.ts';
+import { attitudeTo, canTalk, isUnwelcome, sayPauseMs } from './attitude.ts';
 import { shownFrames } from './frames.ts';
 import { answerText, contentHidden, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase, Group } from './state.ts';
@@ -399,6 +400,8 @@ export const PlayerView = z.object({
   phase: PlayerPhaseView,
   /** Ведущий на месте; `false` — игра на паузе (connection, «Отключение ведущего»). */
   hostConnected: z.boolean(),
+  /** Сообщение ИИ-ведущему: пауза после прошлого (`null` — не писал) и не хочет ли он слушать; `null` — говорить не с кем. */
+  say: z.object({ pause: TimerView.nullable(), unwelcome: z.boolean() }).nullable(),
   /** Своя оценка пакета в итогах законченной партии; `null` — оценивать нельзя. Чужие голоса не видны. */
   rating: z.object({ mine: z.int().nullable() }).nullable(),
 });
@@ -915,6 +918,13 @@ export function toScreenView(state: State, now: number): ScreenView {
 }
 
 /** `null`, если игрока с таким id нет. */
+/** Отношение ведущего игрок видит только по длине паузы. */
+function sayView(state: State, playerId: string): PlayerView['say'] {
+  if (!canTalk(state)) return null;
+  const { value, saidAt } = attitudeTo(state, playerId);
+  return { pause: saidAt === null ? null : timerView({ startedAt: saidAt, durationMs: sayPauseMs(value) }, state), unwelcome: isUnwelcome(value) };
+}
+
 export function toPlayerView(state: State, playerId: string, now: number): PlayerView | null {
   const me = state.players.find((player) => player.id === playerId);
   if (!me) return null;
@@ -928,6 +938,7 @@ export function toPlayerView(state: State, playerId: string, now: number): Playe
     hostMode: state.hostMode,
     phase: playerPhase(state, playerId),
     hostConnected: state.pausedAt === null,
+    say: sayView(state, playerId),
     rating: playerRating(state, playerId),
   };
 }

@@ -71,6 +71,10 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('groupStake'), at, playerId: ParticipantId, amount: z.int() }),
   z.object({ type: z.literal('groupAnswer'), at, playerId: ParticipantId, text: z.string() }),
   z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean(), reason: JudgeReason.optional() }),
+  /** Игрок написал ИИ-ведущему: проверяется только пауза, сам текст в состояние не попадает. */
+  z.object({ type: z.literal('say'), at, playerId: ParticipantId }),
+  /** Шлёт сервер: модель изменила отношение к игрокам. */
+  z.object({ type: z.literal('setAttitudes'), at, changes: z.array(z.object({ playerId: ParticipantId, value: z.number(), note: z.string() })) }),
   /** Кто ведёт игру; в любой фазе, отменой не откатывается. */
   z.object({ type: z.literal('setHostMode'), at, mode: HostMode }),
   /** Заменяет настройки текущего режима. */

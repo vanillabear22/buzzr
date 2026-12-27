@@ -54,6 +54,8 @@ export interface AiRequest<T> {
   signal: AbortSignal;
   /** На всё вместе с повтором. */
   totalMs: number;
+  /** `false` — повторять только неверный JSON: ответ после паузы уже не нужен, а лимит сервиса пригодится судье. */
+  retryFailed?: boolean;
 }
 
 /** Вызов модели с ответом в JSON: проверка схемой, не больше двух попыток, журнал. */
@@ -66,7 +68,7 @@ export class AiClient {
 
   /** Бросает `AiError`, а после отмены через `signal` — её причину. */
   async ask<T>(request: AiRequest<T>): Promise<T> {
-    const { signal, totalMs } = request;
+    const { signal, totalMs, retryFailed = true } = request;
     const deadline = Date.now() + totalMs;
     let { messages } = request;
     for (let attempt = 1; ; attempt++) {
@@ -74,8 +76,9 @@ export class AiClient {
       if (result.ok) return result.output;
       signal.throwIfAborted();
       const { error, retry } = result;
-      if (attempt === 2 || !retry) throw error;
-      if (error.code === 'ai_bad_response') messages = [...messages, ...(result.correction ?? [])];
+      const badAnswer = error.code === 'ai_bad_response';
+      if (attempt === 2 || !retry || !(badAnswer || retryFailed)) throw error;
+      if (badAnswer) messages = [...messages, ...(result.correction ?? [])];
       else await sleep(this.deps.retryPauseMs ?? 1000, undefined, { signal });
       if (Date.now() >= deadline) throw error;
     }

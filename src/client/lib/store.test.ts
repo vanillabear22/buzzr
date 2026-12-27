@@ -12,6 +12,7 @@ const view: PlayerView = {
   hostMode: 'human',
   phase: { kind: 'lobby' },
   hostConnected: true,
+  say: null,
   rating: null,
 };
 

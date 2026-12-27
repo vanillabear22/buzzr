@@ -41,6 +41,8 @@ export const RULE_ERROR_CODES = [
   'player_connected',
   /** Игрок участвует в текущем шаге: сначала его нужно довести. */
   'player_busy',
+  /** Пауза между сообщениями ведущему ещё не прошла. */
+  'too_many_requests',
 ] as const;
 type RuleErrorCode = (typeof RULE_ERROR_CODES)[number];
 
