@@ -50,6 +50,7 @@ beforeEach(async () => {
     addresses: () => [{ address: '192.168.1.5', interfaceName: 'Wi-Fi' }],
     publicPort: 3000,
     logger,
+    aiReady: () => true,
   });
   http = createServer();
   fakeAddress = null;

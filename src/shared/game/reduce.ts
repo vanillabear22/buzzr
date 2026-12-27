@@ -1,9 +1,10 @@
 import type { Action } from './actions.ts';
+import { pendingAnswers } from './auto-host.ts';
 import { enterFinal, playFinal } from './final.ts';
 import { nextFrame, shownFrames } from './frames.ts';
-import { firstCorrect, playGroup, startGroup } from './group.ts';
+import { firstCorrect, playGroup, startGroup, systemVerdicts } from './group.ts';
 import { blockedOnPause, resumeTimes } from './pause.ts';
-import { finishShow, markAnswerShown, markShown, showDeadline } from './show.ts';
+import { currentQuestion as shownQuestion, finishShow, markAnswerShown, markShown, showDeadline } from './show.ts';
 import { answerText, checkAnswer, nextInQueue } from './rules.ts';
 import { initialStep, playSpecial } from './special.ts';
 import type { Pack, Question, Round } from '../pack/index.ts';
@@ -18,7 +19,7 @@ import {
 import type { RuleError } from './errors.ts';
 import { AUTO_SETTINGS } from './state.ts';
 import { buzzCountdownEnd, nextFrameAt, readingEnd, roundEnd } from './timers.ts';
-import type { AnswerResult, Game, HostMode, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
+import type { AnswerResult, FinalPhase, Game, Group, HostMode, Phase, Player, PlayerStats, Snapshot, State, Step } from './state.ts';
 
 import type { ReduceResult } from './result.ts';
 export type { ReduceResult } from './result.ts';
@@ -76,7 +77,12 @@ function withHostMode(state: State, mode: HostMode, at: number): State {
   if (state.hostMode === mode) return state;
   const { phase } = state;
   const next: State = { ...state, hostMode: mode, settings: state.idleSettings, idleSettings: state.settings };
-  if (mode === 'human' || phase.kind !== 'question' || phase.step.kind !== 'answering') return next;
+  if (mode === 'human') return next;
+  // ответы уже сданы при человеке: с пакетом их ещё не сверяли
+  const checked = <T extends FinalPhase | Group>(written: T): T => ({ ...written, verdicts: systemVerdicts(shownQuestion(state), written, mode) });
+  if (phase.kind === 'final' && phase.step.kind === 'judge') return { ...next, phase: checked(phase) };
+  if (phase.kind === 'question' && phase.step.kind === 'groupJudge' && phase.group) return { ...next, phase: { ...phase, group: checked(phase.group) } };
+  if (phase.kind !== 'question' || phase.step.kind !== 'answering') return next;
   // до этого отвечали вслух: на письменный ответ время идёт заново
   return { ...next, phase: { ...phase, step: { ...phase.step, startedAt: at } } };
 }
@@ -187,6 +193,8 @@ function apply(state: State, action: Action): ReduceResult {
     }
     case 'judge':
       return judge(state, action);
+    case 'judgeFailed':
+      return judgeFailed(state, action.playerId);
     case 'chooseOption':
       return chooseOption(state, action);
     case 'submitAnswer':
@@ -270,7 +278,7 @@ type StartGameAction = Extract<Action, { type: 'startGame' }>;
 type PickAction = Extract<Action, { type: 'pick' }>;
 type BuzzAction = Extract<Action, { type: 'buzz' }>;
 type TimeoutAction = Extract<Action, { type: 'timeout' }>;
-type JudgeAction = Pick<Extract<Action, { type: 'judge' }>, 'at' | 'correct'>;
+type JudgeAction = Pick<Extract<Action, { type: 'judge' }>, 'at' | 'correct' | 'reason'>;
 type ChooseOptionAction = Extract<Action, { type: 'chooseOption' }>;
 type SubmitAnswerAction = Extract<Action, { type: 'submitAnswer' }>;
 
@@ -538,6 +546,17 @@ function submitAnswer(state: State, { at, by, text }: SubmitAnswerAction): Reduc
   return ok({ ...state, phase: { ...phase, step: { ...phase.step, text: answer } } });
 }
 
+/** Модель не оценила ответ: дальше ход стоит, пока вердикт не вынесет человек. */
+function judgeFailed(state: State, playerId: string): ReduceResult {
+  const { phase } = state;
+  if (!pendingAnswers(state).some((answer) => answer.playerId === playerId)) return fail('wrong_phase');
+  const mark = <T extends FinalPhase | Group>(written: T): T => ({ ...written, judgeFailed: [...written.judgeFailed, playerId] });
+  if (phase.kind === 'final') return ok({ ...state, phase: mark(phase) });
+  if (phase.kind !== 'question') return fail('wrong_phase');
+  if (phase.step.kind === 'answering') return ok({ ...state, phase: { ...phase, step: { ...phase.step, judgeFailed: true } } });
+  return ok({ ...state, phase: { ...phase, group: phase.group && mark(phase.group) } });
+}
+
 /** Засчитывает один ответ: счёт, статистика, лог партии и итоги вопроса. */
 function addResult({ players, game, phase }: { players: Player[]; game: Game; phase: QuestionPhase }, result: AnswerResult) {
   const { playerId, correct, delta, answer } = result;
@@ -575,7 +594,8 @@ function revealGroup(state: State, game: Game, phase: QuestionPhase): ReduceResu
     const amount = written.stakes?.[playerId] ?? price;
     const correct = written.verdicts[playerId] === true;
     // `|| 0`: при нуле иначе вышел бы -0
-    scored = addResult(scored, { playerId, correct, delta: correct ? amount : -amount || 0, answer: written.answers[playerId] ?? '' });
+    scored = addResult(scored, { playerId, correct, delta: correct ? amount : -amount || 0, answer: written.answers[playerId] ?? '',
+      ...(written.reasons[playerId] && { reason: written.reasons[playerId] }) });
   }
   if (scored.phase.results.length < written.participants.length) {
     return ok({ ...state, ...scored, phase: { ...scored.phase, step: { kind: 'groupReveal' } } });
@@ -597,7 +617,7 @@ function judge(state: State, action: JudgeAction, sent?: string): ReduceResult {
   // `|| 0`: нулевой штраф (noRisk) иначе дал бы -0, который отличается от 0 при сравнении
   const delta = action.correct ? (phase.solo?.win ?? price) : -(phase.solo?.lose ?? price) || 0;
   const { players, game: base, phase: { results } } = addResult({ players: state.players, game: pushHistory(state, game), phase },
-    { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }) });
+    { playerId: who, correct: action.correct, delta, ...(answer !== undefined && { answer }), ...(action.reason && { reason: action.reason }) });
   if (action.correct) {
     return ok({ ...state, players, phase: { ...phase, results, step: { kind: 'reveal' } }, game: { ...base, chooserId: who } });
   }

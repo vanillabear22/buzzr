@@ -105,6 +105,9 @@ export const AUTO_SETTINGS: GameSettings = { ...DEFAULT_SETTINGS, answerSec: 30,
 export const HostMode = z.enum(['human', 'auto']);
 export type HostMode = z.infer<typeof HostMode>;
 
+/** Короткое объяснение вердикта модели: только для ведущего, до показа ответа оно его выдаёт. */
+export const JudgeReason = z.string().max(200);
+
 /** Шаг вопроса. */
 /** Причина ожидания показа ответа. `noBuzz` и `correct` читаются из сохранений прежних версий. */
 export const AwaitRevealReason = z.enum(['noBuzz', 'allWrong', 'correct', 'wrong']);
@@ -132,6 +135,8 @@ export const Step = z.discriminatedUnion('kind', [
     buzzes: z.array(Buzz),
     /** Письменный ответ при автоведущем: с ним шаг ждёт вердикта. */
     text: z.string().optional(),
+    /** Модель не смогла его оценить: решает человек. */
+    judgeFailed: z.literal(true).optional(),
   }),
   /**
    * Вопрос закончен, ответ ещё не показан: кнопки закрыты, ответ видит только ведущий,
@@ -179,6 +184,12 @@ type FinalStep = z.infer<typeof FinalStep>;
 /** Когда вопрос показан полностью: текст прочитан, звук и видео доиграли; `null` — ждём, пока сообщит экран. */
 const ShownAt = z.number().nullable().default(0);
 
+/** Проверка письменных ответов: чьи модель не смогла оценить и почему вынесла остальные вердикты. */
+const Judging = {
+  judgeFailed: z.array(ParticipantId).default([]),
+  reasons: z.record(ParticipantId, JudgeReason).default({}),
+};
+
 /** Фаза финала: участвуют игроки со счётом > 0. */
 export const FinalPhase = z.object({
   kind: z.literal('final'),
@@ -192,6 +203,7 @@ export const FinalPhase = z.object({
   stakes: z.record(ParticipantId, z.int()),
   answers: z.record(ParticipantId, z.string()),
   verdicts: z.record(ParticipantId, z.boolean()),
+  ...Judging,
   /** Порядок раскрытия (по возрастанию счёта). */
   revealOrder: z.array(ParticipantId),
   /** Сколько участников из `revealOrder` уже раскрыто. */
@@ -208,6 +220,7 @@ const Group = z.object({
   /** Когда отправлен ответ: ход получает автор самого раннего верного. */
   answeredAt: z.record(ParticipantId, z.number()),
   verdicts: z.record(ParticipantId, z.boolean()),
+  ...Judging,
   /** Ставки `stakeAll`, `participants` тогда идут в порядке раскрытия; `null` — играют на цену вопроса. */
   stakes: z.record(ParticipantId, z.int().nonnegative()).nullable().default(null),
   /** Счёт при выборе вопроса — предел ставки. */
@@ -222,6 +235,7 @@ export const AnswerResult = z.object({
   delta: z.int(),
   /** Ответ с телефона: метка варианта или текст (групповой вопрос); нет — отвечали вслух. */
   answer: z.string().optional(),
+  reason: JudgeReason.optional(),
 });
 export type AnswerResult = z.infer<typeof AnswerResult>;
 

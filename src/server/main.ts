@@ -6,7 +6,11 @@ import { parseArgs } from 'node:util';
 import Fastify from 'fastify';
 import { listAddresses } from './services/network.ts';
 import { PackService } from './services/PackService.ts';
+import { AiClient, createModel } from './services/ai/AiClient.ts';
+import { AiLog } from './services/ai/AiLog.ts';
+import { JudgeService } from './services/ai/JudgeService.ts';
 import { cryptoRandom, realScheduler, RoomService } from './services/RoomService.ts';
+import { loadAiConfig } from './storage/AiConfigRepository.ts';
 import { PackRepository } from './storage/PackRepository.ts';
 import { GameHistoryRepository } from './storage/GameHistoryRepository.ts';
 import { RoomRepository } from './storage/RoomRepository.ts';
@@ -48,6 +52,10 @@ async function main(): Promise<void> {
 
   const broadcaster = new SocketBroadcaster();
   const editor = await createEditorService(join(dataDir, 'drafts'));
+  const aiConfig = await loadAiConfig(join(dataDir, 'ai.json'), app.log);
+  const aiLog = new AiLog(join(dataDir, 'ai-log'), app.log);
+  aiLog.removeOld(Date.now());
+  const ai = new AiClient({ model: aiConfig && createModel(aiConfig), apiKey: aiConfig?.apiKey, log: aiLog, logger: app.log });
   const rooms = new RoomService({
     broadcaster,
     packs,
@@ -60,14 +68,16 @@ async function main(): Promise<void> {
     store: roomStore,
     history: new GameHistoryRepository(join(dataDir, 'history', 'games'), app.log),
     drafts: editor,
+    aiReady: () => ai.ready,
   });
+  rooms.observe(new JudgeService(ai, rooms, app.log));
   rooms.restore(restorable);
 
   const io = registerSocket(app.server, { rooms, logger: app.log, broadcaster, allowRemoteHost });
   app.addHook('preClose', () => {
     io.local.disconnectSockets(true);
   });
-  app.addHook('onClose', async () => roomStore.flush());
+  app.addHook('onClose', async () => { await Promise.all([roomStore.flush(), aiLog.flush()]); });
 
   await registerHttp(app, { packs, hostPacks: rooms, clientDir }, { allowRemoteHost });
   await registerEditor(app, editor, rooms);

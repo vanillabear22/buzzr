@@ -4,6 +4,9 @@ import { AppError, type HostAddresses, type MediaCommand, type MediaStatus, type
 import type { Broadcaster, PackLibrary, Scheduler } from './ports.ts';
 import { question, samplePack, TEST_SETTINGS } from '../../shared/game/testing.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
+import { AiClient } from './ai/AiClient.ts';
+import { JudgeService } from './ai/JudgeService.ts';
+import { mockModel } from './ai/testing.ts';
 import { ROOM_IDLE_MS, RoomService, type RoomRandom, type RoomServiceDeps } from './RoomService.ts';
 
 class FakeBroadcaster implements Broadcaster {
@@ -120,6 +123,7 @@ function setup() {
   ];
   const build = (extra: Partial<RoomServiceDeps> = {}) =>
     new RoomService({
+      aiReady: () => true,
       ...extra,
       broadcaster,
       packs,
@@ -658,6 +662,97 @@ describe('RoomService', () => {
         send.mockRestore();
         clock.advance(60_000);
         expect(stepOf(rooms, code)).not.toBe('roundIntro');
+      });
+
+      it('без модели не включается: `ai_not_configured`, режим прежний, к человеку вернуться можно', async () => {
+        const env = setup();
+        const { code, rooms } = await inGame({ ...env, rooms: env.build({ aiReady: () => false }) });
+        await expect(rooms.hostAction(code, { type: 'setHostMode', mode: 'auto' })).rejects.toMatchObject({ code: 'ai_not_configured' });
+        expect(rooms.hostView(code).hostMode).toBe('human');
+        await rooms.hostAction(code, { type: 'setHostMode', mode: 'human' });
+      });
+
+      it('наблюдатель узнаёт о каждом изменении и об удалении; его сбой игру не останавливает', async () => {
+        const env = setup();
+        const observer = { changed: vi.fn(() => { throw new Error('boom'); }), closed: vi.fn() };
+        env.rooms.observe(observer);
+        const { code, rooms, clock, logger } = await inGame(env);
+        const calls = observer.changed.mock.calls.length;
+        rooms.apply(code, { type: 'next', at: clock.time });
+        expect(observer.changed).toHaveBeenCalledTimes(calls + 1);
+        expect(observer.changed).toHaveBeenLastCalledWith(code, expect.objectContaining({ phase: { kind: 'board' } }));
+        expect(logger.error).toHaveBeenCalled();
+        for (const id of rooms.hostView(code).players.map((player) => player.id)) rooms.disconnect({ code, role: 'player', id });
+        clock.advance(ROOM_IDLE_MS);
+        expect(observer.closed).toHaveBeenCalledWith(code);
+      });
+
+      it('партия с моделью: верно, неверно, сбой с решением человека, перезапуск посреди проверки, итоги', async () => {
+        const saved: SavedRoom[] = [];
+        const env = setup();
+        const verdict = (correct: boolean) => JSON.stringify({ reason: 'так решила модель', correct });
+        const replies: (string | (() => Promise<string>))[] = [];
+        const model = mockModel(() => { const reply = replies.shift() ?? 'мусор'; return typeof reply === 'string' ? Promise.resolve(reply) : reply(); });
+        const withJudge = (rooms: RoomService) => {
+          const ai = new AiClient({ model, log: { write: () => {} }, logger: { warn: vi.fn() }, retryPauseMs: 0 });
+          rooms.observe(new JudgeService(ai, rooms, env.logger));
+          return rooms;
+        };
+        let rooms = withJudge(env.build({ store: { save: (room) => void saved.push(room), remove: vi.fn() } }));
+        const { code, clock, ids } = await autoGame({ ...env, rooms });
+        const [first, second] = ids as [string, string];
+        const score = (id: string) => rooms.hostView(code).players.find((player) => player.id === id)?.score;
+        /** Игрок с ходом открывает вопрос, `id` нажимает и пишет ответ. */
+        const answer = (id: string, themeIndex: number, questionIndex: number, text: string) => {
+          const view = rooms.hostView(code).phase;
+          if (view.kind !== 'board') throw new Error(`not a board: ${view.kind}`);
+          rooms.playerAction(code, view.chooserId ?? '', { type: 'pick', themeIndex, questionIndex });
+          while (stepOf(rooms, code) === 'reading') clock.advance(100);
+          rooms.buzz(code, id);
+          clock.advance(30);
+          rooms.playerAction(code, id, { type: 'submitAnswer', text });
+        };
+        const until = (step: string) => { for (let i = 0; i < 600 && stepOf(rooms, code) !== step; i++) clock.advance(100); expect(stepOf(rooms, code)).toBe(step); };
+
+        clock.advance(5000);
+        replies.push(verdict(true));
+        answer(first, 0, 1, 'почти');
+        expect(rooms.screenView(code).phase).toMatchObject({ answerText: 'почти', waitsForHost: false });
+        await vi.waitFor(() => expect(stepOf(rooms, code)).toBe('reveal'));
+        expect(score(first)).toBe(200);
+        until('board');
+
+        // неверно, а затем сбой у следующего
+        replies.push(verdict(false));
+        answer(second, 1, 0, 'мимо');
+        await vi.waitFor(() => expect(score(second)).toBe(-100));
+        rooms.buzz(code, first);
+        clock.advance(30);
+        rooms.playerAction(code, first, { type: 'submitAnswer', text: 'непонятно' });
+        await vi.waitFor(() => expect(rooms.screenView(code).phase).toMatchObject({ waitsForHost: true }));
+        clock.advance(60_000);
+        expect(stepOf(rooms, code)).toBe('answering');
+        await rooms.hostAction(code, { type: 'judge', correct: true });
+        expect(score(first)).toBe(300);
+        until('board');
+
+        // сервер упал, пока модель думала: после перезапуска ответ проверяют заново
+        replies.push(() => new Promise(() => {}), verdict(true));
+        answer(first, 0, 0, 'на проверке');
+        const last = JSON.parse(JSON.stringify(saved.at(-1))) as SavedRoom;
+        rooms = withJudge(env.build());
+        await vi.waitFor(() => expect(model.doGenerateCalls).toHaveLength(5));
+        rooms.restore([last]);
+        await vi.waitFor(() => expect(score(first)).toBe(400));
+
+        // дальше никто не отвечает: финал с одним участником и последний раунд заканчиваются сами
+        for (let i = 0; i < 2000 && rooms.hostView(code).phase.kind !== 'finished'; i++) {
+          clock.advance(1000);
+          await Promise.resolve();
+        }
+        expect(rooms.hostView(code).phase.kind).toBe('finished');
+        expect(env.history.saved.at(-1)?.answers.filter((record) => record.text)).toMatchObject([
+          { text: 'почти', correct: true }, { text: 'мимо', correct: false }, { text: 'непонятно', correct: true }, { text: 'на проверке', correct: true }]);
       });
 
       it('перезапуск сервера продолжает партию с того же места', async () => {

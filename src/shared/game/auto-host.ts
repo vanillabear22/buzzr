@@ -1,3 +1,4 @@
+import type { Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
 import { secretPriceRange, secretTargets } from './rules.ts';
 import { currentQuestion, finalAnswerShown } from './show.ts';
@@ -84,11 +85,39 @@ function judged({ participants, verdicts }: { participants: readonly string[]; v
   return participants.every((id) => verdicts[id] !== undefined);
 }
 
-/** Кто ждёт вердикта: система не смогла оценить их письменный ответ, и при автоведущем игра стоит. */
-export function unjudgedPlayers({ phase, hostMode }: State): string[] {
+/** Письменные ответы без вердикта при автоведущем; `failed` — модель не справилась, решает человек. */
+function unjudged({ phase, hostMode }: State): { playerId: string; answer: string; failed: boolean }[] {
   if (hostMode !== 'auto') return [];
   const written = phase.kind === 'final' && phase.step.kind === 'judge' ? phase
     : phase.kind === 'question' && phase.step.kind === 'groupJudge' ? phase.group : null;
-  if (written) return written.participants.filter((id) => written.verdicts[id] === undefined);
-  return phase.kind === 'question' && phase.step.kind === 'answering' && phase.step.text !== undefined ? [phase.step.playerId] : [];
+  if (written) return written.participants.filter((id) => written.verdicts[id] === undefined)
+    .map((id) => ({ playerId: id, answer: written.answers[id] ?? '', failed: written.judgeFailed.includes(id) }));
+  if (phase.kind !== 'question' || phase.step.kind !== 'answering' || phase.step.text === undefined) return [];
+  return [{ playerId: phase.step.playerId, answer: phase.step.text, failed: phase.step.judgeFailed === true }];
+}
+
+/** Игра стоит, пока человек не вынесет вердикт с пульта. */
+export const waitsForHost = (state: State): boolean => unjudged(state).some((item) => item.failed);
+
+/** Ответ, который должна оценить модель. `key` отличает его от любого другого ответа этой комнаты. */
+export interface PendingAnswer {
+  key: string;
+  playerId: string;
+  /** Каким действием вынести вердикт. */
+  action: 'judge' | 'groupJudge';
+  theme: string;
+  question: Question;
+  answer: string;
+}
+
+/** Что оценить модели сейчас; `[]` — нечего. */
+export function pendingAnswers(state: State): PendingAnswer[] {
+  const { phase, game } = state;
+  const question = currentQuestion(state);
+  if (!game || !question || (phase.kind !== 'question' && phase.kind !== 'final') || phase.themeIndex === null) return [];
+  const place = [game.id, game.roundIndex, phase.themeIndex, phase.kind === 'question' ? phase.questionIndex : 0];
+  const theme = question.theme ?? game.pack.rounds[game.roundIndex]?.themes[phase.themeIndex]?.name ?? '';
+  const action = phase.kind === 'question' && phase.step.kind === 'answering' ? 'judge' : 'groupJudge';
+  return unjudged(state).filter((item) => !item.failed)
+    .map(({ playerId, answer }) => ({ key: JSON.stringify([...place, playerId, answer]), playerId, action, theme, question, answer }));
 }

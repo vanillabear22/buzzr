@@ -22,7 +22,7 @@ import {
 import { AppError, type RoomSummary, type Address, type HostAddresses, type HostIntent, type MediaCommand, type MediaStatus, type PackInfo, type ScreenPackPreview, type UploadPackResponse } from '../../shared/protocol/index.ts';
 import type { PlayerIntent } from '../../shared/protocol/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
-import type { Broadcaster, DraftSnapshots, GameHistory, HostPackUpload, PackLibrary, RoomStore, Scheduler } from './ports.ts';
+import type { Broadcaster, DraftSnapshots, GameHistory, HostPackUpload, PackLibrary, RoomControl, RoomObserver, RoomStore, Scheduler } from './ports.ts';
 
 export type Role = 'host' | 'screen' | 'player';
 
@@ -75,6 +75,8 @@ export interface RoomServiceDeps {
   history?: GameHistory;
   /** Черновики редактора для «Моих пакетов»; без них пакет ставится только файлом. */
   drafts?: DraftSnapshots;
+  /** Подключена ли модель: без неё автоведущего не включить. */
+  aiReady: () => boolean;
 }
 
 interface Room {
@@ -111,10 +113,20 @@ const HOST_GRACE_MS = 3000;
 /** Комната без единого подключения столько времени удаляется. */
 export const ROOM_IDLE_MS = 30 * 60_000;
 
-export class RoomService implements HostPackUpload {
+export class RoomService implements HostPackUpload, RoomControl {
   private readonly rooms = new Map<RoomCode, Room>();
+  private readonly observers: RoomObserver[] = [];
 
   constructor(private readonly deps: RoomServiceDeps) {}
+
+  /** Подключать до `restore`: о восстановленных комнатах наблюдатель узнаёт там же. */
+  observe(observer: RoomObserver): void {
+    this.observers.push(observer);
+  }
+
+  apply(code: RoomCode, action: Action): void {
+    this.dispatch(this.requireRoom(code), action);
+  }
 
   isHostToken(token: string): boolean {
     return this.roomByHostToken(token) !== undefined;
@@ -148,6 +160,7 @@ export class RoomService implements HostPackUpload {
       this.rooms.set(room.state.code, room);
       this.watchIdle(room);
       this.reschedule(room);
+      this.notify(room.state.code, (observer) => observer.changed(room.state.code, room.state));
     }
   }
 
@@ -436,6 +449,7 @@ export class RoomService implements HostPackUpload {
         this.dispatch(room, { type: intent.type, at, random: this.deps.random.fraction() });
         return;
       case 'setHostMode':
+        if (intent.mode === 'auto' && !this.deps.aiReady()) throw new AppError('ai_not_configured');
         this.dispatch(room, { ...intent, at });
         this.acceptClaims(code);
         return;
@@ -629,6 +643,7 @@ export class RoomService implements HostPackUpload {
     }
     this.rooms.delete(code);
     this.deps.store?.remove(code);
+    this.notify(code, (observer) => observer.closed(code));
     if (room.state.pack) await this.removeUnusedPack(room.state.pack.id);
   }
 
@@ -691,6 +706,18 @@ export class RoomService implements HostPackUpload {
   private publish(room: Room): void {
     this.broadcast(room);
     this.reschedule(room);
+    this.notify(room.state.code, (observer) => observer.changed(room.state.code, room.state));
+  }
+
+  /** Сбой наблюдателя игру не останавливает. */
+  private notify(code: RoomCode, tell: (observer: RoomObserver) => void): void {
+    for (const observer of this.observers) {
+      try {
+        tell(observer);
+      } catch (error) {
+        this.deps.logger.error({ err: error, code }, 'room observer failed');
+      }
+    }
   }
 
   private broadcast(room: Room): void {

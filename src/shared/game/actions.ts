@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Pack } from '../pack/index.ts';
-import { GameSettings, HostMode, MediaNames, PackRef, ParticipantId, PlayerName, Stars } from './state.ts';
+import { GameSettings, HostMode, JudgeReason, MediaNames, PackRef, ParticipantId, PlayerName, Stars } from './state.ts';
 
 /**
  * Действия над состоянием. `at` — время получения сервером (мс), reducer сам времени не измеряет.
@@ -46,7 +46,9 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('buzz'), at, playerId: ParticipantId }),
   /** Шлёт сервер по таймеру (`nextDeadline`). */
   z.object({ type: z.literal('timeout'), at, random }),
-  z.object({ type: z.literal('judge'), at, correct: z.boolean() }),
+  z.object({ type: z.literal('judge'), at, correct: z.boolean(), reason: JudgeReason.optional() }),
+  /** Шлёт сервер: модель не смогла оценить письменный ответ, решает человек. */
+  z.object({ type: z.literal('judgeFailed'), at, playerId: ParticipantId }),
   /** Отвечающий выбрал вариант на телефоне: вердикт выносит система. */
   z.object({ type: z.literal('chooseOption'), at, by: ParticipantId, label: z.string() }),
   /** Отвечающий написал ответ: только при автоведущем и в вопросе без вариантов. */
@@ -68,7 +70,7 @@ export const Action = z.discriminatedUnion('type', [
   /** Финал или групповой вопрос раунда; ставка в раунде — только `stakeAll`. */
   z.object({ type: z.literal('groupStake'), at, playerId: ParticipantId, amount: z.int() }),
   z.object({ type: z.literal('groupAnswer'), at, playerId: ParticipantId, text: z.string() }),
-  z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean() }),
+  z.object({ type: z.literal('groupJudge'), at, playerId: ParticipantId, correct: z.boolean(), reason: JudgeReason.optional() }),
   /** Кто ведёт игру; в любой фазе, отменой не откатывается. */
   z.object({ type: z.literal('setHostMode'), at, mode: HostMode }),
   /** Заменяет настройки текущего режима. */

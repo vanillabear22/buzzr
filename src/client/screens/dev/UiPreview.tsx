@@ -8,6 +8,7 @@ import { PhoneBoard } from '@/features/board/PhoneBoard';
 import { ImportWarningList } from '@/features/packs/ImportWarningList';
 import { OptionForm } from '@/features/question/OptionForm';
 import { Content } from '@/features/question/QuestionStage';
+import { VerdictReasons } from '@/features/host/VerdictReasons';
 import { AskHost, WrittenAnswer } from '@/features/question/WrittenAnswer';
 import { useScreenPlayback } from '@/features/question/use-media-playback';
 import { PLAYER_HEX, playerBg } from '@/lib/player-colors';
@@ -239,8 +240,12 @@ export function Component() {
             </div>
           </div>
         </Section>
-        <Section title="Автоведущий: табло на телефоне, письменный ответ на экране">
-          <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Автоведущий: табло на телефоне, письменный ответ на экране, причины вердиктов на пульте">
+          <VerdictReasons players={players} results={[
+            { playerId: players[0]?.id ?? '', correct: true, delta: 300, answer: 'Берлен', reason: 'Опечатка в названии Берлин' },
+            { playerId: players[1]?.id ?? '', correct: false, delta: -300, answer: LONG, reason: LONG },
+          ]} />
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div className={`w-[340px] rounded-2xl p-5 text-ink ${playerBg(2)}`}>
               <PhoneBoard board={board} color={2} busy={false} onPick={() => undefined} />
             </div>

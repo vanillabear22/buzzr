@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { finalTimer } from './final.ts';
 import { finalAnswerShown } from './show.ts';
-import { autoTurnTimer, unjudgedPlayers } from './auto-host.ts';
+import { autoTurnTimer, waitsForHost } from './auto-host.ts';
 import { shownFrames } from './frames.ts';
 import { answerText, contentHidden, nextInQueue, secretPriceRange, secretTargets, stakeOptions } from './rules.ts';
 import type { FinalPhase, Group } from './state.ts';
@@ -141,7 +141,7 @@ const FinalRevealedView = z.object({
 });
 type FinalRevealedView = z.infer<typeof FinalRevealedView>;
 
-/** Письменный ответ не с чем сверить: игра стоит, пока человек не вынесет вердикт с пульта. */
+/** Модель не смогла оценить письменный ответ: игра стоит, пока человек не вынесет вердикт с пульта. */
 const WaitsForHost = z.boolean();
 
 /** Всё, что видят все роли. Ставки и ответы нераскрытых участников сюда не входят. */
@@ -214,6 +214,8 @@ const FinalEntry = z.object({
   stake: z.int().nonnegative().nullable(),
   answer: z.string().nullable(),
   verdict: z.boolean().nullable(),
+  /** Почему модель вынесла такой вердикт. */
+  reason: z.string().optional(),
 });
 
 const FinishedPhase = z.object({ kind: z.literal('finished'), stats: z.record(ParticipantId, PlayerStats) });
@@ -579,14 +581,15 @@ function questionBase(state: State, phase: QuestionPhase, host = false) {
     buzzes: questionBuzzes(phase),
     answeringId: phase.step.kind === 'answering' ? phase.step.playerId : null,
     solo: phase.solo && { ...phase.solo },
-    results: phase.results.map(result => ({ ...result })),
+    // причина вердикта до показа выдала бы ответ
+    results: phase.results.map(({ reason, ...result }) => (host && reason ? { ...result, reason } : result)),
     questionType: host ? question.type : publicType(phase, question),
     secret,
     auction,
     group: phase.group && { participants: [...phase.group.participants], submitted: Object.keys(phase.group.answers),
       staked: phase.group.stakes && Object.keys(phase.group.stakes) },
     answerText: sentAnswer(phase),
-    waitsForHost: unjudgedPlayers(state).length > 0,
+    waitsForHost: waitsForHost(state),
   };
 }
 
@@ -609,7 +612,7 @@ function finalData(state: State, phase: FinalPhase) {
     revealed: phase.revealOrder.slice(0, phase.revealed).map(playerId => ({
       playerId, answer: answerText(question, phase.answers[playerId] ?? ''), stake: phase.stakes[playerId] ?? 0, correct: phase.verdicts[playerId] === true,
     })),
-    waitsForHost: unjudgedPlayers(state).length > 0,
+    waitsForHost: waitsForHost(state),
   };
   return { base, question, content: finalQuestionVisible(phase) ? question?.content ?? [] : [],
     answers: finalAnswerShown(phase) ? answerTexts(question) : null };
@@ -624,7 +627,7 @@ function hostPhase(state: State): HostPhaseView {
         answerContent: withUrls(state, question?.answerContent ?? []),
         ...(question?.comment ? { comment: question.comment } : {}),
         entries: phase.participants.map(playerId => ({ playerId, limit: phase.stakeLimits[playerId] ?? null, stake: phase.stakes[playerId] ?? null,
-          answer: writtenAnswer(phase, question, playerId), verdict: phase.verdicts[playerId] ?? null })) };
+          answer: writtenAnswer(phase, question, playerId), verdict: phase.verdicts[playerId] ?? null, ...reasonOf(phase, playerId) })) };
     }
     case 'question': {
       const { question } = questionOf(state, phase);
@@ -641,12 +644,17 @@ function hostPhase(state: State): HostPhaseView {
         ...(question.comment !== undefined ? { comment: question.comment } : {}),
         sources: [...question.sources],
         entries: (phase.group?.participants ?? []).map((playerId) => ({ playerId, limit: phase.group?.stakeLimits[playerId] ?? null, stake: phase.group?.stakes?.[playerId] ?? null,
-          answer: writtenAnswer(phase.group, question, playerId), verdict: phase.group?.verdicts[playerId] ?? null })),
+          answer: writtenAnswer(phase.group, question, playerId), verdict: phase.group?.verdicts[playerId] ?? null, ...reasonOf(phase.group, playerId) })),
       };
     }
     default:
       return hostPhaseShared(state, phase);
   }
+}
+
+function reasonOf(written: Pick<Group, 'reasons'> | null, playerId: string): { reason?: string } {
+  const reason = written?.reasons[playerId];
+  return reason ? { reason } : {};
 }
 
 /** Ответ участника для показа; `null` — ещё не сдан. */

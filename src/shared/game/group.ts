@@ -17,7 +17,6 @@ export function takeAnswer(question: Question | undefined, written: Written, hos
   sent: { playerId: string; text: string } | null) {
   const { participants } = written;
   const answers = { ...written.answers };
-  const verdicts = { ...written.verdicts };
   if (sent) {
     const text = sent.text.trim();
     if (sent.text.length > FINAL_ANSWER_MAX_LENGTH) return null;
@@ -25,11 +24,23 @@ export function takeAnswer(question: Question | undefined, written: Written, hos
     answers[sent.playerId] = text;
   } else for (const id of participants) answers[id] ??= '';
   const done = participants.every((id) => answers[id] !== undefined);
-  if (done) for (const id of participants) {
+  return { answers, verdicts: done ? systemVerdicts(question, { ...written, answers }, hostMode) : written.verdicts, done };
+}
+
+/** Вынесенные вердикты и те, что система может добавить сама, сверив ответ с пакетом. */
+export function systemVerdicts(question: Question | null | undefined, { participants, answers, verdicts }: Written, hostMode: HostMode) {
+  const all = { ...verdicts };
+  for (const id of participants) {
     const correct = question ? checkAnswer(question, answers[id] ?? '', hostMode) : null;
-    if (correct !== null) verdicts[id] = correct;
+    if (correct !== null) all[id] ??= correct;
   }
-  return { answers, verdicts, done };
+  return all;
+}
+
+/** Вердикт участнику; пустая причина стирает причину предыдущего вердикта. */
+export function withVerdict<T extends Pick<Group, 'verdicts' | 'reasons'>>({ verdicts, reasons }: T,
+  { playerId, correct, reason }: { playerId: string; correct: boolean; reason?: string | undefined }) {
+  return { verdicts: { ...verdicts, [playerId]: correct }, reasons: { ...reasons, [playerId]: reason ?? '' } };
 }
 
 /**
@@ -51,7 +62,7 @@ export function startGroup({ players, settings }: State, question: Question): Gr
   if (type !== 'forAll' && type !== 'stakeAll' && !(settings.optionsForAll && type === 'simple' && question.options)) return null;
   const connected = players.filter((player) => player.connected);
   const present = connected.length > 0 ? connected : players;
-  const empty = { answers: {}, answeredAt: {}, verdicts: {} };
+  const empty = { answers: {}, answeredAt: {}, verdicts: {}, judgeFailed: [], reasons: {} };
   const able = type === 'stakeAll' ? present.filter((player) => player.score >= price) : [];
   // поставить не может никто — играют как `forAll`, иначе ячейка пропала бы
   if (able.length === 0) return { ...empty, participants: present.map((player) => player.id), stakes: null, stakeLimits: {} };
@@ -77,7 +88,7 @@ export function playGroup(state: State, phase: QuestionPhase, group: Group, game
     return { ok: false, error: { code: 'not_participant' } };
   }
   if (action.type === 'groupJudge') {
-    return step.kind === 'groupJudge' ? change({ verdicts: { ...group.verdicts, [action.playerId]: action.correct } }) : wrong;
+    return step.kind === 'groupJudge' ? change(withVerdict(group, action)) : wrong;
   }
   if (step.kind !== 'groupStake' && step.kind !== 'groupAnswer') return wrong;
   const { finalStakeSec, finalAnswerSec } = state.settings;

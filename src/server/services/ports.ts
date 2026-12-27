@@ -1,6 +1,6 @@
 import type { Pack } from '../../shared/pack/index.ts';
 import type { HostAddresses, MediaCommand, MediaStatus, PackInfo, PackSummary, UploadPackResponse } from '../../shared/protocol/index.ts';
-import type { GameRecord, GameSummary, HostView, PlayerView, RoomCode, ScreenView } from '../../shared/game/index.ts';
+import type { Action, GameRecord, GameSummary, HostView, PlayerView, RoomCode, ScreenView, State } from '../../shared/game/index.ts';
 import type { ImportReport, MediaFile } from '../../shared/siq/index.ts';
 import type { SavedRoom } from '../storage/RoomRepository.ts';
 
@@ -28,6 +28,19 @@ export interface Broadcaster {
   sendJoinUrlToScreens(code: RoomCode, joinUrl: string): void;
   sendMediaCommandToScreens(code: RoomCode, command: MediaCommand): void;
   sendMediaStatusToHost(code: RoomCode, status: MediaStatus): void;
+}
+
+/** Кто следит за комнатами: получает состояние после каждого изменения и рассылки. */
+export interface RoomObserver {
+  changed(code: RoomCode, state: State): void;
+  /** Комнату удалили. */
+  closed(code: RoomCode): void;
+}
+
+/** Чем наблюдатель отвечает: действие проходит через правила, как любое другое. */
+export interface RoomControl {
+  now(): number;
+  apply(code: RoomCode, action: Action): void;
 }
 
 /** История законченных партий (packs, «История партий»). */

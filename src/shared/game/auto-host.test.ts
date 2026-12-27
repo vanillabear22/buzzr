@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentItem, Question } from '../pack/index.ts';
 import type { Action } from './actions.ts';
-import { autoHostMove } from './auto-host.ts';
+import { autoHostMove, pendingAnswers } from './auto-host.ts';
 import { MAX_SHOW_MS } from './config.ts';
 import { reduce } from './reduce.ts';
 import { checkAnswer } from './rules.ts';
@@ -14,6 +14,7 @@ const auto = (at = 0): Action => ({ type: 'setHostMode', at, mode: 'auto' });
 const human = (at = 0): Action => ({ type: 'setHostMode', at, mode: 'human' });
 const tick = (at: number): Action => ({ type: 'timeout', at, random: 0 });
 const submit = (at: number, text: string, by = 'p1'): Action => ({ type: 'submitAnswer', at, by, text });
+const failed = (at: number, playerId = 'p1'): Action => ({ type: 'judgeFailed', at, playerId });
 const clip = (kind: 'audio' | 'video'): ContentItem => ({ kind, src: `${kind}.bin`, placement: 'screen', waitForFinish: true });
 
 /** Табло партии автоведущего с одной темой из этих вопросов; ход у p1, шаг начат в 1. */
@@ -125,12 +126,15 @@ describe('письменный ответ после нажатия', () => {
     expect(run(answering().state, submit(60_000, 'не так')).players[0]?.score).toBe(-300);
   });
 
-  it('не совпал — ждёт человека: виден всем, отсчётов и ходов нет, после вердикта игра продолжается', () => {
-    const state = run(answering().state, submit(60_000, 'почти'));
-    expect(nextDeadline(state)).toBeNull();
-    expect(autoHostMove(state)).toBeNull();
-    for (const view of [toScreenView(state, 0), toHostView(state, 0), toPlayerView(state, 'p2', 0)]) {
-      expect(view?.phase).toMatchObject({ step: { kind: 'answering' }, answerText: 'почти', waitsForHost: true, timer: null });
+  it('не совпал — ждёт модель, а после её сбоя человека: виден всем, отсчётов и ходов нет, после вердикта игра продолжается', () => {
+    const checking = run(answering().state, submit(60_000, 'почти'));
+    const state = run(checking, failed(61_000));
+    for (const [current, waitsForHost] of [[checking, false], [state, true]] as const) {
+      expect(nextDeadline(current)).toBeNull();
+      expect(autoHostMove(current)).toBeNull();
+      for (const view of [toScreenView(current, 0), toHostView(current, 0), toPlayerView(current, 'p2', 0)]) {
+        expect(view?.phase).toMatchObject({ step: { kind: 'answering' }, answerText: 'почти', waitsForHost, timer: null });
+      }
     }
     expect(reduce(state, submit(60_001, 'ещё'))).toMatchObject({ error: { code: 'wrong_phase' } });
     const judged = run(state, { type: 'judge', at: 70_000, correct: true });
@@ -164,6 +168,70 @@ describe('письменный ответ после нажатия', () => {
   it('управление вернули посреди ответа вслух: время на письменный ответ — заново', () => {
     const state = run(answering().state, human(60_000), auto(90_000));
     expect(autoHostMove(state)?.at).toBe(90_000 + 32_000);
+  });
+});
+
+describe('ответы для модели', () => {
+  it('нажавший: вопрос, тема и ответ; ключ меняется с ответом; после вердикта, сбоя и у человека — пусто', () => {
+    const state = run(answering().state, submit(60_000, 'почти'));
+    const [pending] = pendingAnswers(state);
+    expect(pendingAnswers(state)).toMatchObject([{ playerId: 'p1', theme: 'Т', answer: 'почти', question: { price: 300 } }]);
+    expect(pendingAnswers(run(answering().state, submit(60_000, 'другое')))[0]?.key).not.toBe(pending?.key);
+    expect(pendingAnswers(run(state, { type: 'judge', at: 61_000, correct: false }))).toEqual([]);
+    expect(pendingAnswers(run(state, failed(61_000)))).toEqual([]);
+    expect(pendingAnswers(run(state, human(61_000)))).toEqual([]);
+    // совпавший и пустой модель не видит
+    for (const text of ['ответ q', 'не так', ' ']) expect(pendingAnswers(run(answering().state, submit(60_000, text)))).toEqual([]);
+  });
+
+  it('сбой не к месту — `wrong_phase`; сбой одного ответа не мешает следующему', () => {
+    const state = run(answering().state, submit(60_000, 'почти'));
+    const wrong = { error: { code: 'wrong_phase' } };
+    expect(reduce(state, failed(61_000, 'p2'))).toMatchObject(wrong);
+    expect(reduce(run(state, failed(61_000)), failed(62_000))).toMatchObject(wrong);
+    expect(reduce(run(state, human(61_000)), failed(62_000))).toMatchObject(wrong);
+    const reopened = run(state, failed(61_000), { type: 'judge', at: 62_000, correct: false }, { type: 'buzz', at: 63_000, playerId: 'p2' });
+    const next = until(reopened, 'answering');
+    expect(pendingAnswers(run(next.state, submit(64_000, 'почти', 'p2')))).toMatchObject([{ playerId: 'p2' }]);
+  });
+
+  it('причина вердикта видна только ведущему, отмена возвращает ответ на проверку', () => {
+    const state = run(answering().state, submit(60_000, 'почти'), { type: 'judge', at: 61_000, correct: false, reason: 'правильно — Q' });
+    expect(toHostView(state, 0).phase).toMatchObject({ results: [{ reason: 'правильно — Q' }] });
+    for (const view of [toScreenView(state, 0), toPlayerView(state, 'p1', 0)]) expect(JSON.stringify(view)).not.toContain('правильно — Q');
+    expect(pendingAnswers(run(state, { type: 'undo', at: 62_000 }, auto(63_000)))).toHaveLength(1);
+  });
+
+  const text = (at: number, playerId: string, answer: string): Action => ({ type: 'groupAnswer', at, playerId, text: answer });
+
+  it('групповой вопрос: каждый спорный ответ отдельно, причина — только ведущему и до замены вердикта', () => {
+    const { state, at } = until(run(board([question(100, 'Q', { type: 'forAll' })]), pick()), 'groupAnswer');
+    const sent = run(state, text(at, 'p1', 'ответ q'), text(at, 'p2', 'раз'), text(at, 'p3', 'два'));
+    expect(pendingAnswers(sent)).toMatchObject([{ playerId: 'p2', answer: 'раз' }, { playerId: 'p3', answer: 'два' }]);
+    const one = run(sent, failed(at, 'p3'), { type: 'groupJudge', at, playerId: 'p2', correct: true, reason: 'синоним' });
+    expect(pendingAnswers(one)).toEqual([]);
+    expect(toHostView(one, 0).phase).toMatchObject({ waitsForHost: true, entries: [{}, { verdict: true, reason: 'синоним' }, { verdict: null }] });
+    expect(JSON.stringify(toScreenView(one, 0))).not.toContain('синоним');
+    const byHand = run(one, { type: 'groupJudge', at, playerId: 'p2', correct: false });
+    expect(JSON.stringify(toHostView(byHand, 0))).not.toContain('синоним');
+    const revealed = run(one, { type: 'groupJudge', at, playerId: 'p3', correct: false }, { type: 'next', at });
+    expect(toHostView(revealed, 0).phase).toMatchObject({ results: [{}, { playerId: 'p2', reason: 'синоним' }, {}] });
+    expect(JSON.stringify(toScreenView(revealed, 0))).not.toContain('синоним');
+  });
+
+  it('финал: спорные ответы; сданные при человеке сверяются с пакетом, как только ведёт программа', () => {
+    let state = board([question(100, 'Q')], 2);
+    for (const playerId of ['p1', 'p2']) state = run(state, { type: 'adjustScore', at: 3, playerId, score: 100 });
+    state = run(state, human(4), { type: 'skipRound', at: 5 }, { type: 'groupStake', at: 6, playerId: 'p1', amount: 10 }, { type: 'groupStake', at: 6, playerId: 'p2', amount: 10 });
+    state = run(state, text(7, 'p1', 'ответ f'), text(7, 'p2', 'спорно'));
+    expect(state.phase).toMatchObject({ step: { kind: 'judge' }, verdicts: {} });
+    const judged = run(state, { type: 'groupJudge', at: 8, playerId: 'p1', correct: false }, auto(9));
+    // вердикт человека программа не меняет
+    expect(judged.phase).toMatchObject({ verdicts: { p1: false } });
+    const checked = run(state, auto(9));
+    expect(checked.phase).toMatchObject({ verdicts: { p1: true } });
+    expect(pendingAnswers(checked)).toMatchObject([{ playerId: 'p2', theme: 'Ф', answer: 'спорно' }]);
+    expect(toScreenView(run(checked, failed(10, 'p2')), 0).phase).toMatchObject({ waitsForHost: true });
   });
 });
 
@@ -215,9 +283,9 @@ describe('ходы автоведущего', () => {
     expect(toPlayerView(pricing.state, 'p1', 0)?.phase).toMatchObject({ timer: { durationMs: 30_000 } });
   });
 
-  it('групповой вопрос: спорный ответ ждёт человека и до раскрытия никому не виден', () => {
+  it('групповой вопрос: спорный ответ после сбоя модели ждёт человека и до раскрытия никому не виден', () => {
     const { state, at } = until(run(board([question(100, 'Q', { type: 'forAll' })], 2), pick()), 'groupAnswer');
-    const sent = run(state, { type: 'groupAnswer', at, playerId: 'p1', text: 'ответ q' }, { type: 'groupAnswer', at: at + 1, playerId: 'p2', text: 'спорно' });
+    const sent = run(state, { type: 'groupAnswer', at, playerId: 'p1', text: 'ответ q' }, { type: 'groupAnswer', at: at + 1, playerId: 'p2', text: 'спорно' }, failed(at + 1, 'p2'));
     expect(sent.phase).toMatchObject({ step: { kind: 'groupJudge' }, group: { verdicts: { p1: true } } });
     expect(autoHostMove(sent)).toBeNull();
     for (const view of [toScreenView(sent, 0), toPlayerView(sent, 'p1', 0)]) {

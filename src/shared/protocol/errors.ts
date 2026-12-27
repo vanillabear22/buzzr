@@ -27,6 +27,8 @@ export const ERROR_CODES = [
   'forbidden',
   /** На этого игрока уже есть запрос «Это я», ждёт решения ведущего. */
   'claim_pending',
+  /** Автоведущему нужна модель, а подключения к ней нет (`data/ai.json`). */
+  'ai_not_configured',
   'internal',
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);

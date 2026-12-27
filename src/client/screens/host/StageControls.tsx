@@ -120,6 +120,7 @@ function EntryRow({ step, shown, closed, entry, player, judgeId, index, busy, ru
   const next = step === 'reveal' && index === shown;
   const judging = step === 'judge' && entry.playerId === judgeId;
   const waiting = <span className="text-[13px] text-haze">{m.common_waiting()}</span>;
+  const reason = entry.reason && <span className="ml-4 min-w-0 text-[13px] text-haze wrap-anywhere">{entry.reason}</span>;
   let body: React.ReactNode;
   if (closed && !revealed) {
     const done = step === 'stake' ? entry.stake !== null : step === 'answer' ? entry.answer !== null : null;
@@ -161,6 +162,7 @@ function EntryRow({ step, shown, closed, entry, player, judgeId, index, busy, ru
     body = (
       <>
         <span className="min-w-0 text-[15px] text-haze wrap-anywhere">{answer} · {m.common_stake_value({ stake })}</span>
+        {reason}
         <span className="flex-1" />
         {entry.verdict !== null && <Verdict correct={entry.verdict} />}
         <span className="ml-3.5 text-xs text-haze">{next ? m.host_final_next() : m.host_final_hidden()}</span>
@@ -174,6 +176,7 @@ function EntryRow({ step, shown, closed, entry, player, judgeId, index, busy, ru
       <>
         <span className="min-w-0 text-[15px] wrap-anywhere">{answer}</span>
         {entry.stake !== null && <span className="ml-4 font-mono text-[13px] whitespace-nowrap text-haze">{m.common_stake_value({ stake })}</span>}
+        {reason}
         <span className="flex-1" />
         {step === 'judge' ? <JudgeControls entry={entry} judging={judging} busy={busy} run={run} /> : (
           <>

@@ -6,7 +6,7 @@ export { reduce } from './reduce.ts';
 export { acceptsPrice, answerText } from './rules.ts';
 export { isAwaitedClip, readingTimeMs, screenReportsShown } from './show.ts';
 export { nextDeadline } from './timers.ts';
-export { autoHostMove } from './auto-host.ts';
+export { autoHostMove, pendingAnswers, type PendingAnswer } from './auto-host.ts';
 export * from './views.ts';
 export * from './record.ts';
 export * from './random-specials.ts';

@@ -15,6 +15,7 @@ import { QuestionCard } from './QuestionCard.tsx';
 import { ClaimRequests } from './ClaimRequests.tsx';
 import { ScorePanel } from './ScorePanel.tsx';
 import { activeClips } from './screen-clips.ts';
+import { VerdictReasons } from './VerdictReasons.tsx';
 import { ScreenMediaPanel } from './ScreenMediaControls.tsx';
 import { useHostHotkeys } from './use-host-hotkeys.ts';
 import { useHostIntent } from './use-host-intent.ts';
@@ -104,6 +105,9 @@ export function HostGame({ view, status, renderControls }: { view: HostView; sta
                 <h3 className="shrink-0 text-xs text-haze">{m.host_player_answer()}</h3>
                 <p className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere">{phase.answerText || m.common_no_answer()}</p>
               </section>
+            )}
+            {phase.kind === 'question' && !phase.group && (!onOpenCard || phase.step.kind === 'reveal') && (
+              <VerdictReasons results={phase.results} players={view.players} />
             )}
             <ScreenMediaPanel media={screenMedia} clips={clips} />
             {phase.kind === 'finished' && (

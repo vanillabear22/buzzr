@@ -3,7 +3,7 @@ import type { Action } from './actions.ts';
 import type { FinalPhase, Game, GameSettings, Phase, Player, State } from './state.ts';
 import type { ReduceResult } from './result.ts';
 import { answerText, turnOrder } from './rules.ts';
-import { takeAnswer, takeStake } from './group.ts';
+import { takeAnswer, takeStake, withVerdict } from './group.ts';
 import { countdownStart } from './show.ts';
 
 export function finalTimer(phase: FinalPhase, settings: GameSettings) {
@@ -29,7 +29,7 @@ export function enterFinal(round: Round, players: Player[], at: number): Phase {
   if (!first || !themes.length) return { kind: 'finished' };
   const themeIndex = themes.length === 1 ? themes[0] ?? null : null;
   const stakeLimits = Object.fromEntries(players.filter(p => participants.includes(p.id)).map(p => [p.id, p.score]));
-  return { kind: 'final', participants, removed: [], themeIndex, stakeLimits, stakes: {}, answers: {}, verdicts: {},
+  return { kind: 'final', participants, removed: [], themeIndex, stakeLimits, stakes: {}, answers: {}, verdicts: {}, judgeFailed: [], reasons: {},
     revealOrder: [...participants], revealed: 0, shownAt: 0,
     step: themeIndex === null ? { kind: 'remove', turnId: first, startedAt: at } : { kind: 'stake', startedAt: at } };
 }
@@ -81,7 +81,7 @@ export function playFinal(state: State, phase: FinalPhase, game: Game, action: F
       return change({ answers, verdicts, step: done ? { kind: 'judge' } : step });
     }
     case 'judge':
-      if (action.type === 'groupJudge') return change({ verdicts: { ...phase.verdicts, [action.playerId]: action.correct } });
+      if (action.type === 'groupJudge') return change(withVerdict(phase, action));
       if (!participants.every(id => phase.verdicts[id] !== undefined)) return wrong;
       break;
     case 'reveal':
