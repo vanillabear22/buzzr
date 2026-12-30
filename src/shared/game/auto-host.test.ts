@@ -320,6 +320,16 @@ describe('показ со звуком и видео', () => {
   });
 });
 
+it('кот без вопроса: ответа на экране нет, его звук не ждём, даже если прошлый ответ пропустили недослушанным', () => {
+  const answerContent = [clip('audio')];
+  const start = run(board([question(100, 'Q', { answerContent }), question(200, 'Кот', { type: 'secretNoQuestion', answerContent })]),
+    { type: 'setScreenConnected', at: 1, connected: true }, pick(), { type: 'reveal', at: 10_000 });
+  expect(start.revealShownAt).toBeNull();
+  const given = run(start, { type: 'next', at: 11_000 }, pick(1, 12_000), { type: 'giveSecret', at: 13_000, by: 'p1', targetId: 'p2' });
+  expect(stepOf(given)).toBe('reveal');
+  expect(autoHostMove(given)).toMatchObject({ at: 18_000, move: { type: 'next' } });
+});
+
 it('партия без ведущего доходит от старта до итогов', () => {
   const types = ['simple', 'secret', 'stake', 'forAll', 'stakeAll', 'noRisk'] as const;
   let state = run(board(types.map((type) => question(100, type, { type })), 3),

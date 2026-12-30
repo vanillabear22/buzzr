@@ -73,9 +73,11 @@ function visibleAnswer(state: State): Question | null {
 export function markAnswerShown(before: State, after: State, at: number): State {
   const question = visibleAnswer(after);
   if (!question || visibleAnswer(before) === question) return after;
-  const waiting = after.screenConnected && question.answerContent.some(isAwaitedClip);
-  const answers = question.answers.map((text) => ({ kind: 'text' as const, text }));
-  return { ...after, revealShownAt: waiting ? null : (after.pausedAt ?? at) + readingTimeMs([...answers, ...question.answerContent]) };
+  // у `secretNoQuestion` на экране только кому и сколько досталось: о конце показа ответа он не сообщит
+  const hidden = after.phase.kind === 'question' && question.type === 'secretNoQuestion';
+  const shown: Item[] = hidden ? [] : [...question.answers.map((text) => ({ kind: 'text' as const, text })), ...question.answerContent];
+  const waiting = after.screenConnected && shown.some(isAwaitedClip);
+  return { ...after, revealShownAt: waiting ? null : (after.pausedAt ?? at) + readingTimeMs(shown) };
 }
 
 /** Экран показал вопрос или ответ либо экрана больше нет: ждать нечего. */
